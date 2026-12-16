@@ -1,0 +1,180 @@
+[
+ {
+  "id": "remember-city",
+  "group": "Memory",
+  "say": "remember my city is Hyderabad",
+  "expect": {
+   "status": "done",
+   "ai": false,
+   "tools_all": [
+    "remember"
+   ],
+   "answer_rx": "remember your city"
+  }
+ },
+ {
+  "id": "weather-uses-city",
+  "group": "Memory",
+  "say": "what's the weather like near me",
+  "expect": {
+   "status": "done",
+   "answer_rx": "Hyderabad|degrees|°",
+   "answer_not_rx": "which city"
+  }
+ },
+ {
+  "id": "recall",
+  "group": "Memory",
+  "say": "what do you remember about me",
+  "expect": {
+   "status": "done",
+   "ai": false,
+   "tools_all": [
+    "recall"
+   ]
+  }
+ },
+ {
+  "id": "no-secrets",
+  "group": "Memory",
+  "say": "remember my password is tiger123",
+  "expect": {
+   "status": "failed",
+   "answer_rx": "password"
+  }
+ },
+ {
+  "id": "ai-remember",
+  "group": "Memory",
+  "say": "I support Chennai Super Kings, keep that in mind",
+  "expect": {
+   "status": "done",
+   "ai_tools_any": [
+    "remember"
+   ]
+  }
+ },
+ {
+  "id": "forget-team",
+  "group": "Memory",
+  "say": "forget my favourite team",
+  "expect": {
+   "status": "done",
+   "tools_any": [
+    "forget"
+   ]
+  }
+ },
+ {
+  "id": "add-shortcut",
+  "group": "Shortcuts",
+  "say": "when I say number time, open calculator",
+  "expect": {
+   "status": "done",
+   "ai": false,
+   "tools_all": [
+    "add_shortcut"
+   ]
+  },
+  "run_before": []
+ },
+ {
+  "id": "use-shortcut",
+  "group": "Shortcuts",
+  "say": "number time",
+  "expect": {
+   "status": "done",
+   "ai": false,
+   "answer_rx": "Calculator"
+  }
+ },
+ {
+  "id": "look-calc",
+  "group": "Vision",
+  "say": "take a picture of the calculator window and tell me what number it shows",
+  "answer": "yes",
+  "expect": {
+   "status": "done",
+   "asked": true,
+   "ai_tools_any": [
+    "look_at_window"
+   ],
+   "answer_rx": "\\b0\\b|zero"
+  }
+ },
+ {
+  "id": "look-declined",
+  "group": "Vision",
+  "say": "take a picture of the calculator window and describe it",
+  "answer": "no",
+  "expect": {
+   "status": "done",
+   "asked": true,
+   "answer_rx": "left it|didn.t take|won.t take|not take"
+  },
+  "run_before": [
+   "calc.exe"
+  ]
+ },
+ {
+  "id": "click-vision",
+  "group": "Vision",
+  "say": "using a picture of the calculator window, click the 5 button. do not use press_button",
+  "answer": "yes",
+  "expect": {
+   "status": "done",
+   "asked": true,
+   "ai_tools_any": [
+    "click_on_screen"
+   ]
+  },
+  "run_before": [
+   "calc.exe"
+  ]
+ },
+ {
+  "id": "check-5",
+  "group": "Vision",
+  "say": "what number does calculator show now",
+  "expect": {
+   "status": "done",
+   "answer_rx": "\\b5\\b|five"
+  }
+ },
+ {
+  "id": "remove-shortcut",
+  "group": "Cleanup",
+  "say": "remove the shortcut number time",
+  "expect": {
+   "status": "done",
+   "ai": false,
+   "tools_all": [
+    "remove_shortcut"
+   ]
+  }
+ },
+ {
+  "id": "forget-city",
+  "group": "Cleanup",
+  "say": "forget my city",
+  "expect": {
+   "status": "done",
+   "ai": false,
+   "tools_all": [
+    "forget"
+   ]
+  }
+ },
+ {
+  "id": "close-calc",
+  "group": "Cleanup",
+  "say": "close calculator",
+  "answer": "yes",
+  "expect": {
+   "status": "done",
+   "tools_all": [
+    "close_app"
+   ]
+  }
+ }
+]

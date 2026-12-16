@@ -1,0 +1,419 @@
+using System.Diagnostics;
+using System.Net;
+using System.Net.Http;
+using System.Text;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
+using Bolt.Shell.Core;
+using Serilog;
+
+namespace Bolt.Shell.Tools;
+
+/// <summary>What the planner ended with: the sentence to say, and why it stopped if it failed.</summary>
+public sealed record PlanOutcome(bool Ok, string Answer, int Steps, string Problem = "");
+
+/// <summary>
+/// Phase 7 M2: the smart path. A request the quick commands don't know goes to Groq (the user's own key) with the
+/// tool list; the model picks one tool at a time, Bolt runs it through <see cref="ToolRegistry"/> (so the safety gate
+/// and the action log still apply) and sends the result back, until the model answers. At most <see cref="MaxSteps"/>.
+/// Sent: the request, the date and time, and the app names and titles of open windows. Never files, audio or screens.
+/// </summary>
+public sealed class Planner(string model)
+{
+    const string WebModel = "openai/gpt-oss-20b";
+    const int MaxSteps = 8;
+    static readonly HttpClient Http = new() { BaseAddress = new Uri("https://api.groq.com/openai/v1/"), Timeout = TimeSpan.FromSeconds(40) };
+
+    /// <summary>True when the user has saved at least one Groq key.</summary>
+    public static bool HasKey => GroqKeys.Any;
+
+    /// <summary>Settings › Save: a free call (the model list) that tells whether Groq accepts the key.</summary>
+    public static async Task<(bool Ok, string Why)> CheckKeyAsync(string key)
+    {
+        try
+        {
+            using var req = new HttpRequestMessage(HttpMethod.Get, "models");
+            req.Headers.Authorization = new("Bearer", key);
+            using var res = await Http.SendAsync(req);
+            Log.Information("Planner: key check → {Status}", (int)res.StatusCode);
+            return res.StatusCode switch
+            {
+                HttpStatusCode.OK => (true, ""),
+                HttpStatusCode.Unauthorized => (false, "Groq didn't accept that key. Copy it again from console.groq.com/keys."),
+                _ => (false, $"Groq answered {(int)res.StatusCode}. Try again in a minute."),
+            };
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
+        {
+            return (false, "Can't reach Groq. Check the internet connection.");
+        }
+    }
+
+    static readonly JsonObject QuickTool = Function("quick_command",
+        "Run one of Bolt's built-in commands, written as a short plain phrase. It opens apps and websites, searches sites, " +
+        "controls music, volume, browser tabs and Do Not Disturb. Examples: \"open spotify\", \"open youtube.com\", " +
+        "\"search lofi beats on youtube\" (shows results), \"play arijit singh songs on youtube\" (plays the top video), \"play shape of you on spotify\", \"pause\", \"next song\", \"volume 40\", " +
+        "\"volume up\", \"mute\", \"new tab\", \"close tab\", \"reload\", \"do not disturb on\".",
+        ("phrase", "The command, e.g. \"open spotify\""));
+
+    static readonly JsonObject WebTool = Function("web_answer",
+        "Search the web and get a short answer: facts, news, weather, scores, prices, anything that may have changed " +
+        "or that you are not sure of.",
+        ("question", "The question to look up, complete on its own, e.g. \"weather in Hyderabad today\""));
+
+    static JsonObject Function(string name, string description, params (string Name, string Description)[] ps) => new()
+    {
+        ["type"] = "function",
+        ["function"] = new JsonObject
+        {
+            ["name"] = name,
+            ["description"] = description,
+            ["parameters"] = new JsonObject
+            {
+                ["type"] = "object",
+                ["properties"] = new JsonObject(ps.Select(p => KeyValuePair.Create(p.Name, (JsonNode?)new JsonObject { ["type"] = "string", ["description"] = p.Description }))),
+                ["required"] = new JsonArray([.. ps.Select(p => (JsonNode)p.Name)]),
+            },
+        },
+    };
+
+    /// <summary>
+    /// Plans and acts. <paramref name="quick"/> runs a quick-command phrase; <paramref name="step"/> is told each tool
+    /// before it runs (for the island).
+    /// </summary>
+    public async Task<PlanOutcome> RunAsync(string request, ToolContext ctx, Func<string, Task<ToolResult>> quick,
+        Action<int, ToolCall> step, CancellationToken ct, IReadOnlyList<(string User, string Bolt)>? earlier = null)
+    {
+        if (!GroqKeys.Any) return new(false, "I need a Groq key for that", 0, "Add your own key in Settings › Bolt AI");
+
+        var tools = JsonNode.Parse(ToolRegistry.Schema())!.AsArray();
+        // Bolt Watch: "when X opens, set the brightness to 50" must make a watch, never act now. The AI once opened the
+        // app and set the brightness straight away (2026-12-09), so for these it is only given the watch tools.
+        _watchOnly = Core.VoiceCommands.IsWatchRequest(request) || (earlier ?? []).Any(e => Core.VoiceCommands.IsWatchRequest(e.User));
+        if (_watchOnly)
+        {
+            foreach (var t in tools.ToList())
+                if (t?["function"]?["name"]?.GetValue<string>() is not ("add_watch" or "list_watches" or "remove_watch")) tools.Remove(t);
+            Log.Information("Planner: a watch request — only the watch tools are offered");
+        }
+        else
+        {
+            tools.Add(QuickTool.DeepClone());
+            tools.Add(WebTool.DeepClone());
+        }
+        var messages = new JsonArray
+        {
+            new JsonObject { ["role"] = "system", ["content"] = await SystemPrompt(ctx) },
+        };
+        // the same session's earlier turns, so an answer to Bolt's question ("Hyderabad") is read with it
+        foreach (var (user, bolt) in earlier ?? [])
+        {
+            messages.Add(new JsonObject { ["role"] = "user", ["content"] = user });
+            messages.Add(new JsonObject { ["role"] = "assistant", ["content"] = bolt });
+        }
+        messages.Add(new JsonObject { ["role"] = "user", ["content"] = request });
+
+        var clock = Stopwatch.StartNew();
+        int steps = 0;
+        bool nudged = false;
+        for (int round = 0; round <= MaxSteps; round++)
+        {
+            var body = new JsonObject
+            {
+                ["model"] = model,
+                ["messages"] = messages.DeepClone(),
+                ["tools"] = tools.DeepClone(),
+                ["tool_choice"] = round == MaxSteps ? "none" : "auto",   // out of steps: answer with what's done
+                ["reasoning_effort"] = "low",
+                ["max_completion_tokens"] = 1024,
+            };
+            var (reply, problem) = await PostAsync(body, ct);
+            // GPT-OSS now and then writes a tool call Groq can't parse (400 "Parsing failed"); asking again usually works
+            if (reply is null && problem.Detail.Contains("Parsing failed"))
+            {
+                Log.Information("Planner: Groq couldn't parse the model's output — asking once more");
+                (reply, problem) = await PostAsync(body, ct);
+            }
+            if (reply is null) return new(false, problem.Title, steps, problem.Detail);
+
+            var msg = reply["choices"]?[0]?["message"];
+            var calls = msg?["tool_calls"] as JsonArray;
+            if (calls is null || calls.Count == 0)
+            {
+                string answer = Speakable(msg?["content"]?.GetValue<string>() ?? "");
+                // it sometimes stops mid-plan with no words ("side by side": snapped one window, said nothing, 2026-12-08)
+                if (answer.Length == 0 && !nudged && round < MaxSteps)
+                {
+                    nudged = true;
+                    Log.Information("Planner: empty reply — asking it to finish");
+                    messages.Add(new JsonObject { ["role"] = "user", ["content"] = "Finish my request if anything is left to do, then tell me in one short sentence what you did." });
+                    continue;
+                }
+                Log.Information("Planner: answered after {Steps} step(s) in {Ms} ms: {Answer}", steps, clock.ElapsedMilliseconds, answer);
+                return answer.Length > 0 ? new(true, answer, steps) : new(false, "I didn't get an answer", steps, "The AI sent back nothing");
+            }
+
+            messages.Add(new JsonObject { ["role"] = "assistant", ["content"] = msg?["content"]?.GetValue<string>() ?? "", ["tool_calls"] = calls.DeepClone() });
+            foreach (var c in calls)
+            {
+                string id = c?["id"]?.GetValue<string>() ?? "", name = c?["function"]?["name"]?.GetValue<string>() ?? "";
+                var call = new ToolCall(name, ReadArgs(c?["function"]?["arguments"]?.GetValue<string>()));
+                steps++;
+                step(steps, call);
+                ct.ThrowIfCancellationRequested();
+                string result = await RunToolAsync(call, request, ctx, quick, ct);
+                messages.Add(new JsonObject { ["role"] = "tool", ["tool_call_id"] = id, ["name"] = name, ["content"] = result });
+            }
+        }
+        return new(false, "That took too many steps", steps, $"Stopped after {MaxSteps}");
+    }
+
+    bool _watchOnly;
+
+    async Task<string> RunToolAsync(ToolCall call, string request, ToolContext ctx, Func<string, Task<ToolResult>> quick, CancellationToken ct)
+    {
+        ToolResult r;
+        if (_watchOnly && call.Name is not ("add_watch" or "list_watches" or "remove_watch"))
+        {
+            Log.Warning("Planner: {Name} refused — this request only sets up a watch", call.Name);
+            return JsonSerializer.Serialize(new { ok = false, result = "Not now: this request only sets up a watch. Call add_watch; the action runs later, when it happens." });
+        }
+        switch (call.Name)
+        {
+            case "quick_command":
+                r = await quick(call.Arg("phrase"));
+                Log.Information("Planner: quick command {Phrase} → {Ok} {Title}", call.Arg("phrase"), r.Ok ? "ok" : "failed", r.Title);
+                break;
+            case "web_answer":
+                var (answer, problem) = await WebAnswerAsync(call.Arg("question"), ct);
+                r = answer is null ? ToolResult.Fail(problem) : new ToolResult(true, answer);
+                Log.Information("Planner: web answer for {Q} → {A}", call.Arg("question"), answer ?? problem);
+                break;
+            default:
+                r = await ToolRegistry.RunAsync(call, ctx, request);
+                break;
+        }
+        return JsonSerializer.Serialize(new { ok = r.Ok, result = r.Title, detail = r.Detail });
+    }
+
+    /// <summary>One web search through Groq's built-in browser_search, in its own request.</summary>
+    async Task<(string? Answer, string Problem)> WebAnswerAsync(string question, CancellationToken ct)
+    {
+        var body = new JsonObject
+        {
+            // a search reads ~4K tokens of pages; on the planner's model that used up its 8K-a-minute allowance (2026-12-08).
+            // gpt-oss-20b has its own allowance and is enough to summarise search results.
+            ["model"] = WebModel,
+            ["messages"] = new JsonArray
+            {
+                new JsonObject { ["role"] = "system", ["content"] =
+                    $"Today is {DateTime.Now:dddd d MMMM yyyy}. Always search the web first, even if you think you know: the answer must " +
+                    $"be current. Answer for a voice assistant: one to three short plain sentences with the key facts. {Units} No markdown, links or citations." },
+                new JsonObject { ["role"] = "user", ["content"] = question },
+            },
+            ["tools"] = new JsonArray { new JsonObject { ["type"] = "browser_search" } },
+            ["tool_choice"] = "auto",   // "required" failed with 400 when the model chose to answer directly (2026-12-08)
+            ["reasoning_effort"] = "low",   // Groq's advice: higher effort means longer browsing
+            ["max_completion_tokens"] = 1024,
+        };
+        var (reply, problem) = await PostAsync(body, ct);
+        if (reply is null) return (null, problem.Title);
+        var m = reply["choices"]?[0]?["message"];
+        Log.Information("Planner: web search {Did}", m?["executed_tools"] is JsonArray { Count: > 0 } ex ? $"ran ({ex.Count} tool use)" : "did NOT run (answered from memory)");
+        string text = Speakable(m?["content"]?.GetValue<string>() ?? "");
+        return text.Length > 0 ? (text, "") : (null, "The web search found nothing");
+    }
+
+    /// <summary>Groq's model that reads pictures (docs read 2026-12-08: the only production model with image input).</summary>
+    const string VisionModel = "qwen/qwen3.8-27b";
+
+    /// <summary>
+    /// M5 vision: one picture of one window plus a question → the model's text. Only called after the user said yes
+    /// (ScreenTools). Each picture counts as about 2,048 tokens on Groq.
+    /// </summary>
+    internal static async Task<(string? Text, string Problem)> VisionAsync(string prompt, byte[] jpeg, CancellationToken ct)
+    {
+        if (!GroqKeys.Any) return (null, "Add your own Groq key in Settings › Bolt AI");
+        var body = new JsonObject
+        {
+            ["model"] = VisionModel,
+            ["messages"] = new JsonArray
+            {
+                new JsonObject
+                {
+                    ["role"] = "user",
+                    ["content"] = new JsonArray
+                    {
+                        new JsonObject { ["type"] = "text", ["text"] = prompt },
+                        new JsonObject { ["type"] = "image_url", ["image_url"] = new JsonObject { ["url"] = "data:image/jpeg;base64," + Convert.ToBase64String(jpeg) } },
+                    },
+                },
+            },
+            ["max_completion_tokens"] = 1024,
+            ["temperature"] = 0.2,
+        };
+        var clock = Stopwatch.StartNew();
+        var (reply, problem) = await PostAsync(body, ct);
+        if (reply is null) return (null, problem.Title + (problem.Detail.Length > 0 ? " — " + problem.Detail : ""));
+        string text = reply["choices"]?[0]?["message"]?["content"]?.GetValue<string>() ?? "";
+        text = Regex.Replace(text, @"<think>[\s\S]*?</think>", "").Trim();   // thinking models may include their reasoning
+        Log.Information("Planner: vision answered in {Ms} ms ({Kb} KB picture)", clock.ElapsedMilliseconds, jpeg.Length / 1024);
+        return text.Length > 0 ? (text, "") : (null, "The AI sent back nothing");
+    }
+
+    /// <summary>Posts to chat/completions. On failure: a short title and detail for the island.</summary>
+    /// <summary>
+    /// One chat call, on the next free key (<see cref="GroqKeys"/>). A key that hits a limit rests and the next key is
+    /// tried; if every key is resting, Bolt waits when the wait is short (at most 20 s), else says so.
+    /// </summary>
+    static async Task<(JsonNode? Reply, (string Title, string Detail) Problem)> PostAsync(JsonObject body, CancellationToken ct)
+    {
+        string model = body["model"]?.GetValue<string>() ?? "";
+        (string Title, string Detail) last = ("The AI limit is used up for now", "Every Groq key has reached its limit — try again later");
+        int waits = 0;
+        for (int tries = 0; tries < GroqKeys.Max * 2 + 2; tries++)
+        {
+            if (GroqKeys.Next(model, out var soonest) is not { } pick)
+            {
+                if (soonest is { } w && w <= TimeSpan.FromSeconds(20) && waits++ < 2)
+                {
+                    Log.Information("Planner: every key is resting — waiting {S:0.0} s", w.TotalSeconds);
+                    await Task.Delay(w + TimeSpan.FromMilliseconds(300), ct);
+                    continue;
+                }
+                if (soonest is null) last = ("Your Groq keys didn't work", "Check them in Settings › Bolt AI");
+                return (null, last);
+            }
+            var (reply, problem, status, wait) = await PostOnceAsync(pick.Key, pick.Number, body, ct);
+            if (status == HttpStatusCode.TooManyRequests)
+            {
+                var rest = wait ?? TimeSpan.FromSeconds(60);
+                GroqKeys.Rest(pick.Key, model, rest);
+                Log.Information("Planner: key {N} reached a limit on {Model} — resting {S:0} s, trying the next key", pick.Number, model, rest.TotalSeconds);
+                last = problem;
+                continue;
+            }
+            if (status == HttpStatusCode.Unauthorized)
+            {
+                GroqKeys.Reject(pick.Key);
+                Log.Warning("Planner: Groq rejected key {N} — skipping it", pick.Number);
+                last = problem;
+                continue;
+            }
+            return (reply, problem);
+        }
+        return (null, last);
+    }
+
+    static async Task<(JsonNode? Reply, (string Title, string Detail) Problem, HttpStatusCode? Status, TimeSpan? Wait)> PostOnceAsync(string key, int number, JsonObject body, CancellationToken ct)
+    {
+        var clock = Stopwatch.StartNew();
+        using var req = new HttpRequestMessage(HttpMethod.Post, "chat/completions")
+        {
+            Content = new StringContent(body.ToJsonString(), Encoding.UTF8, "application/json"),
+        };
+        req.Headers.Authorization = new("Bearer", key);
+        HttpResponseMessage res;
+        try { res = await Http.SendAsync(req, ct); }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
+        catch (TaskCanceledException) { return (null, ("The AI took too long", "No answer from Groq in 40 seconds"), null, null); }
+        catch (HttpRequestException ex)
+        {
+            Log.Warning("Planner: can't reach Groq ({Err})", ex.Message);
+            return (null, ("I can't reach the AI", "Check the internet connection"), null, null);
+        }
+        using (res)
+        {
+            string text = await res.Content.ReadAsStringAsync(ct);
+            res.Headers.TryGetValues("x-ratelimit-remaining-requests", out var left);
+            Log.Information("Planner: Groq {Status} in {Ms} ms on key {N} (requests left today on it: {Left})", (int)res.StatusCode, clock.ElapsedMilliseconds, number, left?.FirstOrDefault() ?? "?");
+            if (res.IsSuccessStatusCode)
+            {
+                var node = JsonNode.Parse(text);
+                if (node?["usage"] is { } u) Log.Information("Planner: tokens in {In}, out {Out}", u["prompt_tokens"], u["completion_tokens"]);
+                return (node, ("", ""), res.StatusCode, null);
+            }
+            string message = "";
+            try { message = JsonNode.Parse(text)?["error"]?["message"]?.GetValue<string>() ?? ""; } catch { }
+            if (text.Contains("failed_generation")) Log.Warning("Planner: what the model wrote: {Gen}", Clip(JsonNode.Parse(text)?["error"]?["failed_generation"]?.ToString() ?? "", 600));
+            Log.Warning("Planner: Groq said {Status}: {Message}", (int)res.StatusCode, message);
+            return res.StatusCode switch
+            {
+                HttpStatusCode.Unauthorized => (null, ("Your Groq key didn't work", "Check it in Settings › Bolt AI"), res.StatusCode, null),
+                HttpStatusCode.TooManyRequests => (null, ("The AI limit is used up for now",
+                    res.Headers.RetryAfter?.Delta is { } d ? $"Groq says try again in {Math.Ceiling(d.TotalMinutes)} min" : "Groq's free limit — try again later"),
+                    res.StatusCode, res.Headers.RetryAfter?.Delta),
+                _ => (null, ("The AI had a problem", $"Groq: {(int)res.StatusCode} {Clip(message, 80)}"), res.StatusCode, null),
+            };
+        }
+    }
+
+    /// <summary>
+    /// The units of this PC's Windows region: a search answered Hyderabad's weather in °F (2026-12-08). India and most
+    /// places are metric; the US is not.
+    /// </summary>
+    static string Units => System.Globalization.RegionInfo.CurrentRegion.IsMetric
+        ? "Use metric units only (°C, km, km/h, kg)."
+        : "Use US units (°F, miles, mph, lb).";
+
+    static async Task<string> SystemPrompt(ToolContext ctx)
+    {
+        var (front, open) = await ctx.Ui.InvokeAsync(() =>
+        {
+            var f = WindowTools.Front();
+            var all = WindowTools.Windows().Take(12).Select(w => $"{w.App}: {Clip(w.Title, 50)}");
+            return (f is null ? "none" : $"{f.App}: {Clip(f.Title, 50)}", string.Join("; ", all));
+        });
+        return $"""
+            You are Bolt, the voice assistant built into this Windows PC. The user spoke the request; your reply is read aloud.
+            - Use the tools to act on the PC. Call one tool at a time and read its result before deciding the next step.
+            - Only say something happened if a tool result says it did. A result that is "showing" files in Explorer opened nothing. If a tool failed, say plainly what failed.
+            - Do only what was asked: don't open other files or apps along the way. Don't ask for permission for harmless steps the request implies (clearing Calculator, opening the app it names); just do them. Bolt itself asks before risky ones.
+            - If the request is unclear, or several things match and the results don't show which one, ask one short question instead of guessing. The user's answer comes back to you with this conversation, so ask whenever you need something only they know (like their city) and finish the request once they answer. For weather or anything "near me" / "my location" with no place named, use their saved city (weather with an empty place does that); if none is saved, ask "Which city are you in?" instead of searching or saying you can't.
+            - For weather and temperature always use the weather tool (it reads the current measurement; web search gave the day's high as "now"). Name the place, say the current temperature as "now" and the range as today's (write ranges as "19 to 32 °C"). If it can't find a place, retry once with the correct spelling (speech to text misspells names: "Hydrabad" is Hyderabad).
+            - For facts, news, scores, prices or anything you aren't sure of, use web_answer. Never make up facts.
+            - Reply in one or two short plain sentences: no markdown, lists, links or emoji. {Units}
+            - To open a file, call open_file directly (newest "yes" for the most recent match). find_files only shows a list; don't use it before opening.
+            - Deleting means recycle_item: one file or folder per call, into the Recycle Bin, and Bolt asks the user first, so call it straight away instead of asking for confirmation yourself. Never delete everything in a folder or a batch of files; ask which one. Nothing is ever deleted for good.
+            - Closing apps, sleep, restart and shut down also ask the user first (call the tool; don't ask yourself). Lock doesn't.
+            - If a tool result says the user said no, don't try again another way; say you left it alone.
+            - To rename, move, copy or delete, call that tool with the file's name directly; don't search or show files first. For the destination, pass a folder name or the path a tool result gave (e.g. from create_folder), never "it" or "there".
+            - Renames, moves, copies, new folders and deletes can be reversed with undo_last when the user asks to undo or put something back.
+            - Wi-Fi, Bluetooth, brightness and dark mode: set_radio, set_brightness, set_theme (undo_last switches them back). For any other Windows setting, open its page with open_settings and say the user can change it there.
+            - Inside apps: press_button presses a button by name, type_text types text, press_keys presses shortcuts (ctrl+s saves). If you don't know a button's name, call list_controls first. To tell the user what an app shows (a result, a message), call list_controls and read it from "Shows"; never work it out yourself. To press several buttons in a row, give press_button all the names in one call, comma separated, ending with equals in Calculator; its result shows what the app displays. If the app isn't open, open it (quick_command "open X"), then act on it by name.
+            - If list_controls shows nothing useful (the app doesn't share its contents) or the question is about a picture, video or what's visible, use look_at_window; to click something press_button can't find, use click_on_screen. If the user asks you to look at, take a picture of, or use a picture of a window, use these tools. Both send one picture of that window to the AI and Bolt itself asks the user first every time, so call them directly and never ask permission for a picture yourself. Never for password, banking or payment windows.
+            - type_text never sends anything. Only press Enter (press_keys "enter") if the user asked to send or submit; Bolt asks them first. Buttons that send, delete or confirm also ask; payment buttons are refused.
+            - Memory: when the user tells you a lasting fact about themselves (their city, name, a favourite folder or team) or says "remember", call remember with a short key. When they answer "Which city are you in?", remember it as city. "When I say X, do Y" is add_shortcut. recall lists what's saved; forget and remove_shortcut delete. If asked about something about them that isn't saved, say you don't know it yet and that they can tell you; don't ask them what it is. Never save passwords, PINs or card details.
+            - Bolt Watch: "tell me when …", "let me know when …", "when X happens, do Y", "whenever …", "remind me at …" mean add_watch — one call, and don't do the action now. Pick the "when" that fits: a message or mail from someone = notification (from = the person or chat name, app = WhatsApp/Gmail/Teams…); a download finishing = download; battery = battery_below / battery_above with percent; plugging in = charger_in; an app opening or closing = app_open / app_close; files arriving in a folder = new_file; a clock time or "in 20 minutes" = time (at = 24-hour HH:mm, worked out from the current time); internet back / down = online / offline. Put what to run in "do" as the user would say it ("turn on do not disturb and close chrome"); for moving, copying or opening the new file itself use file_action and to instead. "Whenever", "every time" and "every day" mean repeat true. If they only want to be told, leave do and say empty (Bolt then says what happened, with the file or sender); use say only for the user's own reminder words ("drink water"). Then confirm in one short sentence what you're watching for. list_watches and remove_watch list and stop watches.
+            - You can't type passwords, pay for things, install software or change security settings. Say so if asked.
+            {Memory.ForPrompt()}
+            Now: {DateTime.Now:dddd d MMMM yyyy, h:mm tt}. Window in front: {front}. Open windows: {open}.
+            """;
+    }
+
+    static IReadOnlyDictionary<string, string> ReadArgs(string? json)
+    {
+        var d = new Dictionary<string, string>();
+        try
+        {
+            if (JsonNode.Parse(json ?? "{}") is JsonObject o)
+                foreach (var (k, v) in o) if (v is not null && k.Length > 0) d[k] = v is JsonValue jv && jv.TryGetValue<string>(out var s) ? s : v.ToJsonString();
+        }
+        catch (JsonException) { Log.Warning("Planner: tool arguments weren't JSON: {Json}", json); }
+        return d;
+    }
+
+    /// <summary>Text fit to be spoken: no citation marks, markdown or links.</summary>
+    public static string Speakable(string s)
+    {
+        s = Regex.Replace(s, @"【[^】]*】|\[\d+\]", "");
+        s = Regex.Replace(s, @"\[([^\]]+)\]\([^)]+\)", "$1");
+        s = Regex.Replace(s, @"https?://\S+", "");
+        s = Regex.Replace(s, @"[*_`#>]+", "");
+        s = Regex.Replace(s, @"^\s*[-•]\s+", "", RegexOptions.Multiline);
+        return Regex.Replace(s, @"\s+", " ").Trim();
+    }
+
+    static string Clip(string s, int n) => s.Length <= n ? s : s[..(n - 1)] + "…";
+}

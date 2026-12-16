@@ -1,0 +1,56 @@
+<Window x:Class="Bolt.Shell.UI.DevPanelWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Bolt — Developer preview" Width="460" Height="860" MinWidth="400"
+        WindowStartupLocation="Manual" Left="40" Top="120">
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <StackPanel Margin="22,18,22,22">
+            <Border Background="#33FF9F0A" CornerRadius="8" Padding="10,6" Margin="0,0,0,16">
+                <TextBlock TextWrapping="Wrap" Foreground="#FFFF9F0A"
+                           Text="Preview states use mock layouts and are labelled PREVIEW on the island. Only Idle and Clock show real data."/>
+            </Border>
+
+            <TextBlock Text="State" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,8"/>
+            <WrapPanel x:Name="StateButtons"/>
+            <Button x:Name="CycleBtn" Content="Cycle through all states" Margin="0,8,0,0" HorizontalAlignment="Left" Click="Cycle_Click"/>
+
+            <TextBlock Text="Placement" FontSize="16" FontWeight="SemiBold" Margin="0,20,0,8"/>
+            <StackPanel Orientation="Horizontal">
+                <RadioButton x:Name="MacMode" GroupName="Mode" Content="MacBook notch" Checked="Mode_Checked" Margin="0,0,16,0"/>
+                <RadioButton x:Name="IslandMode" GroupName="Mode" Content="Dynamic Island" Checked="Mode_Checked"/>
+            </StackPanel>
+
+            <TextBlock Text="Motion lab" FontSize="16" FontWeight="SemiBold" Margin="0,20,0,8"/>
+            <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
+                <Button Content="Apple" Click="Preset_Click" Tag="Apple" Margin="0,0,6,0"/>
+                <Button Content="OnePlus" Click="Preset_Click" Tag="OnePlus" Margin="0,0,6,0"/>
+                <Button Content="Xiaomi" Click="Preset_Click" Tag="Xiaomi"/>
+            </StackPanel>
+            <Grid>
+                <Grid.ColumnDefinitions><ColumnDefinition Width="90"/><ColumnDefinition/><ColumnDefinition Width="56"/></Grid.ColumnDefinitions>
+                <Grid.RowDefinitions><RowDefinition/><RowDefinition/><RowDefinition/></Grid.RowDefinitions>
+                <TextBlock Text="Response" VerticalAlignment="Center"/>
+                <Slider x:Name="Resp" Grid.Column="1" Minimum="0.2" Maximum="1.2" ValueChanged="Lab_Changed" VerticalAlignment="Center"/>
+                <TextBlock x:Name="RespT" Grid.Column="2" VerticalAlignment="Center" TextAlignment="Right"/>
+                <TextBlock Grid.Row="1" Text="Damping" VerticalAlignment="Center"/>
+                <Slider x:Name="Damp" Grid.Row="1" Grid.Column="1" Minimum="0.3" Maximum="1.2" ValueChanged="Lab_Changed" VerticalAlignment="Center"/>
+                <TextBlock x:Name="DampT" Grid.Row="1" Grid.Column="2" VerticalAlignment="Center" TextAlignment="Right"/>
+                <TextBlock Grid.Row="2" Text="Stretch" VerticalAlignment="Center"/>
+                <Slider x:Name="Str" Grid.Row="2" Grid.Column="1" Minimum="0" Maximum="1" ValueChanged="Lab_Changed" VerticalAlignment="Center"/>
+                <TextBlock x:Name="StrT" Grid.Row="2" Grid.Column="2" VerticalAlignment="Center" TextAlignment="Right"/>
+            </Grid>
+            <CheckBox x:Name="Slow" Content="Slow motion (¼ speed)" Margin="0,8,0,0" Click="Slow_Click"/>
+
+            <TextBlock Text="System events (real)" FontSize="16" FontWeight="SemiBold" Margin="0,20,0,4"/>
+            <TextBlock Opacity="0.6" TextWrapping="Wrap" Margin="0,0,0,6"
+                       Text="Change the volume, plug in the charger, connect earbuds or a USB drive. Each line shows the time from Windows' notification to the first frame presented on the island (target: under 100 ms)."/>
+            <ListBox x:Name="Events" Height="150" FontFamily="Cascadia Mono, Consolas" FontSize="12"/>
+
+            <TextBlock Text="Measured frame timing (last animation)" FontSize="16" FontWeight="SemiBold" Margin="0,20,0,8"/>
+            <TextBlock x:Name="Stats" FontFamily="Cascadia Mono, Consolas" TextWrapping="Wrap" Opacity="0.85"
+                       Text="Trigger a state change to measure."/>
+            <TextBlock Opacity="0.5" TextWrapping="Wrap" Margin="0,6,0,0"
+                       Text="Intervals between presented frames, measured on the render thread. Not a guarantee of what reached the screen; use PresentMon for that."/>
+        </StackPanel>
+    </ScrollViewer>
+</Window>

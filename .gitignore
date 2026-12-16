@@ -1,0 +1,43 @@
+# build output
+bin/
+obj/
+.vs/
+*.user
+__pycache__/
+*.pyc
+
+# Python environments and downloaded models (agent/setup_models.py fetches them)
+.venv/
+venv/
+agent/models/*
+!agent/models/hey_bolt.onnx
+
+# private: real voice recordings and test logs
+agent/voice/
+tests/voice/results/
+
+# wake-word training data (many GB); only the script and settings are kept
+training/*
+!training/hey_bolt/
+training/hey_bolt/*
+!training/hey_bolt/scripts/
+!training/hey_bolt/stub/
+!training/hey_bolt/hey_bolt_local.yml
+
+# secrets, never
+.env*
+*.secret
+*.dat
+*.pfx
+*.pem
+*.key
+
+# teaser video: caches, renders and generated sound
+docs/marketing/bolt-teaser-video/.*/
+docs/marketing/bolt-teaser-video/renders/
+docs/marketing/bolt-teaser-video/assets/audio/
+docs/marketing/bolt-teaser-video/AGENTS.md
+docs/marketing/bolt-teaser-video/CLAUDE.md
+docs/marketing/*.png
+docs/marketing/bolt-teaser.mp4
+docs/draft/

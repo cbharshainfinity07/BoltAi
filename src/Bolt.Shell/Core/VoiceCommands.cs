@@ -1,0 +1,324 @@
+using System.Globalization;
+using System.Text.RegularExpressions;
+using Bolt.Shell.Sense;
+using Bolt.Shell.Tools;
+
+namespace Bolt.Shell.Core;
+
+public enum VoiceIntentKind
+{
+    Unknown, Cancel, WakeOnly,
+    Timer, StopTimer, Stopwatch, StopStopwatch,
+    PlayPause, Play, Pause, Next, Previous,
+    VolumeUp, VolumeDown, VolumeSet, Mute, Unmute,
+    OpenApp, CloseApp, Screenshot, Time, Date, Note,
+    ShowClipboard, ShowNotes, ShowMonitor, ShowApps, ShowShelf,
+    DndOn, DndOff,
+    Tool,   // a PC action run through Tools/ToolRegistry (files, folders, windows); Call says which
+    CloseTab, NewTab, ReopenTab, NextTab, PreviousTab, Reload, OpenUrl,
+}
+
+/// <summary>
+/// What a sentence asks for. Seconds is used by Timer; Number by VolumeSet; Arg holds an app name, note text or URL;
+/// Label is what the island shows for a URL ("YouTube · Subscriptions").
+/// </summary>
+public sealed record VoiceIntent(VoiceIntentKind Kind, int Seconds = 0, int Number = 0, string Arg = "", string Label = "", ToolCall? Call = null);
+
+/// <summary>
+/// Phase 6's command parser: plain pattern matching, on this PC, no AI and no internet. It understands a fixed set of
+/// short commands; anything else comes back Unknown and Bolt says so honestly (open questions arrive with Phase 7).
+/// </summary>
+public static partial class VoiceCommands
+{
+    static readonly Dictionary<string, int> Words = new()
+    {
+        ["a"] = 1, ["an"] = 1, ["one"] = 1, ["two"] = 2, ["three"] = 3, ["four"] = 4, ["five"] = 5, ["six"] = 6, ["seven"] = 7,
+        ["eight"] = 8, ["nine"] = 9, ["ten"] = 10, ["eleven"] = 11, ["twelve"] = 12, ["fifteen"] = 15, ["twenty"] = 20,
+        ["thirty"] = 30, ["forty"] = 40, ["forty-five"] = 45, ["fifty"] = 50, ["sixty"] = 60, ["ninety"] = 90, ["hundred"] = 100,
+        ["half"] = -1,
+    };
+
+    public static VoiceIntent Parse(string raw)
+    {
+        string s = Normalise(raw);
+        if (s.Length == 0)   // only "Hey Bolt" was heard: the user called again because they didn't notice the wake
+            return new(Rx(@"[a-z]").IsMatch(raw.ToLowerInvariant()) ? VoiceIntentKind.WakeOnly : VoiceIntentKind.Unknown);
+
+        if (s is "stop" or "cancel" or "never mind" or "nevermind" or "forget it" or "nothing" or "stop listening")
+            return new(VoiceIntentKind.Cancel);
+        if (IsWatchRequest(raw)) return new(VoiceIntentKind.Unknown, Arg: raw.Trim());   // Bolt Watch: the AI sets it up, nothing runs now
+
+        // timer / stopwatch
+        if (Rx(@"\b(cancel|stop|end|clear) (the )?timer\b").IsMatch(s)) return new(VoiceIntentKind.StopTimer);
+        if (Rx(@"\b(stop|reset|end|cancel) (the )?stop ?watch\b").IsMatch(s)) return new(VoiceIntentKind.StopStopwatch);
+        if (Rx(@"\bstop ?watch\b").IsMatch(s)) return new(VoiceIntentKind.Stopwatch);
+        if (Rx(@"\btimer\b|\bremind me in\b|\bcount ?down\b").IsMatch(s) || Rx(@"^(\S+ )?(minutes?|seconds?|hours?) timer").IsMatch(s))
+        {
+            int secs = Duration(s);
+            return secs > 0 ? new(VoiceIntentKind.Timer, Seconds: secs) : new(VoiceIntentKind.Timer);
+        }
+
+        // browser tabs (sent as keys to the browser window, see Browser.cs)
+        if (Rx(@"\b(reopen|restore|bring back|undo clos\w*|open (the )?(last )?closed)\b.*\btab\b|\btabs?\b.*\bback\b").IsMatch(s)) return new(VoiceIntentKind.ReopenTab);
+        if (Rx(@"^(close|shut|kill|get rid of|lose)( this| the| that| my)?( current)? (tab|page)$|\bclose (the |this |that )?(current )?tab\b").IsMatch(s)) return new(VoiceIntentKind.CloseTab);
+        if (Rx(@"\b(new|another|fresh|blank|empty) tab\b").IsMatch(s)) return new(VoiceIntentKind.NewTab);
+        if (Rx(@"\b(next|right) tab\b|\btab (on |to )?the right\b").IsMatch(s)) return new(VoiceIntentKind.NextTab);
+        if (Rx(@"\b(previous|left) tab\b|\btab (on |to )?the left\b").IsMatch(s)) return new(VoiceIntentKind.PreviousTab);
+        if (Rx(@"^(reload|refresh)( (the|this) (page|tab|site|website))?$").IsMatch(s)) return new(VoiceIntentKind.Reload);
+
+        // YouTube pages and searches, Google searches, known websites
+        if (YouTube(s) is { } yt) return yt;
+        var sp = Rx(@"^(play|search|find|put on|look up)( for)? (.+?) (on|in|with)( the| my| one)? spotify$").Match(s);   // "on one spotify": a misheard "song on"
+        if (sp.Success && Query(sp.Groups[3].Value) is { Length: > 0 } spq)
+            return Url("spotify:search:" + Uri.EscapeDataString(spq), $"Spotify · {spq}");
+        if (Site(s) is { } bare) return bare;   // "google maps", "gmail"
+        if (WatchAction(s) is { } watch) return watch;   // Bolt Watch: list / stop
+        if (MemoryAction(s, raw) is { } mem) return mem;   // remember / forget / shortcuts (M5)
+        if (SystemAction(s) is { } sys) return sys;   // Wi-Fi, Bluetooth, brightness, dark mode, Settings pages (M4)
+        if (UiAction(s, raw) is { } ui) return ui;     // type, press keys, click buttons in apps (M4)
+        if (PcAction(s) is { } pc) return pc;   // files, folders, windows (M1)
+        var gs = Rx(@"^(search|google|look up)( for| up)? (.+?)( on google| on the web| online)?$").Match(s);
+        if (gs.Success && !Rx(@"^(youtube|the web|online|google|chrome)$").IsMatch(gs.Groups[3].Value))
+            return Url("https://www.google.com/search?q=" + Uri.EscapeDataString(gs.Groups[3].Value), $"Google · {gs.Groups[3].Value}");
+        var site = Rx(@"^(go to|visit|take me to|navigate to|open up|open|show me)( the)? (.+?)( website| site| home ?page| dot com| com)?$").Match(s);
+        if (site.Success && Site(site.Groups[3].Value) is { } known && !site.Groups[1].Value.StartsWith("open"))
+            return known;   // "open X" stays OpenApp: an installed app of that name wins, the site is the fallback
+
+        // media
+        if (Rx(@"^(next|skip)( (song|track|one))?$|\b(next|skip (this|the)?) ?(song|track)\b|^skip( it)?$").IsMatch(s)) return new(VoiceIntentKind.Next);
+        if (Rx(@"\b(previous|last|go back a) (song|track)\b|^previous$|^go back$").IsMatch(s)) return new(VoiceIntentKind.Previous);
+        if (Rx(@"^(pause|stop)( (the )?(music|song|track|video|playback|it))?$").IsMatch(s)) return new(VoiceIntentKind.Pause);
+        if (Rx(@"^(play|resume|continue)( (the )?(music|song|track|video|playback|it))?$").IsMatch(s)) return new(VoiceIntentKind.Play);
+        if (Rx(@"^(play pause|toggle (the )?music)$").IsMatch(s)) return new(VoiceIntentKind.PlayPause);
+
+        // volume
+        if (Rx(@"\bunmute\b").IsMatch(s)) return new(VoiceIntentKind.Unmute);
+        if (Rx(@"\bmute\b").IsMatch(s)) return new(VoiceIntentKind.Mute);
+        var vs = Rx(@"\b(volume|sound)\b.*?\b(to|at)\s+(\S+)( percent| %)?").Match(s);
+        if (vs.Success && Number(vs.Groups[3].Value) is int pct and >= 0 and <= 100) return new(VoiceIntentKind.VolumeSet, Number: pct);
+        if (Rx(@"\b(volume|sound) up\b|\b(turn it|turn the volume|turn the sound|make it) (up|louder)\b|^louder$|\bincrease (the )?volume\b").IsMatch(s)) return new(VoiceIntentKind.VolumeUp);
+        if (Rx(@"\b(volume|sound) down\b|\b(turn it|turn the volume|turn the sound|make it) (down|quieter|softer)\b|^(quieter|softer)$|\b(decrease|lower) (the )?volume\b").IsMatch(s)) return new(VoiceIntentKind.VolumeDown);
+
+        if (Rx(@"(turn|switch) off do not disturb|do not disturb off|(disable|end|stop) do not disturb").IsMatch(s)) return new(VoiceIntentKind.DndOff);
+        if (Rx(@"do not disturb|don't disturb me|focus mode").IsMatch(s)) return new(VoiceIntentKind.DndOn);
+
+        // screens of the island
+        if (Rx(@"\b(show|open)( me)? (my |the )?clipboard\b").IsMatch(s)) return new(VoiceIntentKind.ShowClipboard);
+        if (Rx(@"\b(show|open)( me)? (my |the )?notes\b").IsMatch(s)) return new(VoiceIntentKind.ShowNotes);
+        if (Rx(@"\b(show|open)( me)? (the )?(system monitor|cpu|memory|performance|system stats)\b|\bhow (busy|hot) is (my|the) (pc|computer|cpu)\b").IsMatch(s)) return new(VoiceIntentKind.ShowMonitor);
+        if (Rx(@"\b(show|open)( me)? (my |the )?(apps|app launcher|launcher)\b").IsMatch(s)) return new(VoiceIntentKind.ShowApps);
+        if (Rx(@"\b(show|open)( me)? (my |the )?(shelf|file shelf)\b").IsMatch(s)) return new(VoiceIntentKind.ShowShelf);
+
+        // notes
+        var note = Rx(@"^(take a note|make a note|note|write down|remember)( that| to)?[,:]?\s+(.+)$").Match(s);
+        if (note.Success) return new(VoiceIntentKind.Note, Arg: Tidy(raw, note.Groups[3].Value));
+
+        if (Rx(@"\b(take|grab) a screenshot\b|^screenshot$|\bscreen ?shot\b|\bsnip\b").IsMatch(s)) return new(VoiceIntentKind.Screenshot);
+        if (Rx(@"\bwhat( is|'s) the time\b|\bwhat time is it\b|^time$").IsMatch(s)) return new(VoiceIntentKind.Time);
+        if (Rx(@"\bwhat( is|'s) (the |today's )?date\b|\bwhat day is (it|today)\b").IsMatch(s)) return new(VoiceIntentKind.Date);
+
+        var open = Rx(@"^(open|launch|start|run)\s+(the )?(.+?)( app)?$").Match(s);
+        // "open that file", "open it", "open something": no name to look for. Matching it to an app opened
+        // "File Explorer.lnk" (2026-12-08); left Unknown, the AI asks which one.
+        if (open.Success && Rx(@"^(that|this|it|something|anything|some|a|one|those|these)( (file|thing|one|document|doc|stuff|folder|app|program|window|pdf|picture|photo|video))?$").IsMatch(open.Groups[3].Value))
+            return new(VoiceIntentKind.Unknown);
+        // "open calculator, work out 125 divided by 5 and tell me the answer" opened Calculator and stopped (2026-12-09):
+        // an app name with more to do after it goes to the AI
+        if (open.Success && Rx(@"\b(and|then|after that|work out|calculate|tell me|type|press|click|search|play|write|find)\b").IsMatch(open.Groups[3].Value))
+            return new(VoiceIntentKind.Unknown, Arg: raw.Trim());
+        if (open.Success) return new(VoiceIntentKind.OpenApp, Arg: open.Groups[3].Value);
+        var close = Rx(@"^(close|quit|exit)\s+(the )?(.+?)( app)?$").Match(s);
+        if (close.Success) return Call("close_app", ("app", close.Groups[3].Value));   // asks first (M3)
+
+        return new(VoiceIntentKind.Unknown, Arg: raw.Trim());
+    }
+
+    /// <summary>Lower case, no punctuation, no "hey Bolt" / "please" / "can you".</summary>
+    public static string Normalise(string raw)
+    {
+        string s = raw.ToLowerInvariant().Replace('’', '\'');
+        s = Rx(@"[^\w\s'%-]").Replace(s, " ");
+        s = Rx(@"\s+").Replace(s, " ").Trim();
+        // The wake word again, as speech to text actually writes it when it's said fast:
+        // "Hey, Bolt", "Hey bold", "Hey vault", "Heybolt", "Bolt?". Sound-alikes only count after a greeting, so a
+        // command can still start with "both" or "bold".
+        s = Rx(@"^((hey|hi|hay|here|hear|okay|ok|oh|a) )(bolt|bolts|boult|bold|boat|bolt's|volt|vault|bowl|both|bot|bot's)\b ?").Replace(s, "");
+        s = Rx(@"^(bolt|bolts|boult|heybolt|hebolt|abolt)\b ?").Replace(s, "");
+        s = Rx(@"\b(yt|you tube)\b").Replace(s, "youtube");
+        for (bool again = true; again;)
+        {
+            again = false;
+            foreach (var p in new[] { "hey bolt ", "hi bolt ", "okay bolt ", "ok bolt ", "bolt ","please ", "can you ", "could you ", "would you ", "i want to ", "i'd like to ", "go ahead and ", "just " })
+                if (s.StartsWith(p)) { s = s[p.Length..]; again = true; }
+        }
+        foreach (var p in new[] { " please", " for me", " bolt", " now" })
+            if (s.EndsWith(p)) s = s[..^p.Length];
+        return s.Trim();
+    }
+
+    static VoiceIntent Url(string url, string label) => new(VoiceIntentKind.OpenUrl, Arg: url, Label: label);
+
+    /// <summary>Websites Bolt opens by name. "open X" uses these only when no installed app is called X.</summary>
+    static readonly Dictionary<string, (string Url, string Label)> Sites = new()
+    {
+        ["youtube"] = ("https://www.youtube.com/", "YouTube"), ["google"] = ("https://www.google.com/", "Google"),
+        ["gmail"] = ("https://mail.google.com/", "Gmail"), ["my email"] = ("https://mail.google.com/", "Gmail"),
+        ["my mail"] = ("https://mail.google.com/", "Gmail"), ["my inbox"] = ("https://mail.google.com/", "Gmail"),
+        ["google drive"] = ("https://drive.google.com/", "Google Drive"), ["drive"] = ("https://drive.google.com/", "Google Drive"),
+        ["google maps"] = ("https://maps.google.com/", "Google Maps"), ["maps"] = ("https://maps.google.com/", "Google Maps"),
+        ["github"] = ("https://github.com/", "GitHub"), ["wikipedia"] = ("https://www.wikipedia.org/", "Wikipedia"),
+        ["reddit"] = ("https://www.reddit.com/", "Reddit"), ["netflix"] = ("https://www.netflix.com/", "Netflix"),
+        ["instagram"] = ("https://www.instagram.com/", "Instagram"), ["facebook"] = ("https://www.facebook.com/", "Facebook"),
+        ["twitter"] = ("https://x.com/", "X"), ["x"] = ("https://x.com/", "X"), ["linkedin"] = ("https://www.linkedin.com/", "LinkedIn"),
+        ["whatsapp"] = ("https://web.whatsapp.com/", "WhatsApp Web"), ["whatsapp web"] = ("https://web.whatsapp.com/", "WhatsApp Web"),
+        ["amazon"] = ("https://www.amazon.com/", "Amazon"), ["outlook"] = ("https://outlook.live.com/", "Outlook"),
+        ["chatgpt"] = ("https://chatgpt.com/", "ChatGPT"), ["claude"] = ("https://claude.ai/", "Claude"),
+    };
+
+    /// <summary>"a justin bieber song" → "justin bieber": the words a music search needs.</summary>
+    static string Query(string q)
+    {
+        q = Rx(@"'s\b").Replace(q.Trim(), "");   // "justin bieber's song" → "justin bieber song"
+        q = Rx(@"^(a|an|some|the|any|me|my)\s+").Replace(q, "");
+        q = Rx(@"\s+(song|songs|track|tracks|music|playlist|album)$").Replace(q, "");
+        q = Rx(@"^(song|songs|music|track) (by|from)\s+").Replace(q, "");
+        return q.Trim();
+    }
+
+    /// <summary>
+    /// Parses the parts of a chain. A part that names no app takes the one opened just before it:
+    /// "open spotify and play a justin bieber song" → open Spotify, then search Spotify for "justin bieber".
+    /// </summary>
+    public static List<VoiceIntent> ParseChain(List<string> parts)
+    {
+        var list = new List<VoiceIntent>();
+        string app = "";
+        foreach (var part in parts)
+        {
+            var i = Parse(part);
+            if (i.Kind == VoiceIntentKind.Unknown && app is "spotify" or "youtube" && StartsWithVerb(part))
+                i = Parse($"{Normalise(part)} on {app}");
+            if (i.Kind == VoiceIntentKind.OpenApp) app = Rx(@"[^a-z]").Replace(i.Arg.ToLowerInvariant(), "");
+            else if (i.Kind == VoiceIntentKind.OpenUrl && i.Label.StartsWith("YouTube")) app = "youtube";
+            list.Add(i);
+        }
+        return list;
+    }
+
+    static bool StartsWithVerb(string part) => Rx(@"^(play|search|find|put on|look up|watch)\b").IsMatch(Normalise(part));
+
+    /// <summary>A known website by spoken name ("youtube", "you tube dot com"), or null.</summary>
+    public static VoiceIntent? Site(string spoken)
+    {
+        string k = Rx(@"( dot com|\.com| website| site)$").Replace(spoken.Trim().ToLowerInvariant(), "");
+        return Sites.TryGetValue(k, out var v) ? Url(v.Url, v.Label) : null;
+    }
+
+    /// <summary>"go to my youtube profile", "youtube subscriptions", "search lofi on youtube", "play lofi on youtube".</summary>
+    static VoiceIntent? YouTube(string s)
+    {
+        var q = Rx(@"^(search|look up|find|play|watch|show me)( for)? (.+?) (on|in) youtube$").Match(s);
+        if (!q.Success) q = Rx(@"^(search youtube|youtube search|search on youtube|search in youtube)( for)? (.+)$").Match(s);
+        // "play / watch X on youtube" plays the top video; "search / find X on youtube" shows the results
+        if (q.Success && q.Groups[1].Value is "play" or "watch")
+            return Url("youtube:play:" + Uri.EscapeDataString(q.Groups[3].Value), $"YouTube · {q.Groups[3].Value}");
+        if (q.Success) return Url("https://www.youtube.com/results?search_query=" + Uri.EscapeDataString(q.Groups[3].Value), $"YouTube · {q.Groups[3].Value}");
+        if (!Rx(@"\byoutube\b").IsMatch(s) || !Rx(@"^(go to|open|show( me)?|take me to|visit|navigate to)?\b").IsMatch(s)) return null;
+        if (Rx(@"^(close|quit|exit)\b").IsMatch(s)) return null;
+        if (Rx(@"\b(profile|channel|account|my page|you page)\b").IsMatch(s)) return Url("https://www.youtube.com/feed/you", "YouTube · You");
+        if (Rx(@"\bsubscri").IsMatch(s)) return Url("https://www.youtube.com/feed/subscriptions", "YouTube · Subscriptions");
+        if (Rx(@"\b(history|watched)\b").IsMatch(s)) return Url("https://www.youtube.com/feed/history", "YouTube · History");
+        if (Rx(@"\bwatch later\b").IsMatch(s)) return Url("https://www.youtube.com/playlist?list=WL", "YouTube · Watch later");
+        if (Rx(@"\bliked\b").IsMatch(s)) return Url("https://www.youtube.com/playlist?list=LL", "YouTube · Liked videos");
+        return null;   // plain "open youtube" stays OpenApp (installed app first, then the site)
+    }
+
+    /// <summary>"5 minutes", "an hour and a half", "1 hour 30 minutes", "90 seconds", "half an hour" → seconds.</summary>
+    public static int Duration(string s)
+    {
+        if (Rx(@"\bhalf an hour\b").IsMatch(s)) return 1800;
+        if (Rx(@"\ban hour and a half\b").IsMatch(s)) return 5400;
+        int total = 0;
+        foreach (Match m in Rx(@"(\S+)\s*(hours?|hrs?|minutes?|mins?|seconds?|secs?)\b").Matches(s))
+        {
+            if (Number(m.Groups[1].Value) is not int n || n <= 0) continue;
+            string u = m.Groups[2].Value;
+            total += u.StartsWith('h') ? n * 3600 : u.StartsWith('m') ? n * 60 : n;
+        }
+        if (total > 0 && Rx(@"\band a half\b").IsMatch(s)) total += Rx(@"hours? and a half").IsMatch(s) ? 1800 : Rx(@"minutes? and a half").IsMatch(s) ? 30 : 0;
+        return Math.Min(total, 24 * 3600);
+    }
+
+    static int? Number(string w)
+    {
+        w = w.Trim().TrimEnd('%');
+        if (int.TryParse(w, NumberStyles.Integer, CultureInfo.InvariantCulture, out int n)) return n;
+        return Words.TryGetValue(w, out int v) && v > 0 ? v : null;
+    }
+
+    /// <summary>The note text with its original capitals (the match was made on the lower-cased copy).</summary>
+    static string Tidy(string raw, string lowered)
+    {
+        int i = raw.IndexOf(lowered, StringComparison.OrdinalIgnoreCase);
+        string t = i >= 0 ? raw.Substring(i, lowered.Length) : lowered;
+        t = t.Trim().TrimEnd('.');
+        return t.Length > 0 ? char.ToUpper(t[0]) + t[1..] : t;
+    }
+
+    static readonly Dictionary<string, Regex> _rx = new();
+    static Regex Rx(string p)
+    {
+        lock (_rx)
+        {
+            if (!_rx.TryGetValue(p, out var r)) _rx[p] = r = new Regex(p, RegexOptions.CultureInvariant | RegexOptions.Compiled);
+            return r;
+        }
+    }
+
+    /// <summary>Best Start-menu match for a spoken app name ("open spotify", "open v s code"), or null.</summary>
+    /// <summary>What people say → the Start menu name (squashed).</summary>
+    static readonly Dictionary<string, string> Aliases = new()
+    {
+        ["vscode"] = "visualstudiocode", ["code"] = "visualstudiocode", ["explorer"] = "fileexplorer", ["files"] = "fileexplorer",
+        ["browser"] = "microsoftedge", ["cmd"] = "commandprompt", ["calc"] = "calculator", ["store"] = "microsoftstore",
+    };
+
+    public static AppEntry? MatchApp(string spoken, IReadOnlyList<AppEntry> apps)
+    {
+        string q = Squash(spoken);
+        if (Aliases.TryGetValue(q, out var alias)) q = alias;
+        if (q.Length == 0) return null;
+        AppEntry? best = null; int bestScore = 0;
+        foreach (var a in apps)
+        {
+            string n = Squash(a.Name);
+            int score = n == q ? 100
+                : n.StartsWith(q) ? 80 - Math.Min(30, n.Length - q.Length)
+                : Acronym(a.Name) == q ? 75
+                : n.Contains(q) ? 60 - Math.Min(30, n.Length - q.Length)
+                : q.Contains(n) && n.Length >= 4 ? 50
+                : 0;
+            if (Rx(@"uninstall|readme|help|documentation|release notes").IsMatch(a.Name.ToLowerInvariant())) score -= 40;
+            if (score > bestScore) { bestScore = score; best = a; }
+        }
+        return bestScore >= 40 ? best : null;
+    }
+
+    /// <summary>The same name once spaces and punctuation are ignored ("Visual Studio Code" = "visual studio code").</summary>
+    public static bool SameName(string a, string b) => Squash(a) == Squash(b);
+
+    /// <summary>
+    /// "open chrome and go to my youtube profile, then close the tab" → its parts. The caller runs them as steps only
+    /// if every part is understood on its own; otherwise the sentence is read whole.
+    /// </summary>
+    public static List<string> SplitChain(string raw)
+    {
+        var parts = Rx(@"\s*(?:,\s*)?\b(?:and then|and after that|after that|then|and also|and)\b\s*")
+            .Split(raw.Trim().TrimEnd('.', '!', '?'))
+            .Select(p => p.Trim(' ', ',', '.')).Where(p => p.Length > 0).ToList();
+        return parts.Count is >= 2 and <= 5 ? parts : [raw];
+    }
+
+    static string Squash(string s) => Rx(@"[^a-z0-9]").Replace(s.ToLowerInvariant(), "");
+    static string Acronym(string s) => string.Concat(Rx(@"[A-Za-z0-9]+").Matches(s).Select(m => char.ToLowerInvariant(m.Value[0])));
+}

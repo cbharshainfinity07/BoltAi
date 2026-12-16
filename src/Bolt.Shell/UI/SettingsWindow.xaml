@@ -1,0 +1,173 @@
+<Window x:Class="Bolt.Shell.UI.SettingsWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Bolt Settings" Width="520" Height="680" MinWidth="440" MinHeight="420"
+        WindowStartupLocation="CenterScreen">
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <StackPanel Margin="28,24,28,24">
+            <TextBlock Text="Bolt" FontSize="28" FontWeight="SemiBold"/>
+            <TextBlock Text="From intention to action." Opacity="0.6" Margin="0,2,0,22"/>
+
+            <TextBlock Text="Placement" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,8"/>
+            <RadioButton x:Name="MacMode" GroupName="Placement" Content="MacBook notch — attached to the top edge" Checked="Placement_Checked"/>
+            <RadioButton x:Name="IslandMode" GroupName="Placement" Content="Dynamic Island — floating, 11 below the top edge" Checked="Placement_Checked" Margin="0,4,0,0"/>
+
+            <TextBlock Text="Motion" FontSize="16" FontWeight="SemiBold" Margin="0,22,0,8"/>
+            <ComboBox x:Name="MotionBox" Width="260" HorizontalAlignment="Left" SelectionChanged="Motion_Changed">
+                <ComboBoxItem Content="Apple — calm, a little bounce" Tag="Apple"/>
+                <ComboBoxItem Content="OnePlus — bouncier, stretches" Tag="OnePlus"/>
+                <ComboBoxItem Content="Xiaomi — quick and crisp" Tag="Xiaomi"/>
+            </ComboBox>
+            <TextBlock Opacity="0.6" TextWrapping="Wrap" Margin="0,6,0,0"
+                       Text="If “Animation effects” is off in Windows Settings, Bolt changes shape instantly."/>
+
+            <TextBlock Text="Behaviour" FontSize="16" FontWeight="SemiBold" Margin="0,22,0,8"/>
+            <CheckBox x:Name="HideFs" Content="Hide while a full-screen app or game is open" Click="HideFs_Click"/>
+            <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
+                <TextBlock Text="Close the clock card after the pointer leaves:" VerticalAlignment="Center"/>
+                <Slider x:Name="CollapseSlider" Width="140" Minimum="0.5" Maximum="5" TickFrequency="0.5" IsSnapToTickEnabled="True"
+                        Margin="10,0,8,0" VerticalAlignment="Center" ValueChanged="Collapse_Changed"/>
+                <TextBlock x:Name="CollapseText" VerticalAlignment="Center" MinWidth="40"/>
+            </StackPanel>
+
+            <TextBlock Text="System events" FontSize="16" FontWeight="SemiBold" Margin="0,22,0,8"/>
+            <TextBlock Opacity="0.6" TextWrapping="Wrap" Margin="0,0,0,8"
+                       Text="Bolt listens for these changes from Windows and shows them on the island. Turning one off stops listening."/>
+            <CheckBox x:Name="SenseBattery" Content="Battery and charging" Click="Sense_Click"/>
+            <CheckBox x:Name="SenseVolume" Content="Volume and mute" Click="Sense_Click" Margin="0,4,0,0"/>
+            <CheckBox x:Name="SenseBrightness" Content="Brightness and Night light" Click="Sense_Click" Margin="0,4,0,0"/>
+            <CheckBox x:Name="SenseNetwork" Content="Wi-Fi, Ethernet, VPN and airplane mode" Click="Sense_Click" Margin="0,4,0,0"/>
+            <CheckBox x:Name="SenseBluetooth" Content="Bluetooth devices" Click="Sense_Click" Margin="0,4,0,0"/>
+            <CheckBox x:Name="SenseUsb" Content="USB and other drives" Click="Sense_Click" Margin="0,4,0,0"/>
+            <CheckBox x:Name="SenseMedia" Content="Now playing (apps that use Windows media controls)" Click="Sense_Click" Margin="0,4,0,0"/>
+
+            <TextBlock Text="Notifications" FontSize="16" FontWeight="SemiBold" Margin="0,22,0,8"/>
+            <TextBlock x:Name="NotifyStatus" Opacity="0.6" TextWrapping="Wrap" Margin="0,0,0,8"/>
+            <CheckBox x:Name="SenseNotifications" Content="Show notifications from other apps" Click="Notify_Click"/>
+            <CheckBox x:Name="Dnd" Content="Do Not Disturb (keep them in history, don't pop)" Click="Notify_Click" Margin="0,4,0,0"/>
+            <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
+                <TextBlock Text="Message previews:" VerticalAlignment="Center"/>
+                <ComboBox x:Name="PreviewBox" Width="240" Margin="10,0,0,0" SelectionChanged="Preview_Changed">
+                    <ComboBoxItem Content="Hide codes, passwords and bank alerts" Tag="HideSensitive"/>
+                    <ComboBoxItem Content="Always hide" Tag="HideAll"/>
+                    <ComboBoxItem Content="Always show" Tag="Show"/>
+                </ComboBox>
+            </StackPanel>
+            <TextBlock Text="Apps (untick to mute):" Margin="0,12,0,4"/>
+            <StackPanel x:Name="AppList"/>
+            <TextBlock x:Name="AppListEmpty" Opacity="0.6" Text="Apps appear here after they send a notification."/>
+            <TextBlock Opacity="0.6" TextWrapping="Wrap" Margin="0,8,0,0"
+                       Text="History keeps the last 50 in memory only; it's gone when Bolt closes."/>
+
+            <TextBlock Text="Utilities" FontSize="16" FontWeight="SemiBold" Margin="0,22,0,8"/>
+            <CheckBox x:Name="UtilTimer" Content="Timer" Click="Util_Click"/>
+            <CheckBox x:Name="UtilStopwatch" Content="Stopwatch" Click="Util_Click" Margin="0,4,0,0"/>
+            <CheckBox x:Name="UtilNotes" Content="Quick notes (saved on this PC)" Click="Util_Click" Margin="0,4,0,0"/>
+            <CheckBox x:Name="UtilMonitor" Content="System monitor (CPU, memory, network, disk)" Click="Util_Click" Margin="0,4,0,0"/>
+            <CheckBox x:Name="UtilLauncher" Content="App launcher" Click="Util_Click" Margin="0,4,0,0"/>
+            <CheckBox x:Name="UtilShelf" Content="File shelf (drop files on the island)" Click="Util_Click" Margin="0,4,0,0"/>
+            <CheckBox x:Name="UtilDownloads" Content="Finished downloads" Click="Util_Click" Margin="0,4,0,0"/>
+            <CheckBox x:Name="UtilScreenshots" Content="New screenshots" Click="Util_Click" Margin="0,4,0,0"/>
+            <CheckBox x:Name="UtilCalendar" Content="Calendar reminders (Windows calendar)" Click="Util_Click" Margin="0,4,0,0"/>
+            <TextBlock x:Name="CalendarStatus" Opacity="0.6" TextWrapping="Wrap" Margin="24,2,0,0"/>
+            <CheckBox x:Name="UtilClipboard" Content="Clipboard history (text, memory only, off by default)" Click="Util_Click" Margin="0,4,0,0"/>
+            <TextBlock Opacity="0.6" TextWrapping="Wrap" Margin="0,8,0,0"
+                       Text="Open them from the clock (click the island) or the tray menu. Switching one off stops it and removes its button."/>
+            <TextBlock Text="Launcher apps (up to 6):" Margin="0,12,0,4"/>
+            <StackPanel x:Name="PinnedList"/>
+            <ComboBox x:Name="AddAppBox" Width="300" HorizontalAlignment="Left" Margin="0,6,0,0" IsEditable="True" IsTextSearchEnabled="True"
+                      Text="Add an app…" DropDownClosed="AddApp_Closed" KeyDown="AddApp_Key"/>
+
+            <TextBlock Text="Voice" FontSize="16" FontWeight="SemiBold" Margin="0,22,0,8"/>
+            <CheckBox x:Name="VoiceOn" Content="Bolt Voice (listens only after the shortcut or &quot;Hey Bolt&quot;)" Click="Voice_Click"/>
+            <StackPanel Orientation="Horizontal" Margin="24,6,0,0">
+                <TextBlock Text="Shortcut:" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                <ComboBox x:Name="VoiceKeyBox" Width="160" SelectionChanged="VoiceKey_Changed">
+                    <ComboBoxItem Content="Ctrl+Alt+Space"/>
+                    <ComboBoxItem Content="Ctrl+Alt+M"/>
+                    <ComboBoxItem Content="Ctrl+Shift+Space"/>
+                    <ComboBoxItem Content="Alt+Shift+M"/>
+                </ComboBox>
+            </StackPanel>
+            <CheckBox x:Name="VoiceReplies" Content="Spoken replies" Click="Voice_Click" Margin="24,6,0,0"/>
+            <StackPanel Orientation="Horizontal" Margin="44,6,0,0">
+                <TextBlock Text="Reply voice" VerticalAlignment="Center" Margin="0,0,10,0"/>
+                <ComboBox x:Name="ReplyVoiceBox" Width="220" SelectionChanged="ReplyVoice_Changed"/>
+                <Button Content="Play sample" Margin="8,0,0,0" Padding="10,2" Click="ReplyVoiceSample_Click"/>
+            </StackPanel>
+            <CheckBox x:Name="VoiceWake" Content="Listen for &quot;Hey Bolt&quot; (keeps the microphone open while on)" Click="Voice_Click" Margin="24,4,0,0"/>
+            <TextBlock x:Name="VoiceStatusText" Opacity="0.6" TextWrapping="Wrap" Margin="24,4,0,0"/>
+            <TextBlock Opacity="0.6" TextWrapping="Wrap" Margin="0,8,0,0"
+                       Text="Speech is turned into text on this PC (Whisper small.en) and replies are spoken on this PC, with a natural voice (Kokoro) or a voice built into Windows (add more in Windows Settings → Time &amp; language → Speech). Nothing is sent anywhere. Cancel: the shortcut again, Esc twice, a click on the island, or say &quot;stop&quot;."/>
+
+            <TextBlock Text="Bolt AI" FontSize="16" FontWeight="SemiBold" Margin="0,22,0,8"/>
+            <CheckBox x:Name="AiOn" Content="Ask Bolt anything (requests the quick commands don't know go to the AI)" Click="Ai_Click"/>
+            <StackPanel Orientation="Horizontal" Margin="24,6,0,0">
+                <TextBlock Text="Model" VerticalAlignment="Center" Margin="0,0,10,0"/>
+                <ComboBox x:Name="AiModelBox" Width="260" SelectionChanged="AiModel_Changed">
+                    <ComboBoxItem Content="GPT-OSS 120B on Groq (smarter)" Tag="openai/gpt-oss-120b"/>
+                    <ComboBoxItem Content="GPT-OSS 20B on Groq (faster)" Tag="openai/gpt-oss-20b"/>
+                </ComboBox>
+            </StackPanel>
+            <StackPanel Orientation="Horizontal" Margin="24,8,0,0">
+                <TextBlock Text="Add a Groq key" VerticalAlignment="Center" Margin="0,0,10,0"/>
+                <PasswordBox x:Name="GroqKeyBox" Width="260"/>
+                <Button Content="Add" Margin="8,0,0,0" Padding="10,2" Click="GroqSave_Click"/>
+            </StackPanel>
+            <StackPanel Orientation="Horizontal" Margin="24,6,0,0">
+                <ListBox x:Name="GroqKeyList" Width="260" MinHeight="24" MaxHeight="110" Margin="104,0,0,0"/>
+                <Button Content="Remove" Margin="8,0,0,0" Padding="10,2" VerticalAlignment="Top" Click="GroqRemove_Click"/>
+            </StackPanel>
+            <TextBlock x:Name="AiStatusText" Opacity="0.6" TextWrapping="Wrap" Margin="24,4,0,0"/>
+            <TextBlock Opacity="0.6" TextWrapping="Wrap" Margin="0,8,0,0">
+                Bolt ships with no key: make your own free one at
+                <Hyperlink NavigateUri="https://console.groq.com/keys" RequestNavigate="Link_Navigate">console.groq.com/keys</Hyperlink>
+                and paste it here. It is stored encrypted for your Windows account and only sent to Groq.
+                Sent with each request: what you said, the date and time, and the names and titles of open windows. Never your files, voice or screen.
+                Anything about passwords, cards or banking is not sent. Quick commands keep working without the AI or the internet.
+            </TextBlock>
+
+            <TextBlock Text="Memory" FontSize="16" FontWeight="SemiBold" Margin="0,22,0,8"/>
+            <TextBlock Opacity="0.6" TextWrapping="Wrap" Margin="0,0,0,6"
+                       Text="What Bolt remembers about you and your voice shortcuts. Say &quot;remember my city is …&quot; or &quot;when I say work mode, …&quot;, or add a fact here."/>
+            <StackPanel Orientation="Horizontal">
+                <ListBox x:Name="MemoryList" Width="364" MinHeight="24" MaxHeight="160"/>
+                <StackPanel Margin="8,0,0,0">
+                    <Button Content="Remove" Padding="10,2" Click="MemoryRemove_Click"/>
+                    <Button Content="Forget everything" Padding="10,2" Margin="0,6,0,0" Click="MemoryWipe_Click"/>
+                </StackPanel>
+            </StackPanel>
+            <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                <TextBlock Text="My" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                <TextBox x:Name="MemoryKeyBox" Width="110" ToolTip="e.g. city"/>
+                <TextBlock Text="is" VerticalAlignment="Center" Margin="6,0,6,0"/>
+                <TextBox x:Name="MemoryValueBox" Width="200" ToolTip="e.g. Mysuru"/>
+                <Button Content="Save" Margin="8,0,0,0" Padding="10,2" Click="MemoryAdd_Click"/>
+            </StackPanel>
+            <TextBlock x:Name="MemoryStatusText" Opacity="0.6" TextWrapping="Wrap" Margin="0,4,0,0"/>
+            <TextBlock Opacity="0.6" TextWrapping="Wrap" Margin="0,4,0,0"
+                       Text="Kept encrypted on this PC for your Windows account. Facts are sent to the AI with your requests so it can use them; passwords, PINs, card and bank details are never kept."/>
+
+            <TextBlock Text="Bolt Watch" FontSize="16" FontWeight="SemiBold" Margin="0,22,0,8"/>
+            <TextBlock Opacity="0.6" TextWrapping="Wrap" Margin="0,0,0,6"
+                       Text="What Bolt is waiting for. Say &quot;tell me when Priya messages on WhatsApp&quot;, &quot;when the download finishes, shut down&quot; or &quot;whenever a PDF lands in Downloads, move it to Documents&quot;."/>
+            <StackPanel Orientation="Horizontal">
+                <ListBox x:Name="WatchList" Width="364" MinHeight="24" MaxHeight="160"/>
+                <StackPanel Margin="8,0,0,0">
+                    <Button Content="Stop" Padding="10,2" Click="WatchRemove_Click"/>
+                    <Button Content="Stop all" Padding="10,2" Margin="0,6,0,0" Click="WatchRemoveAll_Click"/>
+                </StackPanel>
+            </StackPanel>
+            <TextBlock x:Name="WatchStatusText" Opacity="0.6" TextWrapping="Wrap" Margin="0,4,0,0"/>
+            <TextBlock Opacity="0.6" TextWrapping="Wrap" Margin="0,4,0,0"
+                       Text="The AI is used once, to understand what you asked. After that Bolt watches on this PC using Windows events: no AI, no internet. Shut down, restart and sleep count down 30 seconds first; deleting or closing still asks yes or no."/>
+
+            <TextBlock Text="Developer" FontSize="16" FontWeight="SemiBold" Margin="0,22,0,8"/>
+            <Button Content="Open developer preview" HorizontalAlignment="Left" Click="Dev_Click"/>
+            <TextBlock x:Name="PathText" Opacity="0.6" TextWrapping="Wrap" Margin="0,10,0,0"/>
+
+            <TextBlock Opacity="0.45" TextWrapping="Wrap" Margin="0,22,0,0"
+                       Text="Phase 8 (in progress): Vision and Memory. Bolt controls this PC by voice, can look at a window when you allow it, and remembers what you tell it."/>
+        </StackPanel>
+    </ScrollViewer>
+</Window>

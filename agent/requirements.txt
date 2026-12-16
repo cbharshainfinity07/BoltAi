@@ -1,0 +1,19 @@
+# Mira voice agent (Python 3.12). Install into agent\.venv:
+#   py -3.12 -m venv .venv
+#   .venv\Scripts\python.exe -m pip install -r requirements.txt
+#   .venv\Scripts\python.exe setup_models.py
+# Licences: see ..\THIRD_PARTY_NOTICES.md. No GPL packages: Piper and espeak-ng are deliberately not used.
+faster-whisper==1.2.1
+openwakeword==0.6.0
+onnxruntime==1.32.0
+sounddevice==0.5.6
+numpy==2.5.5
+scipy==1.18.1
+scikit-learn==1.9.1
+huggingface_hub==2.6.0
+tokenizers==0.23.3
+# natural reply voices (natural_voice.py)
+misaki==0.9.4
+spacy==3.8.18
+num2words==0.5.14
+en_core_web_sm @ https://github.com/explosion/spacy-models/releases/download/en_core_web_sm-3.8.0/en_core_web_sm-3.8.0-py3-none-any.whl

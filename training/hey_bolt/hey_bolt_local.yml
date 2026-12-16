@@ -1,0 +1,25 @@
+model_name: hey_bolt
+target_phrase: ["hey bolt"]
+custom_negative_phrases: []
+n_samples: 3520
+n_samples_val: 555
+tts_batch_size: 50
+piper_sample_generator_path: stub
+output_dir: run
+rir_paths: [../hey_mira/data/mit/16khz]
+background_paths: [../hey_mira/data/background/esc50, ../hey_mira/data/background/fma]
+background_paths_duplication_rate: [1, 1]
+augmentation_rounds: 3
+augmentation_batch_size: 16
+feature_data_files:
+  ACAV100M_sample: ../hey_mira/data/acav_1M.npy
+false_positive_validation_data_path: ../hey_mira/data/validation_set_features.npy
+batch_n_per_class:
+  ACAV100M_sample: 1024
+  adversarial_negative: 50
+  positive: 50
+model_type: dnn
+layer_size: 32
+steps: 25000
+max_negative_weight: 1500
+target_false_positives_per_hour: 0.2

@@ -1,0 +1,47 @@
+<template>
+  <style>
+    #root { position: absolute; inset: 0; overflow: hidden; font-family: "Inter", sans-serif; color: #0d0d0f; }
+    #e-bg { position: absolute; inset: 0; background: var(--volt, #ffd60a); }
+    .sw { position: absolute; left: 540px; top: 640px; width: 400px; height: 400px; margin: -200px; border-radius: 50%;
+          border: 5px solid rgba(13,13,15,.35); opacity: 0; }
+    .ray { position: absolute; left: 540px; top: 640px; width: 6px; height: 1600px; margin: -800px 0 0 -3px;
+           background: linear-gradient(transparent 0%, rgba(255,255,255,.55) 50%, transparent 100%); opacity: 0; }
+    #e-isl { position: absolute; left: 340px; top: 300px; width: 400px; height: 110px; border-radius: 55px; background: #0d0d0f;
+             box-shadow: 0 30px 50px rgba(80,60,0,.28); }
+    #e-isl-dot { position: absolute; right: 36px; top: 41px; width: 28px; height: 28px; border-radius: 50%; background: #ffd60a;
+                 box-shadow: 0 0 20px rgba(255,214,10,.9); }
+    #e-word { position: absolute; left: 0; right: 0; top: 470px; text-align: center; font-weight: 900; font-size: 300px;
+              letter-spacing: -16px; line-height: 1; }
+    #e-word .ch { display: inline-block; }
+    #e-word .dot { color: #0d0d0f; }
+    #e-tag { position: absolute; left: 0; right: 0; top: 820px; text-align: center; font-size: 52px; font-weight: 700; letter-spacing: -1.5px; }
+    #e-cta { position: absolute; left: 340px; top: 950px; width: 400px; height: 104px; border-radius: 52px; background: #0d0d0f;
+             color: #ffd60a; display: grid; place-items: center; font-size: 40px; font-weight: 900; letter-spacing: 1px; }
+  </style>
+  <div id="root" data-composition-id="endcard" data-width="1080" data-height="1350">
+    <div id="e-bg"></div>
+    <div class="ray" data-layout-ignore id="e-ray1"></div><div class="ray" data-layout-ignore id="e-ray2"></div><div class="ray" data-layout-ignore id="e-ray3"></div>
+    <div class="ray" data-layout-ignore id="e-ray4"></div><div class="ray" data-layout-ignore id="e-ray5"></div><div class="ray" data-layout-ignore id="e-ray6"></div>
+    <div class="sw" data-layout-ignore id="e-sw1"></div><div class="sw" data-layout-ignore id="e-sw2"></div><div class="sw" data-layout-ignore id="e-sw3"></div>
+    <div id="e-isl"><div id="e-isl-dot"></div></div>
+    <div id="e-word"><span class="ch">B</span><span class="ch">o</span><span class="ch">l</span><span class="ch">t</span><span class="ch dot">.</span></div>
+    <div id="e-tag" data-var-text="tagline">The Dynamic Island for Windows.</div>
+    <div id="e-cta" data-var-text="cta">Coming soon</div>
+  </div>
+  <script>
+    const tl = gsap.timeline({ paused: true });
+    // rays turn slowly behind everything (motion lives behind the landed title)
+    for (let i = 1; i <= 6; i++) {
+      tl.fromTo("#e-ray" + i, { rotation: i * 30, opacity: 0 }, { rotation: i * 30 + 40, opacity: 1, duration: 3, ease: "none" }, 0);
+    }
+    tl.fromTo("#e-isl", { y: -460 }, { y: 0, duration: 0.7, ease: "elastic.out(1, 0.7)" }, 0.05);
+    tl.fromTo("#e-isl-dot", { scale: 0 }, { scale: 1, duration: 0.3, ease: "back.out(3)" }, 0.55);
+    tl.fromTo("#e-word .ch", { opacity: 0, y: 140, scale: 0.6, filter: "blur(8px)" },
+      { opacity: 1, y: 0, scale: 1, filter: "blur(0px)", duration: 0.5, stagger: 0.08, ease: "back.out(1.6)" }, 0.3);
+    ["#e-sw1", "#e-sw2", "#e-sw3"].forEach((s, i) =>
+      tl.fromTo(s, { scale: 0.5, opacity: 0.9 }, { scale: 3.6, opacity: 0, duration: 1.1, ease: "power2.out" }, 0.62 + i * 0.22));
+    tl.fromTo("#e-tag", { opacity: 0, filter: "blur(8px)" }, { opacity: 1, filter: "blur(0px)", duration: 0.2, ease: "power4.out" }, 0.75);
+    tl.fromTo("#e-cta", { scale: 0, rotation: -8 }, { scale: 1, rotation: 0, duration: 0.55, ease: "back.out(2)" }, 0.88);
+    window.__timelines["endcard"] = tl;
+  </script>
+</template>

@@ -1,0 +1,228 @@
+<template>
+  <style>
+    #root { position: absolute; inset: 0; overflow: hidden; font-family: "Inter", sans-serif; color: #0d0d0f; }
+    .fill { position: absolute; inset: 0; }
+    #s-bg { background: #e9e3ff; }
+    #s-f2 { background: #ffe4cf; opacity: 0; }
+    #s-f3 { background: #d6eaff; opacity: 0; }
+    #s-f4 { background: #b8ecc9; opacity: 0; }
+
+    /* giant outline words scrolling behind */
+    .wd { position: absolute; left: 0; white-space: nowrap; font-weight: 900; font-size: 230px; letter-spacing: -8px;
+          color: transparent; -webkit-text-stroke: 3px rgba(13,13,15,.16); opacity: 0; }
+    .wd.top { top: 170px; } .wd.bot { top: 960px; }
+
+    /* orbit of dots */
+    #s-orbit { position: absolute; left: 540px; top: 650px; width: 0; height: 0; }
+    .od { position: absolute; width: 30px; height: 30px; margin: -15px; border-radius: 50%; }
+
+    /* shockwave rings */
+    .ring { position: absolute; left: 540px; top: 650px; width: 300px; height: 300px; margin: -150px; border-radius: 50%;
+            border: 6px solid rgba(124,108,255,.55); opacity: 0; }
+
+    /* the island: a fixed box whose clip-path is the pill */
+    #s-isl { position: absolute; left: 110px; top: 570px; width: 860px; height: 160px; }
+    #s-isl-bg { position: absolute; inset: 0; background: #0d0d0f; border-radius: 80px;
+                filter: drop-shadow(0 30px 40px rgba(40,30,90,.25)); }
+    .grp { position: absolute; inset: 0; color: #fff; opacity: 0; }
+    .ttl { position: absolute; font-size: 40px; font-weight: 700; letter-spacing: -.8px; }
+    .sub { position: absolute; font-size: 30px; font-weight: 400; color: #a1a1a8; }
+
+    /* music */
+    #s-art { position: absolute; left: 22px; top: 22px; width: 116px; height: 116px; border-radius: 28px;
+             background: radial-gradient(80px 80px at 28% 26%, #ff9a52, transparent 70%), radial-gradient(90px 90px at 80% 78%, #7c5cff, transparent 70%), #24123f; }
+    .eqb { position: absolute; bottom: 52px; width: 11px; height: 56px; border-radius: 6px; background: #ffd60a; transform-origin: 50% 100%; }
+    #s-prog { position: absolute; left: 164px; right: 160px; bottom: 26px; height: 6px; border-radius: 3px; background: #3a3a40; }
+    #s-prog-in { position: absolute; left: 0; top: 0; bottom: 0; width: 100%; border-radius: 3px; background: #fff; transform-origin: 0 50%; }
+
+    /* timer */
+    #s-tring { position: absolute; left: 112px; top: 24px; width: 112px; height: 112px; }
+    .dg { position: absolute; right: 118px; top: 32px; font-size: 76px; font-weight: 700; letter-spacing: -2px; color: #ff9f0a;
+          font-variant-numeric: tabular-nums; }
+
+    /* voice */
+    #s-orb { position: absolute; left: 50px; top: 25px; width: 110px; height: 110px; border-radius: 50%; overflow: hidden; background: #08080d; }
+    #s-orb-spin { position: absolute; inset: 0; }
+    .ob { position: absolute; border-radius: 50%; filter: blur(14px); }
+    .wv { position: absolute; top: 50px; width: 9px; height: 60px; border-radius: 5px; background: linear-gradient(#8fb0ff, #c27bff); }
+    #s-said { position: absolute; left: 0; right: 0; top: 820px; text-align: center; font-weight: 900; font-size: 74px; letter-spacing: -3px; line-height: 1.05; }
+    #s-said .w { display: inline-block; opacity: 0; }
+    #s-said .hl { color: #fff; background: #4d7cff; padding: 0 16px; border-radius: 16px; }
+
+    /* alerts */
+    #s-ava { position: absolute; left: 22px; top: 22px; width: 116px; height: 116px; border-radius: 50%; background: #2bc48a;
+             display: grid; place-items: center; font-size: 54px; font-weight: 900; color: #fff; }
+    .bub { position: absolute; padding: 22px 32px; border-radius: 34px 34px 34px 10px; background: #fff; font-size: 34px; font-weight: 700;
+           box-shadow: 0 18px 40px rgba(20,60,40,.15); white-space: nowrap; opacity: 0; }
+
+    /* chips */
+    .chip { position: absolute; padding: 16px 30px; border-radius: 999px; font-size: 34px; font-weight: 700; color: #0d0d0f; background: #fff;
+            box-shadow: 0 14px 30px rgba(13,13,15,.12); opacity: 0; white-space: nowrap; }
+    #s-iris { background: #e3f8ec; clip-path: circle(0px at 187px 650px); }
+  </style>
+  <div id="root" data-composition-id="states" data-width="1080" data-height="1350">
+    <div class="fill" id="s-bg"></div>
+    <div class="fill" id="s-f2"></div>
+    <div class="fill" id="s-f3"></div>
+    <div class="fill" id="s-f4"></div>
+
+    <div class="wd top" data-layout-ignore id="s-w1a">MUSIC · MUSIC · MUSIC · MUSIC</div>
+    <div class="wd bot" data-layout-ignore id="s-w1b">PLAYING · PLAYING · PLAYING</div>
+    <div class="wd top" data-layout-ignore id="s-w2a">FOCUS · FOCUS · FOCUS · FOCUS</div>
+    <div class="wd bot" data-layout-ignore id="s-w2b">TIMER · TIMER · TIMER · TIMER</div>
+    <div class="wd top" data-layout-ignore id="s-w3a">HEY BOLT · HEY BOLT · HEY BOLT</div>
+    <div class="wd top" data-layout-ignore id="s-w4a">ALERTS · ALERTS · ALERTS</div>
+    <div class="wd bot" data-layout-ignore id="s-w4b">NEVER MISSED · NEVER MISSED</div>
+
+    <div id="s-orbit" data-layout-ignore>
+      <div class="od" style="left:0;top:-470px;background:#7c6cff"></div>
+      <div class="od" style="left:332px;top:-332px;background:#ffd60a"></div>
+      <div class="od" style="left:470px;top:0;background:#ff8fb1"></div>
+      <div class="od" style="left:332px;top:332px;background:#2bc48a"></div>
+      <div class="od" style="left:0;top:470px;background:#4da3ff"></div>
+      <div class="od" style="left:-332px;top:332px;background:#ff6b4a"></div>
+      <div class="od" style="left:-470px;top:0;background:#ffd60a"></div>
+      <div class="od" style="left:-332px;top:-332px;background:#7c6cff"></div>
+    </div>
+
+    <div class="ring" data-layout-ignore id="s-r1"></div><div class="ring" data-layout-ignore id="s-r2"></div><div class="ring" data-layout-ignore id="s-r3"></div>
+
+    <div class="bub" data-layout-allow-overflow id="s-b1" style="left:120px;top:900px">Lunch at 1?</div>
+    <div class="bub" data-layout-allow-overflow id="s-b2" style="left:520px;top:1010px">On my way 🚀</div>
+    <div class="bub" data-layout-allow-overflow id="s-b3" style="left:240px;top:1120px">See you there</div>
+
+    <div id="s-isl">
+      <div id="s-isl-bg"></div>
+      <div class="grp" id="s-mu">
+        <div id="s-art"></div>
+        <div class="ttl" style="left:164px;top:28px">Night Drive</div>
+        <div class="sub" style="left:164px;top:80px">Aurora Lane</div>
+        <div class="eqb" style="right:132px"></div><div class="eqb" style="right:113px"></div><div class="eqb" style="right:94px"></div>
+        <div class="eqb" style="right:75px"></div><div class="eqb" style="right:56px"></div>
+        <div id="s-prog"><div id="s-prog-in"></div></div>
+      </div>
+      <div class="grp" id="s-ti">
+        <svg id="s-tring" viewBox="0 0 112 112"><circle cx="56" cy="56" r="46" fill="none" stroke="#2c2c30" stroke-width="14"/>
+          <circle id="s-tarc" cx="56" cy="56" r="46" fill="none" stroke="#ff9f0a" stroke-width="14" stroke-linecap="round"
+            stroke-dasharray="289" stroke-dashoffset="289" transform="rotate(-90 56 56)"/></svg>
+        <div class="ttl" style="left:250px;top:30px">Focus</div>
+        <div class="sub" style="left:250px;top:82px">Timer</div>
+        <div class="dg" id="s-d1">20:00</div><div class="dg" id="s-d2" style="opacity:0">19:59</div><div class="dg" id="s-d3" style="opacity:0">19:58</div>
+      </div>
+      <div class="grp" id="s-vo">
+        <div id="s-orb"><div id="s-orb-spin">
+          <div class="ob" style="width:84px;height:84px;left:-12px;top:-10px;background:#4f7bff"></div>
+          <div class="ob" style="width:80px;height:80px;right:-14px;top:10px;background:#bf5af2"></div>
+          <div class="ob" style="width:74px;height:74px;left:16px;bottom:-24px;background:#30d5c8"></div>
+          <div class="ob" style="width:48px;height:48px;right:4px;bottom:-14px;background:#ffd60a"></div>
+        </div></div>
+        <div class="ttl" style="left:190px;top:28px">Hey Bolt</div>
+        <div class="sub" style="left:190px;top:80px">Listening…</div>
+        <div class="wv" style="right:236px"></div><div class="wv" style="right:216px"></div><div class="wv" style="right:196px"></div>
+        <div class="wv" style="right:176px"></div><div class="wv" style="right:156px"></div><div class="wv" style="right:136px"></div>
+        <div class="wv" style="right:116px"></div><div class="wv" style="right:96px"></div><div class="wv" style="right:76px"></div>
+      </div>
+      <div class="grp" id="s-al">
+        <div id="s-ava">R</div>
+        <div class="ttl" style="left:164px;top:28px">Riya</div>
+        <div class="sub" style="left:164px;top:80px">Lunch at 1?</div>
+        <div class="sub" style="right:44px;top:56px">now</div>
+      </div>
+    </div>
+
+    <div id="s-said"><span class="w">“Set</span> <span class="w">a</span> <span class="w">timer</span><br><span class="w">for</span> <span class="w hl">20 minutes”</span></div>
+
+    <div class="chip" id="s-c1" style="left:110px;top:440px">🎧 Now playing</div>
+    <div class="chip" id="s-c2" style="left:620px;top:450px">⏱ Focus mode</div>
+    <div class="chip" id="s-c3" style="left:120px;top:440px">🎙 On your PC</div>
+    <div class="chip" id="s-c4" style="left:600px;top:440px">💬 New message</div>
+
+    <div class="fill" id="s-iris"></div>
+  </div>
+  <script>
+    const tl = gsap.timeline({ paused: true });
+    const isl = "#s-isl-bg";
+    const shape = (v, h) => `inset(${v}px ${h}px ${v}px ${h}px round 80px)`;
+    const SIZE = { hook: shape(26, 240), music: shape(0, 0), timer: shape(10, 90), voice: shape(5, 30), alerts: shape(0, 0) };
+
+    // background drift that never stops: orbit + giant words
+    tl.fromTo("#s-orbit", { rotation: 0 }, { rotation: 140, duration: 6.6, ease: "none" }, 0);
+    tl.fromTo("#s-orbit .od", { scale: 0 }, { scale: 1, duration: 0.5, stagger: 0.04, ease: "back.out(2)" }, 0.1);
+
+    function words(top, bot, t0, t1) {
+      tl.fromTo(top, { x: 0, opacity: 0 }, { x: -900, duration: t1 - t0, ease: "none" }, t0);
+      tl.to(top, { opacity: 1, duration: 0.2 }, t0);
+      tl.to(top, { opacity: 0, duration: 0.15 }, t1 - 0.15);
+      if (bot) {
+        tl.fromTo(bot, { x: -900, opacity: 0 }, { x: 0, duration: t1 - t0, ease: "none" }, t0);
+        tl.to(bot, { opacity: 1, duration: 0.2 }, t0);
+        tl.to(bot, { opacity: 0, duration: 0.15 }, t1 - 0.15);
+      }
+    }
+    function chip(id, t0, t1, rot) {
+      tl.fromTo(id, { opacity: 0, scale: 0.4, rotation: rot * 3, y: 40 }, { opacity: 1, scale: 1, rotation: rot, y: 0, duration: 0.45, ease: "back.out(2.2)" }, t0);
+      tl.to(id, { opacity: 0, scale: 0.6, y: -40, duration: 0.18, ease: "power3.in" }, t1);
+    }
+    function groupIn(id, t) { tl.fromTo(id, { opacity: 0, filter: "blur(10px)" }, { opacity: 1, filter: "blur(0px)", duration: 0.2, ease: "power4.out" }, t); }
+    function groupOut(id, t) { tl.to(id, { opacity: 0, filter: "blur(10px)", duration: 0.14, ease: "power2.in" }, t); }
+    function morph(to, t) { tl.to(isl, { clipPath: to, duration: 0.38, ease: "power3.out" }, t); }
+
+    // ---- music 0 – 1.75
+    tl.fromTo(isl, { clipPath: SIZE.hook }, { clipPath: SIZE.music, duration: 0.5, ease: "expo.out" }, 0);
+    groupIn("#s-mu", 0.22);
+    tl.fromTo("#s-art", { scale: 0.3, rotation: -25 }, { scale: 1, rotation: 0, duration: 0.6, ease: "back.out(1.8)" }, 0.22);
+    tl.fromTo("#s-prog-in", { scaleX: 0.08 }, { scaleX: 0.55, duration: 1.5, ease: "none" }, 0.25);
+    document.querySelectorAll("#s-mu .eqb").forEach((b, i) =>
+      tl.fromTo(b, { scaleY: 0.25 }, { scaleY: 1, duration: 0.16 + i * 0.025, repeat: 7, yoyo: true, ease: "sine.inOut" }, 0.3 + i * 0.03));
+    ["#s-r1", "#s-r2", "#s-r3"].forEach((r, i) =>
+      tl.fromTo(r, { scale: 0.6, opacity: 0.9 }, { scale: 3.4, opacity: 0, duration: 1.0, ease: "power2.out" }, 0.3 + i * 0.4));
+    words("#s-w1a", "#s-w1b", 0, 1.8);
+    chip("#s-c1", 0.35, 1.55, -6);
+    groupOut("#s-mu", 1.7);
+
+    // ---- timer 1.75 – 3.35
+    tl.to("#s-f2", { opacity: 1, duration: 0.4, ease: "power2.inOut" }, 1.72);
+    morph(SIZE.timer, 1.75);
+    groupIn("#s-ti", 1.9);
+    tl.fromTo("#s-tarc", { attr: { "stroke-dashoffset": 289 } }, { attr: { "stroke-dashoffset": 40 }, duration: 0.9, ease: "expo.out" }, 1.92);
+    tl.fromTo("#s-tring", { rotation: -120 }, { rotation: 0, duration: 0.7, ease: "expo.out", svgOrigin: "56 56" }, 1.92);
+    tl.to("#s-d1", { opacity: 0, y: -40, duration: 0.12, ease: "power2.in" }, 2.55);
+    tl.fromTo("#s-d2", { opacity: 0, y: 40 }, { opacity: 1, y: 0, duration: 0.2, ease: "expo.out" }, 2.6);
+    tl.to("#s-d2", { opacity: 0, y: -40, duration: 0.12, ease: "power2.in" }, 3.0);
+    tl.fromTo("#s-d3", { opacity: 0, y: 40 }, { opacity: 1, y: 0, duration: 0.2, ease: "expo.out" }, 3.05);
+    words("#s-w2a", "#s-w2b", 1.75, 3.4);
+    chip("#s-c2", 2.05, 3.15, 5);
+    groupOut("#s-ti", 3.3);
+
+    // ---- voice 3.35 – 4.95
+    tl.to("#s-f3", { opacity: 1, duration: 0.4, ease: "power2.inOut" }, 3.32);
+    morph(SIZE.voice, 3.35);
+    groupIn("#s-vo", 3.5);
+    tl.fromTo("#s-orb", { scale: 0.2 }, { scale: 1, duration: 0.55, ease: "back.out(2)" }, 3.5);
+    tl.fromTo("#s-orb-spin", { rotation: 0 }, { rotation: 300, duration: 1.5, ease: "none" }, 3.5);
+    document.querySelectorAll("#s-vo .wv").forEach((b, i) =>
+      tl.fromTo(b, { scaleY: 0.15 }, { scaleY: 0.4 + ((i * 37) % 60) / 100, duration: 0.12 + (i % 3) * 0.04, repeat: 9, yoyo: true, ease: "sine.inOut" }, 3.55 + i * 0.02));
+    tl.fromTo("#s-said .w", { opacity: 0, y: 50, filter: "blur(8px)" }, { opacity: 1, y: 0, filter: "blur(0px)", duration: 0.25, stagger: 0.1, ease: "expo.out" }, 3.75);
+    tl.to("#s-said .w", { opacity: 0, y: -40, filter: "blur(8px)", duration: 0.16, stagger: 0.02, ease: "power3.in" }, 4.75);
+    words("#s-w3a", null, 3.35, 5.0);
+    chip("#s-c3", 3.6, 4.7, -5);
+    groupOut("#s-vo", 4.9);
+
+    // ---- alerts 4.95 – 6.1
+    tl.to("#s-f4", { opacity: 1, duration: 0.4, ease: "power2.inOut" }, 4.92);
+    morph(SIZE.alerts, 4.95);
+    groupIn("#s-al", 5.08);
+    tl.fromTo("#s-ava", { scale: 0 }, { scale: 1, duration: 0.5, ease: "elastic.out(1, 0.55)" }, 5.08);
+    ["#s-b1", "#s-b2", "#s-b3"].forEach((b, i) => {
+      tl.fromTo(b, { opacity: 0, y: 160, scale: 0.7 }, { opacity: 1, y: 0, scale: 1, duration: 0.45, ease: "back.out(1.8)" }, 5.2 + i * 0.12);
+      tl.to(b, { opacity: 0, y: -120, duration: 0.2, ease: "power3.in" }, 5.95 + i * 0.03);
+    });
+    words("#s-w4a", "#s-w4b", 4.95, 6.3);
+    chip("#s-c4", 5.2, 5.95, 4);
+
+    // ---- iris out of the avatar into the next scene's ground
+    tl.fromTo("#s-iris", { clipPath: "circle(0px at 187px 650px)" }, { clipPath: "circle(1500px at 187px 650px)", duration: 0.45, ease: "power3.in" }, 6.12);
+
+    window.__timelines["states"] = tl;
+  </script>
+</template>

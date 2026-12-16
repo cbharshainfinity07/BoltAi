@@ -1,0 +1,23 @@
+[
+ {
+  "id": "calc-closed",
+  "group": "Glow",
+  "say": "press 7 in calculator",
+  "expect": {
+   "status": "failed",
+   "answer_rx": "isn.t open"
+  }
+ },
+ {
+  "id": "calc-7",
+  "group": "Glow",
+  "say": "press 7 in calculator",
+  "run_before": [
+   "calc.exe"
+  ],
+  "expect": {
+   "status": "done",
+   "answer_rx": "Pressed Seven"
+  }
+ }
+]

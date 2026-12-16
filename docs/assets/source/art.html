@@ -1,0 +1,52 @@
+<!doctype html><!-- Source for the README artwork. render.py takes one picture of each .card. Illustrations, not screenshots. -->
+<html><head><meta charset="utf-8">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;900&display=swap" rel="stylesheet">
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{background:transparent;font-family:Inter,sans-serif;color:#0d0d0f}
+.card{position:relative;overflow:hidden;display:none}
+.card.on{display:block}
+.hero{width:1280px;height:560px;border-radius:36px;background:#ffd60a}
+.rays{position:absolute;left:50%;top:50%;width:1800px;height:1800px;margin:-900px;background:repeating-conic-gradient(rgba(255,255,255,.26) 0 4deg,transparent 4deg 15deg);-webkit-mask:radial-gradient(circle,transparent 190px,#000 330px,transparent 860px)}
+.rg{position:absolute;left:50%;top:50%;border-radius:50%;border:5px solid rgba(13,13,15,.1);transform:translate(-50%,-50%)}
+.dot{position:absolute;border-radius:50%}
+.sq{position:absolute;border-radius:6px}
+.isl{position:absolute;left:50%;transform:translateX(-50%);background:#0d0d0f;color:#fff;border-radius:60px;display:flex;align-items:center;box-shadow:0 22px 44px rgba(20,15,40,.26)}
+.hero .isl{top:52px;width:560px;height:100px;padding:0 34px 0 16px;gap:20px}
+.orb{flex:none;width:70px;height:70px;border-radius:50%;background:radial-gradient(circle at 30% 28%,#ff9a52,transparent 46%),radial-gradient(circle at 75% 30%,#4d9dff,transparent 52%),radial-gradient(circle at 30% 78%,#2bc48a,transparent 50%),radial-gradient(circle at 78% 78%,#c04dff,transparent 56%),#3b2a8c}
+.tx{flex:1;min-width:0}.t{font-weight:700;font-size:27px;letter-spacing:-.5px;white-space:nowrap}.s{color:#a1a1a8;font-size:20px;margin-top:3px;white-space:nowrap}
+.wv{display:flex;gap:6px;align-items:center}.wv i{width:7px;border-radius:4px;background:linear-gradient(#8fb0ff,#c27bff)}
+.eq{display:flex;gap:7px;align-items:flex-end;height:46px}.eq i{width:8px;border-radius:4px;background:#ffd60a}
+h1{position:absolute;left:0;right:0;top:166px;text-align:center;font-size:226px;line-height:1;font-weight:900;letter-spacing:-13px}
+.tag{position:absolute;left:0;right:0;top:414px;text-align:center;font-size:35px;font-weight:700;letter-spacing:-.9px}
+.chips{position:absolute;left:0;right:0;top:480px;display:flex;gap:12px;justify-content:center}
+.chips b{background:#0d0d0f;color:#fff;border-radius:99px;padding:9px 20px;font-size:18px;font-weight:600}
+.f{width:800px;height:470px;border-radius:32px}
+.f .isl{top:126px;width:610px;height:108px;padding:0 32px 0 18px;gap:20px}
+.f h2{position:absolute;left:44px;bottom:74px;font-size:44px;font-weight:900;letter-spacing:-1.8px}
+.f p{position:absolute;left:46px;bottom:38px;font-size:21px;color:#3b3b42;font-weight:600}
+.w{position:absolute;left:-30px;top:-12px;white-space:nowrap;font-weight:900;font-size:128px;letter-spacing:-5px;color:transparent;-webkit-text-stroke:2px rgba(13,13,15,.13)}
+.chip{position:absolute;background:#fff;border-radius:99px;padding:10px 20px;font-weight:700;font-size:20px;box-shadow:0 10px 24px rgba(13,13,15,.12)}
+.art{flex:none;width:76px;height:76px;border-radius:20px;background:radial-gradient(circle at 28% 26%,#ff9a52,transparent 56%),radial-gradient(circle at 80% 78%,#7c5cff,transparent 60%),#24123f}
+.ava{flex:none;width:76px;height:76px;border-radius:50%;display:grid;place-items:center;font-size:34px;font-weight:900;background:#2bc48a}
+.btn{border-radius:99px;padding:11px 20px;font-size:19px;font-weight:700;background:#2f2f35}.btn.y{background:#ffb020;color:#0d0d0f}
+.bar{height:5px;border-radius:3px;background:#3a3a40;margin-top:11px}.bar i{display:block;height:100%;width:38%;border-radius:3px;background:#fff}
+</style></head><body>
+<div class="card hero" id="hero"><div class="rays"></div><div class="rg" style="width:620px;height:620px"></div><div class="rg" style="width:980px;height:980px;border-color:rgba(13,13,15,.06)"></div>
+ <div class="isl"><div class="orb"></div><div class="tx"><div class="t">Hey Bolt</div><div class="s">Listening…</div></div><div class="wv" data-w></div></div>
+ <h1>Bolt.</h1><div class="tag">The Dynamic Island for Windows that listens, acts and keeps watch.</div>
+ <div class="chips"><b>“Hey Bolt” voice</b><b>Controls your PC</b><b>Bolt Watch</b><b>Speech stays on your PC</b></div><div data-confetti="hero"></div></div>
+<div class="card f" id="media" style="background:#e9e3ff"><div class="w">MUSIC · MUSIC · MUSIC</div><div class="isl"><div class="art"></div><div class="tx"><div class="t">Night Drive</div><div class="s">Aurora Lane</div><div class="bar"><i></i></div></div><div class="eq"><i style="height:40%"></i><i style="height:80%"></i><i style="height:58%"></i><i style="height:100%"></i><i style="height:46%"></i></div></div><h2>Now playing</h2><p>Spotify, YouTube, VLC. A live waveform in the cover's colours.</p></div>
+<div class="card f" id="voice" style="background:#d6eaff"><div class="w">HEY BOLT · HEY BOLT</div><div class="isl"><div class="orb" style="width:76px;height:76px"></div><div class="tx"><div class="t">“Dim the screen”</div><div class="s">Brightness 40%</div></div><div class="wv" data-w></div></div><h2>Just say it</h2><p>Apps, files, windows, settings and the web, by voice.</p></div>
+<div class="card f" id="watch" style="background:#ffe58a"><div class="w">WATCH · WATCH · WATCH</div><div class="isl"><div class="ava" style="background:#7c6cff"><svg width="42" height="42" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></div><div class="tx"><div class="t">Download finished</div><div class="s">Moved notes.pdf to Documents</div></div><div class="s">now</div></div><h2>Bolt Watch</h2><p>“When a PDF finishes downloading, move it to Documents.”</p></div>
+<div class="card f" id="alerts" style="background:#b8ecc9"><div class="w">ALERTS · ALERTS · ALERTS</div><div class="isl"><div class="ava">R</div><div class="tx"><div class="t">Riya</div><div class="s">Lunch at 1?</div></div><div class="s">now</div></div><h2>Never miss a thing</h2><p>Messages, battery, Wi-Fi, Bluetooth, downloads, calendar.</p></div>
+<div class="card f" id="safe" style="background:#ffd9df"><div class="w">YES? · NO? · YES? · NO?</div><div class="isl" style="width:700px;border:3px solid #ffb020"><div class="ava" style="background:#ffb020;color:#0d0d0f">?</div><div class="tx"><div class="t">Delete old resume?</div><div class="s">To the Recycle Bin</div></div><div class="btn">Cancel</div><div class="btn y">Allow</div></div><h2>Asks before it acts</h2><p>Risky actions wait for your yes. Then just say “undo”.</p></div>
+<div class="card f" id="focus" style="background:#ffe4cf"><div class="w">FOCUS · FOCUS · FOCUS</div><div class="isl" style="width:480px"><svg width="72" height="72" viewBox="0 0 112 112"><circle cx="56" cy="56" r="46" fill="none" stroke="#2c2c30" stroke-width="14"/><circle cx="56" cy="56" r="46" fill="none" stroke="#ff9f0a" stroke-width="14" stroke-linecap="round" stroke-dasharray="220 289" transform="rotate(-90 56 56)"/></svg><div class="tx"><div class="t">Focus</div><div class="s">Timer</div></div><div style="font-size:48px;font-weight:700;letter-spacing:-1px;color:#ff9f0a">20:00</div></div><h2>Everyday tools</h2><p>Timers, notes, clipboard history, file shelf, system monitor.</p></div>
+<script>
+document.querySelectorAll('[data-w]').forEach(e=>[20,34,48,26,42,54,30,18].forEach(h=>{const i=document.createElement('i');i.style.height=h+'px';e.append(i)}));
+const C=['#7c6cff','#ff6b4a','#2bc48a','#4da3ff','#ff8fb1'];
+const P=[[90,110,26],[170,300,16],[250,70,14],[260,210,22],[235,400,14],[1180,120,24],[1090,260,16],[1205,330,20],[1040,70,14],[1035,390,20],[1190,470,16]];
+P.forEach(([x,y,s],i)=>{const d=document.createElement('div');d.className=i%3==1?'sq':'dot';d.style.cssText=`left:${x}px;top:${y}px;width:${s}px;height:${s}px;background:${C[i%5]};transform:rotate(${i*23}deg)`;hero.append(d)});
+document.querySelectorAll('.f').forEach((f,k)=>[[42,262],[730,60],[752,280],[690,390],[30,120]].forEach(([x,y],i)=>{const d=document.createElement('div');d.className='dot';d.style.cssText=`left:${x}px;top:${y}px;width:16px;height:16px;background:${C[(i+k)%5]}`;f.append(d)}));
+document.getElementById(location.hash.slice(1)||'hero').classList.add('on');
+</script></body></html>

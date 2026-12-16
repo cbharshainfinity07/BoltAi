@@ -1,0 +1,139 @@
+using System.IO;
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using Serilog;
+
+namespace Bolt.Shell.Core;
+
+public sealed class BoltSettings
+{
+    public PlacementMode Placement { get; set; } = PlacementMode.MacNotch;
+    public MotionPreset Motion { get; set; } = MotionPreset.Apple;
+    public bool HideInFullscreen { get; set; } = true;
+    /// <summary>Collapse the expanded island this many seconds after the pointer leaves it.</summary>
+    public double CollapseDelaySeconds { get; set; } = 1.2;
+
+    // Phase 1 — which system events the island shows
+    public bool SenseBattery { get; set; } = true;
+    public bool SenseVolume { get; set; } = true;
+    public bool SenseBrightness { get; set; } = true;
+    public bool SenseNetwork { get; set; } = true;
+    public bool SenseBluetooth { get; set; } = true;
+    public bool SenseUsb { get; set; } = true;
+
+    // Phase 2 — now playing from apps that use Windows media controls
+    public bool SenseMedia { get; set; } = true;
+
+    // Phase 4 — notifications from other apps (needs the packaged build and the user's permission in Windows)
+    public bool SenseNotifications { get; set; } = true;
+    /// <summary>Do Not Disturb: notifications still go to history but don't pop on the island.</summary>
+    public bool DoNotDisturb { get; set; }
+    /// <summary>Phase 7 M2: requests the quick commands don't know go to the AI planner (needs the user's own Groq key).</summary>
+    public bool AiPlanner { get; set; } = true;
+    /// <summary>Groq model for the planner. gpt-oss-20b is the faster, smaller choice.</summary>
+    public string AiModel { get; set; } = "openai/gpt-oss-120b";
+    /// <summary>Dev only: a voice-test.txt dropped in the data folder runs as if spoken. Off for everyone else.</summary>
+    public bool DevVoiceTests { get; set; }
+    public PreviewMode NotifyPreviews { get; set; } = PreviewMode.HideSensitive;
+    /// <summary>Apps (display names) whose notifications Bolt ignores.</summary>
+    public string[] MutedApps { get; set; } = [];
+
+    // Phase 5 — utilities. Off = no button, no menu item, no timer running.
+    public bool UtilTimer { get; set; } = true;
+    public bool UtilStopwatch { get; set; } = true;
+    public bool UtilNotes { get; set; } = true;
+    /// <summary>Clipboard history is opt-in (like Windows' own): off until you turn it on.</summary>
+    public bool UtilClipboard { get; set; }
+    public bool UtilMonitor { get; set; } = true;
+    public bool UtilLauncher { get; set; } = true;
+    /// <summary>Drop files on the island to keep them handy (references only, in memory).</summary>
+    public bool UtilShelf { get; set; } = true;
+    public bool UtilDownloads { get; set; } = true;
+    public bool UtilScreenshots { get; set; } = true;
+    public bool UtilCalendar { get; set; } = true;
+
+    // Phase 6 — Bolt Voice (all on this PC; Ctrl+Alt+Space, or "Hey Bolt" once its model is trained)
+    public bool Voice { get; set; } = true;
+    public bool VoiceReplies { get; set; } = true;
+    /// <summary>Voice for spoken replies, by its id ("" = Heart (natural) when installed, else Zira, else Windows' default; "natural:af_bella" = a natural voice).</summary>
+    public string ReplyVoice { get; set; } = "";
+    public bool VoiceWake { get; set; } = true;
+    /// <summary>Starts / cancels listening. If another app already owns it, Bolt falls back to Ctrl+Alt+M, then Alt+Shift+M.</summary>
+    public string VoiceHotkey { get; set; } = "Ctrl+Alt+Space";
+    /// <summary>Apps on the launcher card (up to 6), by their Start menu id.</summary>
+    public Sense.AppEntry[] PinnedApps { get; set; } = [];
+    /// <summary>Last timer length picked, in minutes.</summary>
+    public int TimerMinutes { get; set; } = 5;
+
+    public BoltSettings Clone() => (BoltSettings)MemberwiseClone();
+}
+
+public enum PreviewMode { Show, HideSensitive, HideAll }
+
+/// <summary>JSON settings in %LOCALAPPDATA%\Bolt\settings.json.</summary>
+public sealed class SettingsStore
+{
+    public static string DataDir { get; } = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Bolt");
+    static string FilePath => Path.Combine(DataDir, "settings.json");
+
+    /// <summary>
+    /// The app was called Mira until 2026-12-08. On the first start as Bolt, copies settings, notes and other files
+    /// (not logs) from %LOCALAPPDATA%\Mira, leaving the old folder as it is. Returns how many files were copied.
+    /// </summary>
+    public static int CarryOverFromMira()
+    {
+        string old = Path.Combine(Path.GetDirectoryName(DataDir)!, "Mira");
+        if (Directory.Exists(DataDir) || !Directory.Exists(old)) return 0;
+        int n = 0;
+        try
+        {
+            Directory.CreateDirectory(DataDir);
+            foreach (var f in Directory.GetFiles(old))
+            {
+                File.Copy(f, Path.Combine(DataDir, Path.GetFileName(f)));
+                n++;
+            }
+        }
+        catch { /* best effort: Bolt starts with defaults for anything not copied */ }
+        return n;
+    }
+
+    static readonly JsonSerializerOptions Json = new()
+    {
+        WriteIndented = true,
+        Converters = { new JsonStringEnumConverter() },
+    };
+
+    public BoltSettings Current { get; private set; } = new();
+    public event Action<BoltSettings>? Changed;
+
+    public void Load()
+    {
+        try
+        {
+            if (File.Exists(FilePath))
+                Current = JsonSerializer.Deserialize<BoltSettings>(File.ReadAllText(FilePath), Json) ?? new();
+        }
+        catch (Exception ex)
+        {
+            Log.Warning(ex, "Settings file unreadable; using defaults");
+            Current = new();
+        }
+    }
+
+    public void Update(Action<BoltSettings> change)
+    {
+        var next = Current.Clone();
+        change(next);
+        Current = next;
+        try
+        {
+            Directory.CreateDirectory(DataDir);
+            var tmp = FilePath + ".tmp";
+            File.WriteAllText(tmp, JsonSerializer.Serialize(Current, Json));
+            File.Move(tmp, FilePath, overwrite: true);
+        }
+        catch (Exception ex) { Log.Error(ex, "Could not save settings"); }
+        Changed?.Invoke(Current);
+    }
+}

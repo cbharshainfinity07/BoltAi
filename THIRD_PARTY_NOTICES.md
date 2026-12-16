@@ -1,0 +1,75 @@
+# Third-party software and models used by Bolt
+
+The code and models Bolt ships with are permissively licensed. Some data used to *train* the wake word is
+non-commercial; see the last table.
+GPL parts were avoided on purpose: **Piper** (`piper-tts`, GPL-3.0) was removed, and **espeak-ng** (GPL-3.0) is not used.
+Check this list before adding anything new.
+
+## Models (downloaded by `agent/setup_models.py`)
+
+| Model | Used for | Licence | Source |
+|---|---|---|---|
+| Kokoro-82M v1.0 (int8 ONNX) and its voices | natural spoken replies | Apache-2.0 | hexgrad/Kokoro-82M, onnx-community/Kokoro-82M-v1.0-ONNX |
+| g2p_en checkpoint20 (weights only) | guessing how names are pronounced | Apache-2.0 | Kyubyong/g2p (Kyubyong Park, Jongseok Kim) |
+| Whisper small.en (faster-whisper conversion) | speech to text | MIT | openai/whisper, Systran/faster-whisper-small.en |
+| all-MiniLM-L6-v2 | matching commands by meaning | Apache-2.0 | sentence-transformers |
+| openWakeWord melspectrogram and embedding models | "Hey Bolt" wake word features | Apache-2.0 | dscripka/openWakeWord |
+| spaCy en_core_web_sm 3.8 | sentence grammar for pronunciation | MIT | explosion/spacy-models |
+
+`agent/natural_voice.py` contains a small re-implementation of g2p_en's inference code (Apache-2.0); the
+ARPAbet → misaki symbol table is Bolt's own.
+
+`training/hey_bolt/scripts/train_local.py` is openWakeWord's training script (Apache-2.0, David Scripka), changed to run locally
+on Windows.
+
+The README artwork and the teaser video use the **Inter** font (SIL Open Font License 1.1). The teaser is made with HyperFrames
+and GSAP, with music and sound effects generated in `docs/marketing/bolt-teaser-video/tools/`.
+
+## Python packages (`agent/requirements.txt`)
+
+| Package | Licence |
+|---|---|
+| faster-whisper, ctranslate2, onnxruntime, sounddevice | MIT |
+| openwakeword, tokenizers, huggingface_hub, misaki | Apache-2.0 |
+| spacy and its helpers (thinc, srsly, cymem, preshed, …) | MIT |
+| numpy, scipy, scikit-learn | BSD |
+| num2words | LGPL-2.1, used unmodified as a separate, replaceable package |
+| certifi, tqdm (dependencies) | MPL-2.0, unmodified |
+
+## .NET packages (`src/Bolt.Shell`)
+
+| Package | Licence |
+|---|---|
+| Vortice.Direct2D1 / Direct3D11 / DirectComposition / DXGI | MIT |
+| Serilog, Serilog.Sinks.File | Apache-2.0 |
+| System.Management | MIT |
+
+## Windows features
+
+Windows text-to-speech voices (Zira, David, …) are part of Windows and are used through its public API;
+they are not shipped with Bolt.
+
+## Online services Bolt calls
+
+| Service | Used for | Terms | Notes |
+|---|---|---|---|
+| Open-Meteo (open-meteo.com) | weather (`Tools/WeatherTools.cs`) | free for non-commercial use, no key; data CC BY 4.0, credit: "Weather data by Open-Meteo.com" | only the place name and its coordinates are sent |
+| Groq (the user's own key) | the AI planner, web answers, vision | the user's own Groq account | see docs/architecture-pc-control.md for what is sent |
+
+## Data used only to train the "Hey Bolt" wake word (not shipped)
+
+These were used on this PC to train `agent/models/hey_bolt.onnx`; none of the data is included with Bolt. Several
+are **non-commercial** licences. That is fine for Bolt as a free, non-commercial open-source project (the owner's
+decision, 2026-12-08); a commercial release would need the wake word retrained without them.
+
+| Data | Used for | Licence | Source |
+|---|---|---|---|
+| Kokoro-82M voices | spoken "Hey Bolt" and look-alike clips | Apache-2.0 | hexgrad/Kokoro-82M |
+| Windows voices (Zira, David, Mark, Heera, Ravi) | more spoken clips | part of Windows | this PC |
+| ACAV100M features (first 1,000,000 rows) and the false-wake validation set | "not the wake word" background speech | CC BY-NC-SA 4.0 | davidscripka/openwakeword_features |
+| ESC-50 | background sounds mixed into clips | CC BY-NC 3.0 | karolpiczak/ESC-50 |
+| MIT impulse responses (270 rooms) | room echo mixed into clips | not stated on the mirror; from the MIT IR Survey (McDermott lab) | davidscripka/MIT_environmental_impulse_responses |
+| 1,000 music clips (Free Music Archive tracks) | background music mixed into clips | not stated on the mirror; FMA tracks carry their own Creative Commons licences, some non-commercial | lewtun/music_genres_small |
+
+The full licence texts come with each package (pip `*.dist-info` folders, NuGet packages) and on each model's page.
+Apache-2.0 requires keeping these attributions when Bolt is distributed.

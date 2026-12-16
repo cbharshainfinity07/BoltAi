@@ -1,0 +1,283 @@
+using System.Diagnostics;
+using System.IO;
+using System.Text;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using System.Windows.Threading;
+using Bolt.Shell.Core;
+using Serilog;
+
+namespace Bolt.Shell.Sense;
+
+/// <summary>
+/// The Python voice agent (agent/bolt_agent.py) as a child process. It talks JSON lines over its own stdin/stdout,
+/// so nothing is reachable from outside this process tree (no ports, no named pipe). Events arrive on the UI thread.
+/// Started on first use; with no wake-word model it quits after <see cref="IdleExit"/> unused.
+/// </summary>
+public sealed class VoiceAgent : IDisposable
+{
+    public static readonly TimeSpan IdleExit = TimeSpan.FromMinutes(10);
+
+    readonly Dispatcher _ui;
+    readonly DispatcherTimer _idle;
+    Process? _proc;
+    StreamWriter? _in;
+    bool _ready;
+    readonly List<string> _pending = [];
+    StreamWriter? _log;
+    int _matchId;
+    readonly Dictionary<int, Action<string[]>> _matchWaiting = [];
+
+    public bool Running => _proc is { HasExited: false };
+    public bool Ready => _ready && Running;
+    public bool WakeWord { get; private set; }
+    /// <summary>Wanted: keep listening for "Hey Bolt" (only when the model exists).</summary>
+    public bool WantWake { get; set; }
+
+    public event Action? ReadyChanged, Wake, Spoken, Exited;
+    public event Action<string>? StateChanged, Error;
+    public event Action<string, int>? Heard;
+
+    public VoiceAgent(Dispatcher ui)
+    {
+        _ui = ui;
+        _idle = new DispatcherTimer { Interval = IdleExit };
+        _idle.Tick += (_, _) => { _idle.Stop(); if (!WakeWord) { Log.Information("Voice: agent idle {Min} min, stopping", IdleExit.TotalMinutes); Stop(); } };
+    }
+
+    /// <summary>agent/ next to the source tree (walks up from the app folder), or null if it isn't there.</summary>
+    public static string? AgentDir()
+    {
+        for (var d = new DirectoryInfo(AppContext.BaseDirectory); d is not null; d = d.Parent)
+        {
+            var p = Path.Combine(d.FullName, "agent");
+            if (File.Exists(Path.Combine(p, "bolt_agent.py"))) return p;
+        }
+        return null;
+    }
+
+    public static string WakeModelPath(string dir) => Path.Combine(dir, "models", "hey_bolt.onnx");
+
+    /// <summary>Why voice can't start, or null if it can.</summary>
+    public static string? Problem()
+    {
+        var dir = AgentDir();
+        if (dir is null) return "The voice agent folder wasn't found";
+        if (!File.Exists(Path.Combine(dir, ".venv", "Scripts", "python.exe"))) return "The voice agent isn't installed (agent\\.venv missing)";
+        if (!Directory.Exists(Path.Combine(dir, "models", "whisper-small.en"))) return "Speech models are missing — run agent\\setup_models.py";
+        return null;
+    }
+
+    public bool Start()
+    {
+        if (Running) return true;
+        var dir = AgentDir();
+        if (Problem() is { } why || dir is null) { Log.Warning("Voice: {Why}", Problem()); return false; }
+        bool wake = WantWake && File.Exists(WakeModelPath(dir));
+        var psi = new ProcessStartInfo(Path.Combine(dir, ".venv", "Scripts", "python.exe"))
+        {
+            WorkingDirectory = dir,
+            UseShellExecute = false, CreateNoWindow = true,
+            RedirectStandardInput = true, RedirectStandardOutput = true, RedirectStandardError = true,
+            StandardOutputEncoding = Encoding.UTF8, StandardErrorEncoding = Encoding.UTF8,
+        };
+        foreach (var a in new[] { "-I", "-u", Path.Combine(dir, "bolt_agent.py") }) psi.ArgumentList.Add(a);
+        if (wake) psi.ArgumentList.Add("--wake");
+        psi.Environment["PYTHONIOENCODING"] = "utf-8";
+        psi.Environment["HF_HUB_OFFLINE"] = "1";   // never fetch anything at run time
+        try
+        {
+            _ready = false;
+            var p = Process.Start(psi)!;
+            _proc = p;
+            _in = new StreamWriter(p.StandardInput.BaseStream, new UTF8Encoding(false)) { AutoFlush = true, NewLine = "\n" };
+            try
+            {
+                var logPath = Path.Combine(SettingsStore.DataDir, "logs", "voice-agent.log");
+                _log = new StreamWriter(new FileStream(logPath, FileMode.Create, FileAccess.Write, FileShare.Read)) { AutoFlush = true };
+            }
+            catch { _log = null; }
+            new Thread(() => ReadOut(p)) { IsBackground = true, Name = "voice-out" }.Start();
+            new Thread(() => ReadErr(p)) { IsBackground = true, Name = "voice-err" }.Start();
+            p.EnableRaisingEvents = true;
+            p.Exited += (_, _) => _ui.BeginInvoke(() =>
+            {
+                if (_proc != p) return;
+                Log.Information("Voice: agent exited ({Code})", SafeExit(p));
+                _proc = null; _ready = false; WakeWord = false; _pending.Clear(); FailMatches();
+                Exited?.Invoke();
+            });
+            Log.Information("Voice: agent started (pid {Pid}, wake word {Wake})", p.Id, wake);
+            return true;
+        }
+        catch (Exception ex) { Log.Warning(ex, "Voice: couldn't start the agent"); _proc = null; return false; }
+    }
+
+    static int SafeExit(Process p) { try { return p.ExitCode; } catch { return -1; } }
+
+    void ReadOut(Process p)
+    {
+        try
+        {
+            string? line;
+            while ((line = p.StandardOutput.ReadLine()) is not null)
+            {
+                JsonNode? n;
+                try { n = JsonNode.Parse(line); } catch { continue; }
+                if (n is null) continue;
+                var msg = n;
+                _ui.BeginInvoke(() => { if (_proc == p) OnMessage(msg); });
+            }
+        }
+        catch (Exception ex) { Log.Debug(ex, "Voice: stdout reader ended"); }
+    }
+
+    void ReadErr(Process p)
+    {
+        try
+        {
+            string? line;
+            while ((line = p.StandardError.ReadLine()) is not null) _log?.WriteLine(line);
+        }
+        catch { }
+    }
+
+    void OnMessage(JsonNode m)
+    {
+        string t = (string?)m["t"] ?? "";
+        switch (t)
+        {
+            case "ready":
+                _ready = true;
+                WakeWord = (bool?)m["wake"] ?? false;
+                NaturalVoices = m["voices"]?.AsArray().Select(v => (string?)v ?? "").Where(v => v.Length > 0).ToArray() ?? [];
+                Log.Information("Voice: agent ready (wake word {Wake}, natural voices {N})", WakeWord, NaturalVoices.Length);
+                foreach (var s in _pending) _in?.WriteLine(s);
+                _pending.Clear();
+                if (_sayWhenReady is { } w) { _sayWhenReady = null; Say(w.Text, w.Voice); }
+                ReadyChanged?.Invoke();
+                Touch();
+                break;
+            case "level": VoiceLevel.Value = (float?)(double?)m["v"] ?? 0; break;
+            case "state": StateChanged?.Invoke((string?)m["s"] ?? ""); break;
+            case "wake": Wake?.Invoke(); break;
+            case "heard": Heard?.Invoke((string?)m["text"] ?? "", (int?)m["ms"] ?? 0); break;
+            case "spoken":
+                if ((bool?)m["failed"] == true && _lastText is { } again)
+                {
+                    Log.Information("Voice: natural voice unavailable, using a Windows voice");
+                    _lastText = null;
+                    SayWindows(again, Speech.WindowsDefault, _sayGen);
+                    break;
+                }
+                Spoken?.Invoke();
+                break;
+            case "matched":
+                if (_matchWaiting.Remove((int?)m["id"] ?? -1, out var done))
+                    done(m["results"]?.AsArray().Select(r => (string?)r?["phrase"] ?? "").ToArray() ?? []);
+                break;
+            case "error" when ((string?)m["msg"] ?? "").StartsWith("natural voice"):
+                Log.Warning("Voice agent: {Msg}", (string?)m["msg"]);   // not fatal: replies fall back to a Windows voice
+                break;
+            case "error":
+                Log.Warning("Voice agent: {Msg}", (string?)m["msg"]);
+                Error?.Invoke((string?)m["msg"] ?? "error");
+                break;
+        }
+    }
+
+    void Send(object msg)
+    {
+        var s = JsonSerializer.Serialize(msg);
+        if (!Running) return;
+        if (!_ready) { _pending.Add(s); return; }
+        try { _in?.WriteLine(s); } catch (Exception ex) { Log.Debug(ex, "Voice: write failed"); }
+    }
+
+    void FailMatches()
+    {
+        var waiting = _matchWaiting.Values.ToList(); _matchWaiting.Clear();
+        foreach (var d in waiting) d([]);
+    }
+
+    void Touch() { _idle.Stop(); if (!WakeWord) _idle.Start(); }
+
+    public void Listen() { Touch(); Send(new { t = "listen" }); }
+    public void Cancel() { VoiceLevel.Value = 0; _sayGen++; Send(new { t = "cancel" }); }
+
+    /// <summary>The reply voice from Settings (see <see cref="Speech"/>: "" = default, "natural:af_heart", or a Windows voice id).</summary>
+    public Func<string>? VoiceId { get; set; }
+    /// <summary>Natural voices the agent has (agent/models/kokoro/voices); empty until it is ready, or if not installed.</summary>
+    public string[] NaturalVoices { get; private set; } = [];
+    int _sayGen;
+    string? _lastText;
+    (string Text, string Voice)? _sayWhenReady;
+
+    /// <summary>
+    /// Speaks a reply. A natural voice is made and played by the agent (Kokoro); a Windows voice is made here
+    /// (<see cref="Speech"/>) and played by the agent. Either way the level bars and "Hey Bolt" to cut it off work.
+    /// If the natural voice can't speak, the agent says so before any sound and a Windows voice is used instead.
+    /// </summary>
+    public void Say(string text, string? voice = null)
+    {
+        Touch();
+        string spoken = SpokenText.For(text);   // "29°C" → "29 degrees Celsius", "4:30 PM" → "four thirty p.m."
+        if (spoken != text) { Log.Information("Voice: said as “{Spoken}”", spoken); text = spoken; }
+        int gen = ++_sayGen;
+        voice ??= VoiceId?.Invoke() ?? "";
+        if (Running && !_ready) { _sayWhenReady = (text, voice); return; }   // natural voices are known once it's ready
+        if (Speech.Natural(voice, NaturalVoices) is { } natural)
+        {
+            _lastText = text;
+            Send(new { t = "say", text, voice = natural });
+            return;
+        }
+        _lastText = null;
+        SayWindows(text, voice, gen);
+    }
+
+    async void SayWindows(string text, string voice, int gen)
+    {
+        var wav = await Task.Run(() => Speech.WavAsync(text, voice));
+        if (gen != _sayGen) return;
+        if (wav is null || !Running) { Spoken?.Invoke(); return; }   // nothing to play: move on as if it was said
+        Send(new { t = "say", wav = Convert.ToBase64String(wav) });
+    }
+    /// <summary>Names speech to text should expect (artists played on this PC). Sent again whenever they change.</summary>
+    public void Hints(string[] words) => Send(new { t = "hints", words });
+
+    /// <summary>
+    /// Asks the agent's offline meaning matcher (agent/command_match.py) which known command each text means.
+    /// The callback gets one canonical phrase per text ("" = not a known command), on the UI thread; it gets
+    /// all "" if the agent isn't running or doesn't answer within two seconds.
+    /// </summary>
+    public void Match(string[] texts, Action<string[]> done)
+    {
+        if (!Running || texts.Length == 0) { done(texts.Select(_ => "").ToArray()); return; }
+        int id = ++_matchId;
+        _matchWaiting[id] = done;
+        Send(new { t = "match", id, texts });
+        var t = new DispatcherTimer { Interval = TimeSpan.FromSeconds(2) };
+        t.Tick += (_, _) =>
+        {
+            t.Stop();
+            if (_matchWaiting.Remove(id, out var d)) { Log.Warning("Voice: matcher didn't answer"); d(new string[texts.Length].Select(_ => "").ToArray()); }
+        };
+        t.Start();
+    }
+
+    public void Stop()
+    {
+        var p = _proc;
+        _proc = null; _ready = false; WakeWord = false; _pending.Clear(); FailMatches();
+        VoiceLevel.Value = 0;
+        if (p is null) return;
+        try { _in?.WriteLine("{\"t\":\"quit\"}"); } catch { }
+        try { if (!p.WaitForExit(1500)) p.Kill(entireProcessTree: true); } catch { }
+        p.Dispose();
+        _log?.Dispose(); _log = null;
+        Exited?.Invoke();
+    }
+
+    public void Dispose() { _idle.Stop(); Stop(); }
+}

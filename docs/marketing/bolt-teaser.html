@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Bolt — teaser posts</title>
+<!--
+  Bolt teaser campaign. One file, four posts; pick with the hash:
+    #1  "Your PC is about to wake up."   (mystery: just the island)
+    #2  "One island. Everything live."   (the island's real states)
+    #3  Reveal: Bolt on a desktop         (name + tagline)
+    #w  Reveal, wide 1200x627 for link posts / banners
+  Render: msedge --headless=new --force-device-scale-factor=2 --window-size=1080,1350 --screenshot=out.png bolt-teaser.html#1
+-->
+<style>
+  :root {
+    --bg: #000; --ink: #f5f5f7; --mute: #86868b; --dim: #3a3a3e;
+    --volt: #ffd60a;              /* Bolt yellow */
+    --w: 1080px; --h: 1350px;
+  }
+  html.w { --w: 1200px; --h: 627px; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: var(--w); height: var(--h); overflow: hidden; background: var(--bg); }
+  body { font-family: "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif; color: var(--ink);
+         -webkit-font-smoothing: antialiased; font-feature-settings: "tnum" 0; }
+  .post { position: absolute; inset: 0; display: none; overflow: hidden; }
+  html.p1 #p1, html.p2 #p2, html.p3 #p3, html.w #p3 { display: block; }
+
+  /* film grain: kills gradient banding, reads as "photographed", not "rendered" */
+  .grain { position: absolute; inset: -50%; opacity: .06; pointer-events: none; mix-blend-mode: screen;
+           background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='240' height='240'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 1 0'/></filter><rect width='240' height='240' filter='url(%23n)'/></svg>"); }
+
+  /* ---------- shared footer ---------- */
+  .foot { position: absolute; left: 72px; right: 72px; bottom: 64px; display: flex; align-items: baseline;
+          justify-content: space-between; padding-top: 26px; border-top: 1px solid #1d1d20; }
+  .mark { font-size: 34px; font-weight: 700; letter-spacing: -1px; }
+  .mark i { font-style: normal; color: var(--volt); }
+  .meta { font-size: 20px; color: var(--mute); letter-spacing: .2px; }
+  .meta b { color: var(--ink); font-weight: 600; }
+
+  /* ---------- the island (matches the app: pure black pill) ---------- */
+  .isl { position: absolute; left: 50%; transform: translateX(-50%); background: #000; border-radius: 999px;
+         display: flex; align-items: center;
+         box-shadow: 0 0 0 1px rgba(255,255,255,.07), 0 1px 0 rgba(255,255,255,.10) inset, 0 30px 60px rgba(0,0,0,.55); }
+  .isl.static { position: relative; left: auto; transform: none; }
+
+  /* ===================== POST 1 — mystery ===================== */
+  #p1 { background: radial-gradient(900px 520px at 50% -120px, #17171c 0%, #050506 55%, #000 100%); }
+  #p1 .isl { top: 58px; width: 236px; height: 70px; justify-content: flex-end; padding-right: 26px;
+             box-shadow: 0 0 0 1px rgba(255,255,255,.09), 0 1px 0 rgba(255,255,255,.12) inset,
+                         0 0 120px rgba(255, 214, 10, .10), 0 40px 80px rgba(0,0,0,.6); }
+  #p1 .isl::after { content: ""; width: 12px; height: 12px; border-radius: 50%; background: var(--volt);
+                    box-shadow: 0 0 14px 2px rgba(255,214,10,.75), 0 0 46px 8px rgba(255,214,10,.25); }
+  #p1 .beam { position: absolute; left: 50%; top: 128px; width: 2px; height: 520px; transform: translateX(-50%);
+              background: linear-gradient(rgba(255,214,10,.35), rgba(255,214,10,0)); filter: blur(.4px); }
+  #p1 h1 { position: absolute; left: 72px; bottom: 190px; font-size: 104px; line-height: 1.0; font-weight: 650;
+           letter-spacing: -4.5px; }
+  #p1 h1 span { color: var(--dim); }
+
+  /* ===================== POST 2 — one island ===================== */
+  #p2 { background: radial-gradient(1000px 700px at 50% 40%, #0d0d10 0%, #000 70%); }
+  #p2 h1 { position: absolute; left: 72px; top: 92px; font-size: 92px; line-height: 1.0; font-weight: 650; letter-spacing: -4px; }
+  #p2 h1 span { color: var(--dim); }
+  #p2 .stack { position: absolute; left: 72px; right: 72px; top: 452px; display: grid; gap: 58px; }
+  #p2 .row { display: grid; grid-template-columns: 150px 1fr; align-items: center; }
+  #p2 .lab { font-size: 18px; color: var(--mute); letter-spacing: .3px; line-height: 1.5; }
+  #p2 .lab b { display: block; color: var(--ink); font-weight: 600; font-size: 21px; }
+  #p2 .isl.static { height: 104px; padding: 0 34px 0 18px; gap: 20px; width: 100%; max-width: 700px; justify-self: center; }
+
+  .art { width: 68px; height: 68px; border-radius: 16px; flex: none;
+         background: radial-gradient(60px 60px at 25% 25%, #ff8a3d, transparent 70%),
+                     radial-gradient(70px 70px at 80% 75%, #6a4cff, transparent 70%), #1b1030; }
+  .txt { flex: 1; min-width: 0; line-height: 1.2; }
+  .txt b { display: block; font-size: 25px; font-weight: 600; letter-spacing: -.2px; }
+  .txt span { font-size: 19px; color: var(--mute); }
+  .eq { display: flex; align-items: flex-end; gap: 5px; height: 36px; }
+  .eq i { width: 6px; border-radius: 3px; background: var(--volt); }
+  .ring { width: 68px; height: 68px; flex: none; border-radius: 50%;
+          background: conic-gradient(#ff9f0a 0 74%, #2c2c2e 74% 100%);
+          -webkit-mask: radial-gradient(circle, transparent 25px, #000 26px); mask: radial-gradient(circle, transparent 25px, #000 26px); }
+  .big { font-size: 48px; font-weight: 600; letter-spacing: -1.5px; font-variant-numeric: tabular-nums; color: #ff9f0a; }
+  .orb { position: relative; width: 68px; height: 68px; border-radius: 50%; overflow: hidden; flex: none; background: #08080d;
+         box-shadow: 0 0 30px rgba(130,120,255,.35); }
+  .orb i { position: absolute; border-radius: 50%; filter: blur(10px); }
+  .orb i:nth-child(1) { width: 52px; height: 52px; background: #4f7bff; left: -8px; top: -6px; }
+  .orb i:nth-child(2) { width: 50px; height: 50px; background: #bf5af2; right: -10px; top: 6px; }
+  .orb i:nth-child(3) { width: 46px; height: 46px; background: #30d5c8; left: 10px; bottom: -16px; }
+  .orb i:nth-child(4) { width: 30px; height: 30px; background: var(--volt); right: 2px; bottom: -10px; }
+  .app { width: 68px; height: 68px; border-radius: 18px; flex: none; display: grid; place-items: center;
+         background: linear-gradient(145deg, #34c759, #1f9d48); font-size: 30px; font-weight: 700; }
+  .when { font-size: 18px; color: var(--mute); }
+
+  /* ===================== POST 3 — reveal ===================== */
+  #p3 { background: #000; }
+  .wall { position: absolute; inset: 0;
+          background:
+            radial-gradient(640px 300px at 50% 104%, rgba(255,170,40,.42), transparent 70%),
+            radial-gradient(1100px 620px at 50% 118%, rgba(88,66,255,.62), transparent 72%),
+            radial-gradient(1200px 900px at 50% 140%, #1a1440 0%, #07060f 60%, #000 100%); }
+  .wall::after { content: ""; position: absolute; inset: 0;
+          background: linear-gradient(180deg, #000 0%, rgba(0,0,0,.55) 38%, rgba(0,0,0,0) 70%); }
+  #p3 .isl { top: 70px; height: 124px; width: 760px; padding: 0 44px 0 24px; gap: 24px; }
+  #p3 .isl .art { width: 84px; height: 84px; border-radius: 20px; }
+  #p3 .isl .txt b { font-size: 30px; } #p3 .isl .txt span { font-size: 22px; }
+  #p3 .isl .eq { height: 44px; } #p3 .isl .eq i { width: 7px; }
+  #p3 .prog { position: absolute; left: 132px; right: 150px; bottom: 20px; height: 4px; border-radius: 2px; background: #2c2c2e; }
+  #p3 .prog::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 38%; border-radius: 2px; background: #f5f5f7; }
+  #p3 .hero { position: absolute; left: 0; right: 0; top: 520px; text-align: center; }
+  #p3 .hero h1 { font-size: 220px; line-height: .9; font-weight: 750; letter-spacing: -11px; }
+  #p3 .hero h1 i { font-style: normal; color: var(--volt); }
+  #p3 .hero p { margin-top: 26px; font-size: 40px; font-weight: 500; letter-spacing: -.8px; color: #d2d2d7; }
+  #p3 .foot { border-top-color: rgba(255,255,255,.10); }
+
+  /* wide reveal */
+  html.w #p3 .isl { top: 34px; height: 92px; width: 560px; padding: 0 32px 0 18px; gap: 18px; }
+  html.w #p3 .isl .art { width: 62px; height: 62px; border-radius: 15px; }
+  html.w #p3 .isl .txt b { font-size: 23px; } html.w #p3 .isl .txt span { font-size: 17px; }
+  html.w #p3 .isl .eq { height: 32px; } html.w #p3 .isl .eq i { width: 5px; }
+  html.w #p3 .prog { left: 98px; right: 110px; bottom: 14px; height: 3px; }
+  html.w #p3 .hero { top: 196px; }
+  html.w #p3 .hero h1 { font-size: 150px; letter-spacing: -7px; }
+  html.w #p3 .hero p { font-size: 30px; margin-top: 16px; }
+  html.w #p3 .foot { left: 56px; right: 56px; bottom: 38px; padding-top: 18px; }
+  html.w .mark { font-size: 26px; } html.w .meta { font-size: 17px; }
+  html.w .wall { background:
+            radial-gradient(560px 200px at 50% 112%, rgba(255,170,40,.42), transparent 70%),
+            radial-gradient(1100px 420px at 50% 130%, rgba(88,66,255,.62), transparent 72%),
+            radial-gradient(1200px 600px at 50% 150%, #1a1440 0%, #07060f 60%, #000 100%); }
+</style>
+</head>
+<body>
+
+<!-- ============ 1: mystery ============ -->
+<section class="post" id="p1">
+  <div class="isl"></div>
+  <div class="beam"></div>
+  <h1>Your PC is<br>about to<br><span>wake up.</span></h1>
+  <div class="foot"><div class="mark">Bolt<i>.</i></div><div class="meta"><b>Coming soon</b> &nbsp;·&nbsp; Windows 11</div></div>
+  <div class="grain"></div>
+</section>
+
+<!-- ============ 2: one island ============ -->
+<section class="post" id="p2">
+  <h1>One island.<br><span>Everything live.</span></h1>
+  <div class="stack">
+    <div class="row"><div class="lab"><b>Music</b>Now playing</div>
+      <div class="isl static"><div class="art"></div><div class="txt"><b>Night Drive</b><span>Aurora Lane</span></div>
+        <div class="eq"><i style="height:14px"></i><i style="height:30px"></i><i style="height:22px"></i><i style="height:36px"></i><i style="height:18px"></i></div></div></div>
+    <div class="row"><div class="lab"><b>Timer</b>Glanceable</div>
+      <div class="isl static"><div class="ring"></div><div class="txt"><b>Focus</b><span>Timer</span></div><div class="big">18:42</div></div></div>
+    <div class="row"><div class="lab"><b>Voice</b>On your PC</div>
+      <div class="isl static"><div class="orb"><i></i><i></i><i></i><i></i></div><div class="txt"><b>Hey Bolt</b><span>“Set a timer for 20 minutes”</span></div></div></div>
+    <div class="row"><div class="lab"><b>Alerts</b>Never missed</div>
+      <div class="isl static"><div class="app">R</div><div class="txt"><b>Riya</b><span>Lunch at 1? 🍜</span></div><div class="when">now</div></div></div>
+  </div>
+  <div class="foot"><div class="mark">Bolt<i>.</i></div><div class="meta"><b>Coming soon</b> &nbsp;·&nbsp; Windows 11</div></div>
+  <div class="grain"></div>
+</section>
+
+<!-- ============ 3: reveal ============ -->
+<section class="post" id="p3">
+  <div class="wall"></div>
+  <div class="isl"><div class="art"></div><div class="txt"><b>Night Drive</b><span>Aurora Lane</span></div>
+    <div class="eq"><i style="height:16px"></i><i style="height:34px"></i><i style="height:26px"></i><i style="height:44px"></i><i style="height:20px"></i></div>
+    <div class="prog"></div></div>
+  <div class="hero"><h1>Bolt<i>.</i></h1><p>The Dynamic Island for Windows.</p></div>
+  <div class="foot"><div class="meta">Music · Alerts · Timers · Voice — on your PC</div><div class="meta"><b>Coming soon</b></div></div>
+  <div class="grain"></div>
+</section>
+
+<script>
+  const k = (location.hash || "#1").slice(1);
+  document.documentElement.classList.add(k === "w" ? "w" : "p" + k);
+</script>
+</body>
+</html>

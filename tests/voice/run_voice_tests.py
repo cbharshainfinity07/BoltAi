@@ -1,0 +1,242 @@
+r"""Runs voice test cases through the running Bolt and grades them from Bolt's log.
+
+    python -I tests\voice\run_voice_tests.py tests\voice\m2_cases.json
+
+Needs: Bolt running, and DevVoiceTests = true in %LOCALAPPDATA%\Bolt\settings.json (this PC only). Each case's text
+is written to voice-test.txt, which Bolt treats as if it had been spoken (no microphone, no keys pressed). Writes a
+Markdown and a JSON report to tests\voice\results\. Real actions happen: windows move, files and videos open.
+
+A case's "expect" can hold:
+  status        "done" or "failed"           how the island ended
+  ai            true / false                  whether the request went to the AI (Groq) at all
+  tools_all     [names]                       tools that must run (quick commands or AI)
+  tools_any     [names]                       at least one of these must run
+  ai_tools_all / ai_tools_any / ai_tools_none the same, for tools the AI chose
+  min_ai_calls / max_ai_calls                 how many tools the AI called
+  answer_rx / answer_not_rx                   regex (case-insensitive) on the final answer
+  asked         true / false                  whether Bolt asked "yes or no?" first (M3)
+  status "asked back"                         Bolt asked a follow-up question and kept listening; the runner then says "cancel"
+  (case) "reply"                              typed as the answer when Bolt asks a follow-up question
+  files_exist / files_gone  [paths]           checked after the case; ~ is the user's home folder
+  theme         "dark" / "light"              Windows apps theme after the case (M4)
+  brightness    0-100                         laptop screen brightness after the case (M4)
+  brightness_below / brightness_above          brightness after the case is below / above this
+
+A case's "answer" (M3) is typed as the reply when Bolt asks a yes/no question; "(silence)" sends nothing.
+"""
+import json
+import os
+import re
+import subprocess
+import sys
+import time
+from datetime import datetime
+from pathlib import Path
+
+DATA = Path(os.environ["LOCALAPPDATA"]) / "Bolt"
+END = re.compile(r"\[INF\] Voice: (done|failed|cancelled|declined)\b(?: — (.*)| \(.*\))?$")   # "cancelled (click)"
+
+
+def log_file() -> Path:
+    return DATA / "logs" / f"bolt-{datetime.now():%Y%m%d}.log"
+
+
+def read_from(pos: int) -> tuple[list[str], int]:
+    with open(log_file(), "r", encoding="utf-8", errors="replace") as f:
+        f.seek(pos)
+        text = f.read()
+        return text.splitlines(), f.tell()
+
+
+def say(text: str) -> None:
+    tmp = DATA / "voice-test.tmp"
+    tmp.write_text(text, encoding="utf-8")
+    os.replace(tmp, DATA / "voice-test.txt")
+
+
+def run_case(case: dict) -> dict:
+    home = os.path.expanduser("~")
+    made = False
+    for p in case.get("make_files", []):   # test files the case needs (made only if missing)
+        path = Path(p.replace("~", home, 1))
+        if not path.exists():
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text("Bolt voice test file\n", encoding="utf-8")
+            made = True
+    for cmd in case.get("run_before", []):   # an app to close, e.g. "charmap"
+        subprocess.Popen(cmd, shell=True)
+        made = True
+    if made:
+        time.sleep(5)   # Windows Search indexes a new file within a few seconds; apps need a moment to show
+    start = log_file().stat().st_size
+    watch = "say" not in case   # a Bolt Watch case: set the event off, then grade what the watch did
+    if watch:
+        for cmd in case.get("trigger", []):
+            subprocess.run(cmd, shell=True)
+    else:
+        say(case["say"])
+    lines: list[str] = []
+    pos, t0, began = start, time.time(), False
+    status, title = "timeout", ""
+    answered = "answer" not in case or case["answer"] == "(silence)"
+    while time.time() - t0 < case.get("timeout", 75):
+        time.sleep(0.5)
+        new, pos = read_from(pos)
+        lines += new
+        began = began or any(("Voice: watch " if watch else "DEV TEST transcript") in l for l in lines)
+        if not answered and any("Voice: asking" in l for l in lines):
+            time.sleep(1.0)
+            say(case["answer"])
+            answered = True
+        if not began and time.time() - t0 > case.get("start_within", 8):
+            status = "not started"
+            break
+        # Bolt asked a follow-up question ("which one?"): type the case's "reply", or end it with "cancel"
+        if any("listening for the reply" in l for l in new):
+            if case.get("reply") and not case.get("_replied"):
+                time.sleep(1.0)
+                say(case["reply"])
+                case["_replied"] = True
+                continue
+            status = "asked back"
+            title = next((re.search(r"answered after .*?: (.*)$", l).group(1) for l in reversed(lines) if "answered after" in l), "")
+            time.sleep(1.0)
+            say("cancel")
+            for _ in range(20):
+                time.sleep(0.5)
+                more, pos = read_from(pos)
+                if any(END.search(l) for l in more):
+                    break
+            break
+        ends = [END.search(l) for l in new]
+        if any(ends):
+            m = [e for e in ends if e][-1]
+            status, title = m.group(1), (m.group(2) or "")
+            break
+    time.sleep(1.0)   # trailing lines (e.g. the planner's last log) and the island closing
+    more, pos = read_from(pos)
+    lines += more
+
+    calls, ai_calls, ai, answer, planner_ms, total_ms = [], [], False, "", None, None
+    asked = any("Voice: asking" in l for l in lines)
+    for l in lines:
+        if "Planner: Groq" in l:
+            ai = True
+        name = None
+        if m := re.search(r"\] Tool (\w+) ", l):
+            name = m.group(1)
+        elif "Planner: quick command" in l:
+            name = "quick_command"
+        elif "Planner: web answer" in l:
+            name = "web_answer"
+        if name:
+            calls.append(name)
+            if ai:
+                ai_calls.append(name)
+        if m := re.search(r"Planner: answered after \d+ step\(s\) in (\d+) ms: (.*)$", l):
+            planner_ms, answer = int(m.group(1)), m.group(2)
+        if m := re.search(r"\((\d+) ms from start\)$", l):
+            total_ms = int(m.group(1))
+    if not answer:
+        answer = re.sub(r"\s*\(\d+ ms from start\)$", "", title)
+
+    e, problems = case["expect"], []
+    if status in ("not started", "timeout") and e.get("status") != status:   # a watch case may expect nothing to happen
+        problems.append(f"test {status}")
+    elif "status" in e and status != e["status"]:
+        problems.append(f"ended {status}, expected {e['status']}")
+    if "ai" in e and ai != e["ai"]:
+        problems.append("went to the AI" if ai else "didn't go to the AI")
+    for key, pool in (("tools_all", calls), ("ai_tools_all", ai_calls)):
+        for t in e.get(key, []):
+            if t not in pool:
+                problems.append(f"{t} not called")
+    for key, pool in (("tools_any", calls), ("ai_tools_any", ai_calls)):
+        if key in e and not set(e[key]) & set(pool):
+            problems.append(f"none of {', '.join(e[key])} called")
+    for t in e.get("ai_tools_none", []):
+        if t in ai_calls:
+            problems.append(f"{t} called (shouldn't be)")
+    if "min_ai_calls" in e and len(ai_calls) < e["min_ai_calls"]:
+        problems.append(f"{len(ai_calls)} AI tool calls, expected at least {e['min_ai_calls']}")
+    if "max_ai_calls" in e and len(ai_calls) > e["max_ai_calls"]:
+        problems.append(f"{len(ai_calls)} AI tool calls ({', '.join(ai_calls)}), expected at most {e['max_ai_calls']}")
+    if "asked" in e and asked != e["asked"]:
+        problems.append("asked yes/no" if asked else "didn't ask yes/no")
+    home = os.path.expanduser("~")
+    for p in e.get("files_exist", []):
+        if not os.path.exists(p.replace("~", home, 1)):
+            problems.append(f"{p} is missing")
+    for p in e.get("files_gone", []):
+        if os.path.exists(p.replace("~", home, 1)):
+            problems.append(f"{p} still exists")
+    if "theme" in e:
+        import winreg
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, r"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize") as k:
+            now = "light" if winreg.QueryValueEx(k, "AppsUseLightTheme")[0] else "dark"
+        if now != e["theme"]:
+            problems.append(f"theme is {now}, expected {e['theme']}")
+    if "brightness_below" in e or "brightness_above" in e:
+        out = subprocess.run(["powershell", "-NoProfile", "-c", "(Get-CimInstance -Namespace root/WMI -ClassName WmiMonitorBrightness).CurrentBrightness"],
+                             capture_output=True, text=True).stdout.strip()
+        b = int(out) if out.isdigit() else -1
+        if "brightness_below" in e and not 0 <= b < e["brightness_below"]:
+            problems.append(f"brightness is {b}, expected below {e['brightness_below']}")
+        if "brightness_above" in e and not b > e["brightness_above"]:
+            problems.append(f"brightness is {b}, expected above {e['brightness_above']}")
+    if "brightness" in e:
+        out = subprocess.run(["powershell", "-NoProfile", "-c", "(Get-CimInstance -Namespace root/WMI -ClassName WmiMonitorBrightness).CurrentBrightness"],
+                             capture_output=True, text=True).stdout.strip()
+        if out != str(e["brightness"]):
+            problems.append(f"brightness is {out or '?'}, expected {e['brightness']}")
+    for rx in e.get("log_rx", []):
+        if not any(re.search(rx, l) for l in lines):
+            problems.append(f"no log line matches /{rx}/")
+    for rx in e.get("log_not_rx", []):
+        if any(re.search(rx, l) for l in lines):
+            problems.append(f"a log line matches /{rx}/")
+    if "answer_rx" in e and not re.search(e["answer_rx"], answer, re.I):
+        problems.append(f"answer doesn't match /{e['answer_rx']}/")
+    if "answer_not_rx" in e and re.search(e["answer_not_rx"], answer, re.I):
+        problems.append(f"answer matches /{e['answer_not_rx']}/")
+
+    return {"id": case["id"], "group": case["group"], "say": case.get("say", "(watch) " + " & ".join(case.get("trigger", []))), "pass": not problems, "problems": problems,
+            "status": status, "ai": ai, "calls": calls, "answer": answer, "planner_ms": planner_ms, "total_ms": total_ms}
+
+
+def main() -> None:
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")   # answers hold °C, ₹ and zero-width spaces
+    cases_path = Path(sys.argv[1])
+    only = set(sys.argv[2:])
+    cases = [c for c in json.loads(cases_path.read_text(encoding="utf-8")) if not only or c["id"] in only]
+    if not log_file().exists():
+        sys.exit(f"No Bolt log for today at {log_file()} — is Bolt running?")
+    results = []
+    for n, case in enumerate(cases, 1):
+        r = run_case(case)
+        results.append(r)
+        mark = "PASS" if r["pass"] else "FAIL"
+        print(f"[{n}/{len(cases)}] {mark} {r['id']}: {r['answer'][:90]}" + ("" if r["pass"] else f"  <- {'; '.join(r['problems'])}"), flush=True)
+        # the island stays ~2 s after a reply and 4 s after a failure; a test sent before that is ignored
+        time.sleep(5.5 if r["status"] == "failed" else 3.0)
+
+    passed = sum(r["pass"] for r in results)
+    out = Path(__file__).parent / "results"
+    out.mkdir(exist_ok=True)
+    stamp = f"{datetime.now():%Y%m%d-%H%M}"
+    name = cases_path.stem.replace("_cases", "")
+    (out / f"{name}-{stamp}.json").write_text(json.dumps(results, ensure_ascii=False, indent=2), encoding="utf-8")
+    rows = [f"# {name} voice tests, {datetime.now():%Y-%m-%d %H:%M}", "",
+            f"**{passed} of {len(results)} passed.** Typed through the dev test hook (not spoken). Times: AI = time in the planner, total = from hearing to the end of the spoken reply.", "",
+            "| # | Result | Group | Said | Tools run | Answer | AI | Total |", "|---|---|---|---|---|---|---|---|"]
+    for n, r in enumerate(results, 1):
+        res = "pass" if r["pass"] else "**FAIL**: " + "; ".join(r["problems"])
+        ms = lambda v: f"{v / 1000:.1f} s" if v else "—"
+        ans = r["answer"].replace("|", "/")[:110]
+        rows.append(f"| {n} | {res} | {r['group']} | {r['say']} | {', '.join(r['calls']) or '—'} | {ans} | {ms(r['planner_ms'])} | {ms(r['total_ms'])} |")
+    (out / f"{name}-{stamp}.md").write_text("\n".join(rows) + "\n", encoding="utf-8")
+    print(f"\n{passed}/{len(results)} passed. Report: {out / f'{name}-{stamp}.md'}")
+
+
+if __name__ == "__main__":
+    main()

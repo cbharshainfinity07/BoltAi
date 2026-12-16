@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Development package for Bolt. Registered from the build folder with Developer Mode
+  (Add-AppxPackage -Register), which gives Bolt the package identity Windows requires before
+  it lets an app read notifications. Nothing is signed or installed elsewhere.
+-->
+<Package
+  xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"
+  xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10"
+  xmlns:uap3="http://schemas.microsoft.com/appx/manifest/uap/windows10/3"
+  xmlns:desktop6="http://schemas.microsoft.com/appx/manifest/desktop/windows10/6"
+  xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
+  IgnorableNamespaces="uap uap3 desktop6 rescap">
+
+  <Identity Name="Bolt.Island.Dev" Publisher="CN=Bolt Dev" Version="0.6.0.0" ProcessorArchitecture="x64" />
+
+  <Properties>
+    <DisplayName>Bolt (dev)</DisplayName>
+    <PublisherDisplayName>Bolt</PublisherDisplayName>
+    <Logo>Assets\StoreLogo.png</Logo>
+    <!-- logs and settings stay in the same %LOCALAPPDATA% / HKCU places as the unpackaged build -->
+    <desktop6:FileSystemWriteVirtualization>disabled</desktop6:FileSystemWriteVirtualization>
+    <desktop6:RegistryWriteVirtualization>disabled</desktop6:RegistryWriteVirtualization>
+  </Properties>
+
+  <Dependencies>
+    <TargetDeviceFamily Name="Windows.Desktop" MinVersion="10.0.19041.0" MaxVersionTested="10.0.26100.0" />
+  </Dependencies>
+
+  <Resources>
+    <Resource Language="en-us" />
+  </Resources>
+
+  <Applications>
+    <Application Id="Bolt" Executable="Bolt.exe" EntryPoint="Windows.FullTrustApplication">
+      <uap:VisualElements DisplayName="Bolt (dev)" Description="Dynamic Island for Windows"
+        BackgroundColor="transparent" Square150x150Logo="Assets\Square150x150Logo.png" Square44x44Logo="Assets\Square44x44Logo.png" />
+    </Application>
+  </Applications>
+
+  <Capabilities>
+    <rescap:Capability Name="runFullTrust" />
+    <rescap:Capability Name="unvirtualizedResources" />
+    <uap3:Capability Name="userNotificationListener" />
+    <uap:Capability Name="appointments" />
+    <!-- Wi-Fi / Bluetooth on and off by voice (M4, Windows.Devices.Radios) -->
+    <DeviceCapability Name="radios" />
+  </Capabilities>
+</Package>

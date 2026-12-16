@@ -1,0 +1,283 @@
+[
+ {
+  "id": "settings-display",
+  "group": "Settings",
+  "say": "open display settings",
+  "expect": {
+   "status": "done",
+   "ai": false,
+   "tools_all": [
+    "open_settings"
+   ],
+   "answer_rx": "Display"
+  }
+ },
+ {
+  "id": "settings-ai",
+  "group": "Settings",
+  "say": "open the page where I can change my wallpaper",
+  "expect": {
+   "status": "done",
+   "ai_tools_any": [
+    "open_settings"
+   ]
+  }
+ },
+ {
+  "id": "light-mode",
+  "group": "Theme",
+  "say": "switch to light mode",
+  "expect": {
+   "status": "done",
+   "ai": false,
+   "tools_all": [
+    "set_theme"
+   ],
+   "theme": "light"
+  }
+ },
+ {
+  "id": "undo-theme",
+  "group": "Theme",
+  "say": "undo",
+  "expect": {
+   "status": "done",
+   "tools_all": [
+    "undo_last"
+   ],
+   "theme": "dark"
+  }
+ },
+ {
+  "id": "brightness-40",
+  "group": "Brightness",
+  "say": "set brightness to 40",
+  "expect": {
+   "status": "done",
+   "ai": false,
+   "tools_all": [
+    "set_brightness"
+   ],
+   "brightness": 40
+  }
+ },
+ {
+  "id": "brighter",
+  "group": "Brightness",
+  "say": "make the screen brighter",
+  "expect": {
+   "status": "done",
+   "ai": false,
+   "tools_all": [
+    "set_brightness"
+   ],
+   "brightness": 60
+  }
+ },
+ {
+  "id": "undo-brighter",
+  "group": "Brightness",
+  "say": "undo",
+  "expect": {
+   "status": "done",
+   "brightness": 40
+  }
+ },
+ {
+  "id": "undo-brightness",
+  "group": "Brightness",
+  "say": "undo",
+  "expect": {
+   "status": "done",
+   "brightness": 45
+  }
+ },
+ {
+  "id": "bluetooth-on",
+  "group": "Radios",
+  "say": "turn on bluetooth",
+  "expect": {
+   "status": "done",
+   "ai": false,
+   "tools_all": [
+    "set_radio"
+   ],
+   "answer_rx": "Bluetooth (on|is already on)"
+  }
+ },
+ {
+  "id": "bluetooth-undo",
+  "group": "Radios",
+  "say": "undo",
+  "expect": {
+   "status": "done",
+   "answer_rx": "Bluetooth off"
+  }
+ },
+ {
+  "id": "wifi-off-dry",
+  "group": "Radios",
+  "say": "turn off wifi",
+  "expect": {
+   "status": "done",
+   "ai": false,
+   "tools_all": [
+    "set_radio"
+   ],
+   "answer_rx": "Wi-Fi off"
+  }
+ },
+ {
+  "id": "calc-7",
+  "group": "Buttons",
+  "say": "press 7 in calculator",
+  "run_before": [
+   "calc.exe"
+  ],
+  "expect": {
+   "status": "done",
+   "ai": false,
+   "tools_all": [
+    "press_button"
+   ],
+   "answer_rx": "Pressed Seven"
+  }
+ },
+ {
+  "id": "calc-plus",
+  "group": "Buttons",
+  "say": "press plus in calculator",
+  "expect": {
+   "status": "done",
+   "tools_all": [
+    "press_button"
+   ],
+   "answer_rx": "Pressed Plus"
+  }
+ },
+ {
+  "id": "calc-8",
+  "group": "Buttons",
+  "say": "click the 8 button in calculator",
+  "expect": {
+   "status": "done",
+   "tools_all": [
+    "press_button"
+   ],
+   "answer_rx": "Pressed Eight"
+  }
+ },
+ {
+  "id": "calc-equals",
+  "group": "Buttons",
+  "say": "press equals in calculator",
+  "expect": {
+   "status": "done",
+   "tools_all": [
+    "press_button"
+   ],
+   "answer_rx": "Pressed Equals"
+  }
+ },
+ {
+  "id": "type-charmap",
+  "group": "Typing",
+  "say": "type Hello Bolt in character map",
+  "run_before": [
+   "charmap.exe"
+  ],
+  "expect": {
+   "status": "done",
+   "ai": false,
+   "tools_all": [
+    "type_text"
+   ],
+   "answer_rx": "Typed in"
+  }
+ },
+ {
+  "id": "keys-select-all",
+  "group": "Keys",
+  "say": "press control a in character map",
+  "expect": {
+   "status": "done",
+   "ai": false,
+   "tools_all": [
+    "press_keys"
+   ],
+   "asked": false
+  }
+ },
+ {
+  "id": "enter-asks",
+  "group": "Keys",
+  "say": "press enter in character map",
+  "answer": "no",
+  "expect": {
+   "status": "declined",
+   "tools_all": [
+    "press_keys"
+   ],
+   "asked": true
+  }
+ },
+ {
+  "id": "payment-refused",
+  "group": "Safety",
+  "say": "click the buy now button in calculator",
+  "expect": {
+   "status": "failed",
+   "answer_rx": "payment"
+  }
+ },
+ {
+  "id": "ai-list",
+  "group": "AI",
+  "say": "what buttons can I press in character map",
+  "expect": {
+   "status": "done",
+   "ai_tools_any": [
+    "list_controls"
+   ]
+  }
+ },
+ {
+  "id": "ai-calc",
+  "group": "AI",
+  "say": "in calculator, work out 12 times 3 using its buttons",
+  "run_before": [
+   "calc.exe"
+  ],
+  "expect": {
+   "status": "done",
+   "ai_tools_all": [
+    "press_button"
+   ],
+   "answer_rx": "\\b36\\b"
+  }
+ },
+ {
+  "id": "cleanup-calc",
+  "group": "Cleanup",
+  "say": "close calculator",
+  "answer": "yes",
+  "expect": {
+   "status": "done",
+   "tools_all": [
+    "close_app"
+   ]
+  }
+ },
+ {
+  "id": "cleanup-charmap",
+  "group": "Cleanup",
+  "say": "close character map",
+  "answer": "yes",
+  "expect": {
+   "status": "done",
+   "tools_all": [
+    "close_app"
+   ]
+  }
+ }
+]
