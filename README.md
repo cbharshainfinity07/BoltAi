@@ -8,6 +8,7 @@
 ![.NET 10](https://img.shields.io/badge/.NET-10-0D0D0F?style=for-the-badge&labelColor=E9E3FF)
 ![Python 3.12](https://img.shields.io/badge/Python-3.12-0D0D0F?style=for-the-badge&labelColor=D6EAFF)
 ![No GPU needed](https://img.shields.io/badge/GPU-not%20needed-0D0D0F?style=for-the-badge&labelColor=B8ECC9)
+![Licence: GPL-3.0](https://img.shields.io/badge/Licence-GPL--3.0-0D0D0F?style=for-the-badge&labelColor=FFE4CF)
 ![Telemetry: none](https://img.shields.io/badge/Telemetry-none-0D0D0F?style=for-the-badge&labelColor=FFD9DF)
 
 **[Watch the teaser](#-see-it)** · **[What you can say](#-what-you-can-say)** · **[Bolt Watch](#-bolt-watch)** · **[Install](#-install)** · **[Privacy](#-privacy)**
@@ -223,7 +224,18 @@ These were typed into Bolt, so they test what it does, not how well it hears.
 
 [Whisper](https://github.com/openai/whisper) · [faster-whisper](https://github.com/SYSTRAN/faster-whisper) · [openWakeWord](https://github.com/dscripka/openWakeWord) · [Kokoro](https://huggingface.co/hexgrad/Kokoro-82M) · [Vortice](https://github.com/amerkoleci/Vortice.Windows) · [Open-Meteo](https://open-meteo.com)
 
-Licences for everything Bolt uses are in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). The "Hey Bolt" wake word was trained partly on non-commercial data, so it can't be used in a paid product. Bolt isn't affiliated with Apple or Microsoft.
+Bolt isn't affiliated with Apple or Microsoft.
+
+<br>
+
+## 📄 Licence
+
+Copyright © 2026 cbharshainfinity07. Bolt is free software under the [GNU GPL v3.0](LICENSE) (GPL-3.0-only): you can use, change and share it, and if you share your version, you share its source code under the same licence. It comes with no warranty.
+
+Two parts are separate:
+
+- **The "Hey Bolt" wake word** (`agent/models/hey_bolt.onnx`) was trained partly on non-commercial data, so it's shared for non-commercial use only, under [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/). Bolt works without it, using the keyboard shortcut.
+- **Other people's work** keeps its own licence, listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
 <div align="center"><br>
 

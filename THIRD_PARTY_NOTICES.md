@@ -1,5 +1,8 @@
 # Third-party software and models used by Bolt
 
+Bolt's own code is GPL-3.0-only (`LICENSE`). The "Hey Bolt" wake word model, `agent/models/hey_bolt.onnx`, is not: it is
+shared under CC BY-NC-SA 4.0 because of its training data (last table). Everything below keeps its own licence.
+
 The code and models Bolt ships with are permissively licensed. Some data used to *train* the wake word is
 non-commercial; see the last table.
 GPL parts were avoided on purpose: **Piper** (`piper-tts`, GPL-3.0) was removed, and **espeak-ng** (GPL-3.0) is not used.
