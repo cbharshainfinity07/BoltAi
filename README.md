@@ -24,9 +24,9 @@ Bolt puts a small black island at the top of your Windows screen. It shows your 
 
 <div align="center">
 
-<a href="docs/assets/bolt-teaser.mp4"><img src="docs/assets/bolt-teaser.gif" alt="Bolt teaser: the island wakes up, then shows music, a focus timer, Hey Bolt and a message" width="400"></a>
+<a href="docs/assets/bolt-teaser.mp4?raw=true"><img src="docs/assets/bolt-teaser.gif" alt="Bolt teaser: the island wakes up, then shows music, a focus timer, Hey Bolt and a message" width="400"></a>
 
-**[▶ Watch with sound](docs/assets/bolt-teaser.mp4)** (15 seconds)
+**[⬇ Get the video with sound](docs/assets/bolt-teaser.mp4?raw=true)** (MP4, 15 seconds, 1 MB)
 
 </div>
 
