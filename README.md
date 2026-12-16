@@ -80,7 +80,7 @@ Most assistants do things *now*. Bolt can also wait.
 The AI is used **once**, to understand the sentence. After that, Windows events on your own PC do the watching: no AI, no internet, and it carries on after a restart.
 
 ```mermaid
-flowchart LR
+flowchart TB
     A["“When a PDF finishes<br>downloading, move it”"] --> B["AI understands it<br>(once)"]
     B --> C["Saved on your PC,<br>encrypted"]
     C --> D{"Windows event<br>matches?"}
