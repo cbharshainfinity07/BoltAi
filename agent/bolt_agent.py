@@ -50,8 +50,10 @@ CHIME = _make_chime()
 
 def without_wake(text: str) -> str:
     """The recording starts with "Hey Bolt", which speech to text sometimes writes as "Open the Bolt." or "To see Bolt,".
-    Everything up to the first "Bolt" goes, if it's near the start and a request follows."""
-    m = re.match(r"\W*(?:[\w']+\W+){0,6}?bolt\b\W*(?=\w)", text, re.I)
+    Everything up to the first "Bolt" goes, if it's near the start and a request follows. So does a short "Hey bot." or
+    "He bought." at the very start: a soft "l" is often written that way."""
+    m = (re.match(r"\W*(?:[\w']+\W+){0,6}?bolt\b\W*(?=\w)", text, re.I)
+         or re.match(r"\W*(?:hey|he|hi|high|hay|heh)\b\W+\w+\s*[.,!?]+\s*(?=\w+\W+\w)", text, re.I))
     return text[m.end():] if m else text
 
 
@@ -232,15 +234,16 @@ class Agent:
         audio = [f.astype(np.float32) / 32768 for f in before]
         talked, speech, quiet, waited = 0, False, 0.0, 0.0
         has_wake = bool(audio)                         # is "Hey Bolt" still at the start of the recording?
+        heard = list(audio)                            # everything, for the voice detector; `audio` loses the quiet parts
         while not self.cancel.is_set():
             try:
                 f = self.heard_q.get(timeout=0.5)
             except queue.Empty:
                 continue
             x = f.astype(np.float32) / 32768
-            audio.append(x)
+            audio.append(x); heard.append(x)
             rms = float(np.sqrt(np.mean(x * x)) + 1e-7)
-            talking = self._is_speech(audio)
+            talking = self._is_speech(heard)
             send(t="level", v=round(min(1.0, rms * 12), 3) if talking else 0.0)
             if talking:
                 talked, quiet = talked + 1, 0.0
@@ -250,7 +253,7 @@ class Agent:
                 if not speech:
                     waited += dt
                     if quiet >= 0.4:                   # a real pause: "Hey Bolt" is over, keep a short lead-in only
-                        talked, audio, has_wake = 0, audio[-VAD_FRAMES:], False
+                        talked, audio, has_wake = 0, audio[-4:], False      # 4 frames: all quiet, no "Bolt" left in it
             if speech and quiet >= QUIET_S:
                 break
             if not speech and waited >= 6.0:

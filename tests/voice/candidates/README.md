@@ -3,4 +3,4 @@
 The hard voice test scores these against the one Bolt uses. Like `agent/models/hey_bolt.onnx`, they were trained partly on
 non-commercial data, so they are **not** under the GPL: they're shared under CC BY-NC-SA 4.0, for non-commercial use only.
 
-- `soft_a`, `soft_b` (2026-12-22): trained with a softer "l", as many Indian English speakers say "Bolt". `soft_b` is a larger network.
+- `soft_a` (2026-12-22): trained with a softer "l", as many Indian English speakers say "Bolt".

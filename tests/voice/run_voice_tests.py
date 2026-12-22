@@ -87,7 +87,7 @@ def wait_listening(count: int, limit=25.0) -> bool:
 
 def words(s: str) -> list[str]:
     from num2words import num2words
-    s = re.sub(r"^\W*(hey|hi|a)?\W*(bolt|bold|bort|burt|vault|boat)\b", "", s.lower())
+    s = re.sub(r"^\W*(hey|hi|a)?\W*(bolt|bold|bort|burt|bert|vault|volt|boat|bot|board)\b", "", s.lower())
     s = re.sub(r"\d+", lambda m: " " + num2words(int(m[0])) + " ", s.replace("%", " percent").replace(",", ""))
     return re.findall(r"[a-z']+", s.replace("-", " "))
 
