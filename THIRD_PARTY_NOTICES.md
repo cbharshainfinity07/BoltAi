@@ -1,7 +1,7 @@
 # Third-party software and models used by Bolt
 
-Bolt's own code is GPL-3.0-only (`LICENSE`). The "Hey Bolt" wake word model, `agent/models/hey_bolt.onnx`, is not: it is
-shared under CC BY-NC-SA 4.0 because of its training data (last table). Everything below keeps its own licence.
+Bolt's own code is GPL-3.0-only (`LICENSE`). The "Hey Bolt" wake word models, `agent/models/hey_bolt.onnx`
+and `hey_bolt_2.onnx`, are not: they are shared under CC BY-NC-SA 4.0 because of their training data (last table). Everything below keeps its own licence.
 
 The code and models Bolt ships with are permissively licensed. Some data used to *train* the wake word is
 non-commercial; see the last table.
@@ -61,13 +61,14 @@ they are not shipped with Bolt.
 
 ## Data used only to train the "Hey Bolt" wake word (not shipped)
 
-These were used on this PC to train `agent/models/hey_bolt.onnx`; none of the data is included with Bolt. Several
+These were used on this PC to train `agent/models/hey_bolt.onnx` and `hey_bolt_2.onnx`; none of the data is included with Bolt. Several
 are **non-commercial** licences. That is fine for Bolt as a free, non-commercial open-source project (the owner's
 decision, 2026-12-08); a commercial release would need the wake word retrained without them.
 
 | Data | Used for | Licence | Source |
 |---|---|---|---|
 | Kokoro-82M voices | spoken "Hey Bolt" and look-alike clips | Apache-2.0 | hexgrad/Kokoro-82M |
+| Piper voice `en_US-libritts_r-medium` (754 of its speakers; second model only) | more spoken clips, and crowds talking in the background | trained on LibriTTS-R, CC BY 4.0; Piper itself is GPL-3.0, used only as a tool | rhasspy/piper-voices |
 | Windows voices (Zira, David, Mark, Heera, Ravi) | more spoken clips | part of Windows | this PC |
 | ACAV100M features (first 1,000,000 rows) and the false-wake validation set | "not the wake word" background speech | CC BY-NC-SA 4.0 | davidscripka/openwakeword_features |
 | ESC-50 | background sounds mixed into clips | CC BY-NC 3.0 | karolpiczak/ESC-50 |

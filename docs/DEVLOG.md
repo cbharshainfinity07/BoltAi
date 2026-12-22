@@ -826,3 +826,37 @@ Computer voices speak into a **pretend microphone**. With `DevVoiceTests` on, Bo
 | Requests understood | 99% | Loup Ventures phone test, July 2018, 800 questions |
 
 Those were other people, sounds and years, so they are targets, not a head-to-head. 21 hours can't prove "1 a month" either: no false wakes at all in 21 hours would only show it's rarer than about one every 7 hours.
+
+### Two-step waking, and what the hard test said (2026-12-22)
+
+Bolt now wakes in two steps, like Siri. The small wake word model is the first listener (`Trigger` in `agent/wake_check.py`): 0.5 or more is "sure" and opens the island at once; 0.02 or more is "maybe" and is checked before anything shows. The strict check (`WakeCheck`) asks Whisper how likely "Hey Bolt" is in that sound. If it fails, the agent sends `notme` and the island closes quietly.
+
+1,800 requests from 150 voices, and 22.7 hours of real people reading aloud, on GitHub:
+
+| | Siri (target) | Old way: `hey_bolt`, 0.2, no check | `hey_bolt`, two steps | `noise_d`, two steps |
+|---|---|---|---|---|
+| Wakes, normal voice | 94.8% | 79% | 87% | 100% |
+| Wakes, all 12 conditions | - | 40% | 51% | 80% |
+| Wakes, loud fan or traffic | - | 9% | 19% | 60% |
+| Wakes, other people talking | - | 0% | 0% | 13% |
+| False wakes in 22.7 hours | 1 a month | 8 | 0 | 0 |
+| Island opens, then closes again, per hour of talk | - | - | 0.18 | 2.34 |
+
+- **The 100% is flattering.** `noise_d` trained on 754 voices from the same voice generator (Piper) as the test's 150. The voices are different, but the generator's habits are the same.
+- The closest ordinary talk came to passing was -15.4, against a pass mark of -12.
+- With other people talking, the first listener noticed 70%, and the strict check then turned most of them down.
+- The strict check takes 1.9 s on 8 threads and 2.6 s on 2 (i5-13450HX), so a "maybe" opens the island late.
+
+**Voices from another generator (Kokoro and Windows), whole two-step system, on this PC:**
+
+| | `hey_bolt` | `noise_d` | either one (estimate) |
+|---|---|---|---|
+| Clear "l" | 35/47 | 31/47 | 38/47 |
+| Soft "l" | 7/40 | 28/40 | 28/40 |
+| The owner's recordings | 19/32 | 30/32 | 30/32 |
+| Look-alikes that got through | 8/40 | 4/40 | 8/40 |
+| The owner's ordinary talk (5 clips) | 0 | 2 | 2 |
+
+Each is best where the other is weak, so Bolt now listens with both (`noise_d` became `agent/models/hey_bolt_2.onnx`). In the hard test the pair woke for 100% of normal voices and 81% of all, with no false wakes. The fairer number for a new clear voice is about 81% (38/47).
+
+A smaller check (Whisper base) is about 3 times faster and adds about 146 MB of memory. The hard test now scores it too; Bolt doesn't use it yet.

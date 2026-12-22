@@ -63,6 +63,8 @@ class WakeCheck:
         self.w, tk, self.frames = whisper, whisper.hf_tokenizer, frames
         self.words = [tk.encode(s, add_special_tokens=False).ids for s in SOUNDS]
         self.start = [tk.token_to_id("<|startoftranscript|>"), tk.token_to_id("<|notimestamps|>")]
+        if whisper.model.is_multilingual:
+            self.start[1:1] = [tk.token_to_id("<|en|>"), tk.token_to_id("<|transcribe|>")]
 
     def score(self, pcm: np.ndarray) -> float:
         """Log probability of the best-fitting way of saying it: about -1 (certain) to -30 (nothing like it)."""

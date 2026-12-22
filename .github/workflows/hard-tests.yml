@@ -5,7 +5,7 @@ name: Hard voice tests
 on:
   push:
     branches: [main]
-    paths: ["agent/bolt_agent.py", "agent/models/hey_bolt.onnx", "tests/voice/hard_test.py", "tests/voice/candidates/**", ".github/workflows/hard-tests.yml"]
+    paths: ["agent/bolt_agent.py", "agent/wake_check.py", "agent/models/hey_bolt*.onnx", "tests/voice/hard_test.py", "tests/voice/candidates/**", ".github/workflows/hard-tests.yml"]
   workflow_dispatch:
 
 permissions:
@@ -28,7 +28,7 @@ jobs:
           path: |
             agent/models
             training/piper
-          key: hard-${{ hashFiles('agent/setup_models.py', '.github/workflows/hard-tests.yml', 'agent/models/hey_bolt.onnx') }}
+          key: hard-${{ hashFiles('agent/setup_models.py', '.github/workflows/hard-tests.yml', 'agent/models/hey_bolt.onnx', 'agent/models/hey_bolt_2.onnx') }}
       - if: steps.cache.outputs.cache-hit != 'true'
         uses: actions/setup-python@v7
         with:
@@ -38,6 +38,7 @@ jobs:
         run: |
           pip install huggingface_hub==2.6.0
           python agent/setup_models.py
+          python -c "from huggingface_hub import snapshot_download as d; d('Systran/faster-whisper-base', local_dir='agent/models/whisper-base')"
           mkdir -p training/piper
           for f in onnx onnx.json; do curl -fL --retry 4 -o "training/piper/en_US-libritts_r-medium.$f" "https://huggingface.co/rhasspy/piper-voices/resolve/main/en/en_US/libritts_r/medium/en_US-libritts_r-medium.$f"; done
 
@@ -62,7 +63,7 @@ jobs:
           path: |
             agent/models
             training/piper
-          key: hard-${{ hashFiles('agent/setup_models.py', '.github/workflows/hard-tests.yml', 'agent/models/hey_bolt.onnx') }}
+          key: hard-${{ hashFiles('agent/setup_models.py', '.github/workflows/hard-tests.yml', 'agent/models/hey_bolt.onnx', 'agent/models/hey_bolt_2.onnx') }}
           fail-on-cache-miss: true
       - run: pip install -r agent/requirements.txt piper-tts==1.9.2 soundfile
       - run: python -I tests/voice/hard_test.py wake ${{ matrix.condition }} results
@@ -94,7 +95,7 @@ jobs:
           path: |
             agent/models
             training/piper
-          key: hard-${{ hashFiles('agent/setup_models.py', '.github/workflows/hard-tests.yml', 'agent/models/hey_bolt.onnx') }}
+          key: hard-${{ hashFiles('agent/setup_models.py', '.github/workflows/hard-tests.yml', 'agent/models/hey_bolt.onnx', 'agent/models/hey_bolt_2.onnx') }}
           fail-on-cache-miss: true
       - run: pip install -r agent/requirements.txt soundfile
       - run: curl.exe -fL --retry 4 -o talk.tar.gz https://www.openslr.org/resources/12/${{ matrix.set }}.tar.gz
