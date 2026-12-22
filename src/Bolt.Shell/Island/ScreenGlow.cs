@@ -5,12 +5,13 @@ using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
 using System.Windows.Media.Effects;
+using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 
 namespace Bolt.Shell.Island;
 
 /// <summary>
-/// A glowing, slowly turning border in Bolt's orb colours around the app window Bolt is looking at or working in
+/// A soft glow of blue, violet, pink and orange light flowing around the app window Bolt is looking at or working in
 /// (pictures for the AI, clicks, typing, button presses), so it's clear when Bolt has the controls. Click-through,
 /// never takes the focus, follows the window if it moves, and is left out of screenshots (so it never ends up in the
 /// picture the AI sees). Shown only while a tool runs, then fades.
@@ -21,16 +22,15 @@ public sealed class ScreenGlow : Window
     static int _holds;
     static DateTime _shownAt;
 
-    /// <summary>Bolt's orb colours (ContentPainter.OrbColours).</summary>
-    static readonly Color[] Colours =
-    [
-        Color.FromRgb(0xFF, 0x8A, 0x65), Color.FromRgb(0xFF, 0xD1, 0x66), Color.FromRgb(0x6F, 0xCF, 0x97),
-        Color.FromRgb(0x5A, 0xC8, 0xD8), Color.FromRgb(0xF2, 0x8F, 0xB0), Color.FromRgb(0xFF, 0x8A, 0x65),
-    ];
+    /// <summary>The light, in order around the border: blue, sky, violet, magenta, pink, coral, orange, lilac.</summary>
+    static readonly uint[] Colours = [0x3D7BFF, 0x4FC3FF, 0x8B5CFF, 0xD15CFF, 0xFF4F9A, 0xFF6A5C, 0xFFA64D, 0xB98CFF];
+
+    /// <summary>Room around the window for the glow, in device-independent pixels.</summary>
+    const int Pad = 22;
 
     IntPtr _target, _me;
     readonly DispatcherTimer _follow = new() { Interval = TimeSpan.FromMilliseconds(120) };
-    readonly RotateTransform _spin = new(0, 0.5, 0.5);
+    readonly RotateTransform _spin = new(0, 0.5, 0.5), _back = new(140, 0.5, 0.5);
 
     /// <summary>
     /// Shows the border around this window while the work runs (at least 0.9 s, so it's noticed), then fades it.
@@ -83,23 +83,19 @@ public sealed class ScreenGlow : Window
         Opacity = 0;
         Title = "Bolt is working here";
 
-        var brush = new LinearGradientBrush { StartPoint = new Point(0, 0), EndPoint = new Point(1, 1), RelativeTransform = _spin };
-        for (int i = 0; i < Colours.Length; i++) brush.GradientStops.Add(new GradientStop(Colours[i], i / (double)(Colours.Length - 1)));
-
-        var grid = new Grid { Margin = new Thickness(8) };
-        grid.Children.Add(new Border   // soft glow
-        {
-            BorderBrush = brush, BorderThickness = new Thickness(7), CornerRadius = new CornerRadius(12), Opacity = 0.85,
-            Effect = new BlurEffect { Radius = 14 },
-        });
-        grid.Children.Add(new Border   // crisp line
-        {
-            BorderBrush = brush, BorderThickness = new Thickness(2.5), CornerRadius = new CornerRadius(10), Margin = new Thickness(2),
-        });
+        // Two rings of the same light turn against each other, so the colours keep meeting in new places. The soft parts are
+        // drawn at a quarter of the size: they're blurred anyway, and it keeps the work small on PCs without a good GPU.
+        Brush one = Light(_spin), two = Light(_back);
+        var soft = new Grid { CacheMode = new BitmapCache(0.25) };
+        soft.Children.Add(Ring(one, 15, 16, Pad - 7, 0.80, 26));
+        soft.Children.Add(Ring(two, 8, 14, Pad - 4, 0.85, 10));
+        var grid = new Grid();
+        grid.Children.Add(soft);
+        grid.Children.Add(Ring(one, 2.5, 10, Pad - 1, 1, 0));
         Content = grid;
 
-        _spin.BeginAnimation(RotateTransform.AngleProperty,
-            new DoubleAnimation(0, 360, TimeSpan.FromSeconds(3)) { RepeatBehavior = RepeatBehavior.Forever });
+        Turn(_spin, 0, 360, 7);
+        Turn(_back, 140, -220, 11);
 
         SourceInitialized += (_, _) =>
         {
@@ -109,6 +105,41 @@ public sealed class ScreenGlow : Window
             Place();
         };
         _follow.Tick += (_, _) => { if (IsWindow(_target)) Place(); else { _follow.Stop(); BeginAnimation(OpacityProperty, new DoubleAnimation(0, TimeSpan.FromMilliseconds(200))); } };
+    }
+
+    static Border Ring(Brush light, double width, double corner, double margin, double opacity, double blur) => new()
+    {
+        BorderBrush = light, BorderThickness = new Thickness(width), CornerRadius = new CornerRadius(corner), Margin = new Thickness(margin),
+        Opacity = opacity, Effect = blur > 0 ? new BlurEffect { Radius = blur, RenderingBias = RenderingBias.Performance } : null,
+    };
+
+    static void Turn(RotateTransform t, double from, double to, double seconds)
+    {
+        var a = new DoubleAnimation(from, to, TimeSpan.FromSeconds(seconds)) { RepeatBehavior = RepeatBehavior.Forever };
+        Timeline.SetDesiredFrameRate(a, 30);
+        t.BeginAnimation(RotateTransform.AngleProperty, a);
+    }
+
+    /// <summary>The colours laid out around a circle (WPF has no such gradient, so it's a small picture), turning with <paramref name="turn"/>.</summary>
+    static ImageBrush Light(RotateTransform turn)
+    {
+        const int n = 160;
+        var px = new int[n * n];
+        for (int y = 0; y < n; y++)
+            for (int x = 0; x < n; x++)
+            {
+                double at = (Math.Atan2(y - n / 2.0, x - n / 2.0) / (2 * Math.PI) + 1) % 1 * Colours.Length;
+                int i = (int)at;
+                double f = at - i;
+                f = f * f * (3 - 2 * f);   // ease between colours: no hard edges
+                uint a = Colours[i % Colours.Length], b = Colours[(i + 1) % Colours.Length];
+                int Mix(int shift) => (int)(((a >> shift) & 255) * (1 - f) + ((b >> shift) & 255) * f);
+                px[y * n + x] = 255 << 24 | Mix(16) << 16 | Mix(8) << 8 | Mix(0);
+            }
+        var picture = BitmapSource.Create(n, n, 96, 96, PixelFormats.Bgr32, null, px, n * 4);
+        picture.Freeze();
+        var grow = new TransformGroup { Children = { new ScaleTransform(1.5, 1.5, 0.5, 0.5), turn } };   // so the corners stay covered while it turns
+        return new ImageBrush(picture) { Stretch = Stretch.Fill, RelativeTransform = grow };
     }
 
     void Point(IntPtr target)
@@ -124,7 +155,7 @@ public sealed class ScreenGlow : Window
         if (_me == IntPtr.Zero || _target == IntPtr.Zero) return;
         if (DwmGetWindowAttribute(_target, DWMWA_EXTENDED_FRAME_BOUNDS, out RECT r, Marshal.SizeOf<RECT>()) != 0 && !GetWindowRect(_target, out r)) return;
         double scale = VisualTreeHelper.GetDpi(this).DpiScaleX;
-        int pad = (int)Math.Round(8 * scale);   // the grid's margin: the line sits right on the window's edge
+        int pad = (int)Math.Round(Pad * scale);   // the line sits right on the window's edge
         SetWindowPos(_me, HWND_TOPMOST, r.Left - pad, r.Top - pad, r.Right - r.Left + 2 * pad, r.Bottom - r.Top + 2 * pad, SWP_NOACTIVATE | SWP_SHOWWINDOW);
     }
 

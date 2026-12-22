@@ -748,11 +748,11 @@ The runner now types the yes/no answer when Bolt asks, makes the test files, and
 
 ### Border while Bolt works in an app (2026-12-09, `Island/ScreenGlow.cs`)
 
-- **What it is:** a glowing, slowly turning border in Bolt's orb colours, drawn around the one window Bolt is working in.
+- **What it is:** a soft glow of blue, violet, pink and orange light flowing around the one window Bolt is working in. (Until 2026-12-22 it used Bolt's orb colours.) Two rings of light turn against each other at 30 frames a second, and the blurred parts are drawn at a quarter of the size. Around a 1400×760 window it uses 13% of one core (the old one 50%); with software drawing only, as on a PC without a working GPU, it reaches 26 frames a second (the old one 8), but takes about one full core while it shows.
 - **When it shows:** for pictures for the AI (`look_at_window`, `click_on_screen`) and for pressing buttons, typing and keys. It shows after you say yes, stays at least 0.9 s, then fades.
 - **How it behaves:** click-through, never takes the focus, follows the window if it moves, and is left out of screenshots (`WDA_EXCLUDEFROMCAPTURE`), so it never appears in the picture the AI sees.
 - **Speed:** it doesn't slow tools down (a press still takes about 30 ms; the fade runs in the background).
-- **Checked from outside:** it sits around Calculator's visible edges and is gone about 1 s after a press. It can't be photographed, so its look is not checked by me.
+- **Checked from outside:** it sits around Calculator's visible edges and is gone about 1 s after a press. It can't be photographed on screen; its look was checked by drawing the same code over a picture of Calculator.
 - **Fixed:** "press 7 in calculator" with Calculator closed used to look in the window in front. It now says "calculator isn't open".
 
 ## Hard tests (2026-12-09)
