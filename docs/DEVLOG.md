@@ -795,3 +795,16 @@ Say "tell me when …" or "when X happens, do Y" and Bolt keeps watching, also a
 - **Storage:** watches are kept encrypted (DPAPI) in `watches.dat`, at most 20.
 
 Tests (`tests/voice/watch_cases.json`, 31 cases) set off real events: a real Windows notification, a renamed `.crdownload` file, new files on the Desktop, Character Map opening and closing, a 2-minute reminder, and a shutdown countdown (pretend only in test mode). 31/31 passed on the third run. The runs found and fixed a serious bug: "when Character Map opens, restart the PC" ran both halves straight away.
+
+## Spoken tests: no person needed (2026-12-22)
+
+Computer voices speak into a **pretend microphone**. With `DevVoiceTests` on, Bolt starts the agent with `BOLT_TEST_MIC`; a `voice-test.wav` dropped in Bolt's data folder is then heard in real time instead of the microphone, and the real microphone is ignored until 40 s after the last one. Everything after the microphone is the real thing.
+
+| Test | Covers | Runs |
+|---|---|---|
+| `tests/voice/agent_test.py` | wake word and speech to text, with the agent only | on GitHub for every push (`.github/workflows/tests.yml`), one free PC per kind of sound; also here |
+| `run_voice_tests.py --spoken tests/voice/spoken_cases.json` | the whole app: did it wake, did it hear right, did it do the right thing | on a real laptop only |
+
+- **Sounds** (`tests/voice/spoken.py`): clear, Indian accent with a soft l, fast, quiet, across a room, household noise, music. The voices are ones the wake word never trained on.
+- **On GitHub** the echo, noise and music are generated, because the recorded ones (ESC-50, MIT, FMA) can't be put in the public repo. Scores there and here are not directly comparable.
+- **What it can't show:** how well Bolt hears a real person in a real room. `agent/record_voice.py` and `agent/test_wake.py` are for that.

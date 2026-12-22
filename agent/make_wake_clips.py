@@ -82,6 +82,15 @@ PHRASES["hey_bolt_in"] = (
     _BOLT[1],
     _BOLT[2] + ["hˈe bˈoːʈ", "hˈe bˈoːt", "hˈe bˈoːlɖ", "hˈe bˈɑb", "hˈe bˈoːl", "bˈoːlʈ"],
 )
+# Soft "l" round (2026-12-22): speech to text heard real Indian English takes as "Hey Bort", "Hey Burt" and "Hey board".
+# The l is nearly an r or a longer vowel, and the b can be light. The earlier rounds only had a clear l, and missed these.
+PHRASES["hey_bolt_soft"] = (
+    [("hˈA bˈɔɹt", 5), ("hˈe bˈɔːɹʈ", 4), ("hˈA bˈɜɹt", 4), ("hˈe bˈɔːʈ", 3), ("hˈA bˈɔːlt", 3), ("hˈe bˈɔlʈ", 3),
+     ("hA bˈɔɹt", 3), ("hə bˈɔɹt", 2), ("ˈA bˈɔɹt", 2), ("hˈe bˈoːɹʈ", 3), ("hˈA bˈOɹt", 2), ("hˈe, bˈɔɹʈ", 1), ("hˈA bˈɔɹ", 1)],
+    _BOLT[1] + ["A word.", "In a word.", "What about it?", "About.", "Hello world.", "Hey, what?", "A vote.", "Hey bird.",
+                "Report.", "Airport.", "Support.", "He bought it.", "They were.", "Heyday.", "Abort.", "Hey, wait."],
+    ["bˈɔɹt", "bˈɜɹt", "ɹəpˈɔɹt", "hˈA pˈɔɹt", "hˈA ʃˈɔɹt", "hˈA kˈɔɹt", "hˈA bˈɔɹɪŋ", "hˈA bˈɛt", "hˈA bˈAt"],
+)
 TEST_VOICES = {"af_river", "am_eric", "bf_lily", "bm_lewis", "hf_beta", "hm_psi", "if_sara", "zm_yunxi"}
 PER_VOICE = {"positive_train": 70, "positive_test": 60, "negative_train": 30, "negative_test": 25}
 
@@ -103,6 +112,7 @@ def main():
 
     vocab = json.loads((KOKORO / "tokenizer.json").read_text(encoding="utf-8"))["model"]["vocab"]
     so = ort.SessionOptions(); so.log_severity_level = 3
+    so.intra_op_num_threads = int(os.environ.get("WAKE_THREADS", "0"))      # 0 = all; set it when running several at once
     sess = ort.InferenceSession(str(KOKORO / "model_quantized.onnx"), so, providers=["CPUExecutionProvider"])
     names = [i.name for i in sess.get_inputs()]
     sys.path.insert(0, str(ROOT))

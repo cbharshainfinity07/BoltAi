@@ -33,6 +33,8 @@ public sealed class VoiceAgent : IDisposable
     public bool WakeWord { get; private set; }
     /// <summary>Wanted: keep listening for "Hey Bolt" (only when the model exists).</summary>
     public bool WantWake { get; set; }
+    /// <summary>Dev only (DevVoiceTests): the agent hears voice-test.wav from the data folder as if it were the microphone.</summary>
+    public bool TestMic { get; set; }
 
     public event Action? ReadyChanged, Wake, Spoken, Exited;
     public event Action<string>? StateChanged, Error;
@@ -84,6 +86,8 @@ public sealed class VoiceAgent : IDisposable
         foreach (var a in new[] { "-I", "-u", Path.Combine(dir, "bolt_agent.py") }) psi.ArgumentList.Add(a);
         if (wake) psi.ArgumentList.Add("--wake");
         psi.Environment["PYTHONIOENCODING"] = "utf-8";
+        psi.Environment.Remove("BOLT_TEST_MIC");
+        if (TestMic) psi.Environment["BOLT_TEST_MIC"] = SettingsStore.DataDir;
         psi.Environment["HF_HUB_OFFLINE"] = "1";   // never fetch anything at run time
         try
         {

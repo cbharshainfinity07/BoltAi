@@ -1,0 +1,108 @@
+# Free tests on GitHub's Windows PCs: does Bolt build, does "Hey Bolt" wake it, and does it hear the words right?
+# Computer voices do the talking (tests/voice/agent_test.py). Open a run to see the results table.
+name: Tests
+
+on:
+  push:
+    branches: [main]
+    paths-ignore: ["**.md", "docs/**"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build Bolt
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+      - run: dotnet build src/Bolt.Shell -c Release
+
+  models:
+    name: Get the voice models
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+      - id: cache
+        uses: actions/cache@v6
+        with:
+          path: |
+            agent/models
+            training/hey_bolt/voices
+          key: models-${{ hashFiles('agent/setup_models.py', 'tests/voice/cloud_setup.py', 'agent/models/hey_bolt.onnx') }}
+      - if: steps.cache.outputs.cache-hit != 'true'
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          pip install huggingface_hub==2.6.0
+          python agent/setup_models.py
+          python tests/voice/cloud_setup.py
+
+  voice:
+    name: Voice (${{ matrix.sound }})
+    needs: models
+    runs-on: windows-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        sound: [clear, indian, fast, quiet, far, noise, music]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: agent/requirements.txt
+      - uses: actions/cache/restore@v6
+        with:
+          path: |
+            agent/models
+            training/hey_bolt/voices
+          key: models-${{ hashFiles('agent/setup_models.py', 'tests/voice/cloud_setup.py', 'agent/models/hey_bolt.onnx') }}
+          fail-on-cache-miss: true
+      - run: pip install -r agent/requirements.txt
+      - run: python -I tests/voice/agent_test.py run ${{ matrix.sound }} results
+      - if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: voice-${{ matrix.sound }}
+          path: results
+          retention-days: 14
+
+  report:
+    name: Voice results
+    needs: voice
+    if: ${{ !cancelled() }}
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - run: pip install numpy==2.5.5 scipy==1.18.1
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: voice-*
+          path: results
+          merge-multiple: true
+      - run: python -I tests/voice/agent_test.py report results
+      - uses: actions/upload-artifact@v7
+        with:
+          name: results-page
+          path: results
+          retention-days: 30

@@ -8,6 +8,7 @@
 ![.NET 10](https://img.shields.io/badge/.NET-10-0D0D0F?style=for-the-badge&labelColor=E9E3FF)
 ![Python 3.12](https://img.shields.io/badge/Python-3.12-0D0D0F?style=for-the-badge&labelColor=D6EAFF)
 ![No GPU needed](https://img.shields.io/badge/GPU-not%20needed-0D0D0F?style=for-the-badge&labelColor=B8ECC9)
+[![Tests](https://img.shields.io/github/actions/workflow/status/cbharshainfinity07/BoltAi/tests.yml?branch=main&style=for-the-badge&label=Tests&labelColor=D6EAFF)](https://github.com/cbharshainfinity07/BoltAi/actions/workflows/tests.yml)
 ![Licence: GPL-3.0](https://img.shields.io/badge/Licence-GPL--3.0-0D0D0F?style=for-the-badge&labelColor=FFE4CF)
 ![Telemetry: none](https://img.shields.io/badge/Telemetry-none-0D0D0F?style=for-the-badge&labelColor=FFD9DF)
 
@@ -199,6 +200,8 @@ flowchart TB
 | **Commands matched by meaning,** on sentences it had never seen | **24 / 28** right, 0 wrong, 4 missed |
 
 These were typed into Bolt, so they test what it does, not how well it hears.
+
+**Hearing is tested on every code change.** [GitHub's free Windows PCs](https://github.com/cbharshainfinity07/BoltAi/actions/workflows/tests.yml) build Bolt, then computer voices say "Hey Bolt, …" to its real voice agent: clearly, in an Indian accent, fast, quietly, across a room, and over noise and music. Open a run to see the scores.
 
 **Known limits**
 

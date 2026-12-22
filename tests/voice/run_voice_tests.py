@@ -22,6 +22,15 @@ A case's "expect" can hold:
   brightness    0-100                         laptop screen brightness after the case (M4)
   brightness_below / brightness_above          brightness after the case is below / above this
 
+Spoken mode: the whole path, no person needed. Computer voices say "Hey Bolt, ..." into a pretend microphone, and each
+case gets three marks: did it wake, did it hear right, did it do the right thing. Run it with the agent's Python:
+
+    agent\.venv\Scripts\python.exe -I tests\voice\run_voice_tests.py --spoken [--sounds clear,indian,far | all] tests\voice\spoken_cases.json
+
+Without --sounds each case gets the next sound in turn (see CONDITIONS in spoken.py). Extra case fields: "gap" (seconds
+of silence after "Hey Bolt"), "wake": false (said without "Hey Bolt") and expect "ignored": true (Bolt must stay quiet).
+Writes an HTML results page with every sound playable.
+
 A case's "answer" (M3) is typed as the reply when Bolt asks a yes/no question; "(silence)" sends nothing.
 """
 import json
@@ -54,6 +63,46 @@ def say(text: str) -> None:
     os.replace(tmp, DATA / "voice-test.txt")
 
 
+def play(wav: Path) -> None:
+    """Hands a WAV to the agent's pretend microphone (BOLT_TEST_MIC in bolt_agent.py)."""
+    import shutil
+    shutil.copyfile(wav, DATA / "voice-test.wav.tmp")
+    os.replace(DATA / "voice-test.wav.tmp", DATA / "voice-test.wav")
+
+
+def agent_log() -> str:
+    return (DATA / "logs" / "voice-agent.log").read_text(encoding="utf-8", errors="replace")
+
+
+def wait_listening(count: int, limit=25.0) -> bool:
+    """Waits until the agent has started listening more than `count` times: a spoken answer before that isn't heard."""
+    t = time.time()
+    while time.time() - t < limit:
+        if agent_log().count(" listening\n") > count:
+            time.sleep(0.4)
+            return True
+        time.sleep(0.2)
+    return False
+
+
+def words(s: str) -> list[str]:
+    from num2words import num2words
+    s = re.sub(r"^\W*(hey|hi|a)?\W*(bolt|bold|bort|burt|vault|boat)\b", "", s.lower())
+    s = re.sub(r"\d+", lambda m: " " + num2words(int(m[0])) + " ", s.replace("%", " percent").replace(",", ""))
+    return re.findall(r"[a-z']+", s.replace("-", " "))
+
+
+def heard_score(said: str, heard: str) -> float:
+    """1.0 = every word right (1 minus the word error rate)."""
+    a, b = words(said), words(heard)
+    d = list(range(len(b) + 1))
+    for i, x in enumerate(a, 1):
+        prev, d[0] = d[0], i
+        for j, y in enumerate(b, 1):
+            prev, d[j] = d[j], min(d[j] + 1, d[j - 1] + 1, prev + (x != y))
+    return max(0.0, 1 - d[-1] / max(1, len(a)))
+
+
 def run_case(case: dict) -> dict:
     home = os.path.expanduser("~")
     made = False
@@ -73,8 +122,11 @@ def run_case(case: dict) -> dict:
     if watch:
         for cmd in case.get("trigger", []):
             subprocess.run(cmd, shell=True)
+    elif "_wav" in case:
+        play(case["_wav"])
     else:
         say(case["say"])
+    spoken, tries, played = "_wav" in case, 1, time.time()
     lines: list[str] = []
     pos, t0, began = start, time.time(), False
     status, title = "timeout", ""
@@ -83,12 +135,23 @@ def run_case(case: dict) -> dict:
         time.sleep(0.5)
         new, pos = read_from(pos)
         lines += new
-        began = began or any(("Voice: watch " if watch else "DEV TEST transcript") in l for l in lines)
+        began = began or any(("Voice: watch " if watch else "Voice: wake word" if spoken else "DEV TEST transcript") in l for l in lines)
+        if spoken and not began and time.time() - played > case["_seconds"] + 2:
+            if tries == 1 and not case["expect"].get("ignored"):
+                tries, played = 2, time.time()          # like a person, say it once more
+                play(case["_wav"])
+                continue
+            status = "not woken"
+            break
         if not answered and any("Voice: asking" in l for l in lines):
-            time.sleep(1.0)
-            say(case["answer"])
+            if spoken:
+                wait_listening(case["_listens"] + 1)
+                play(case["_answer"])
+            else:
+                time.sleep(1.0)
+                say(case["answer"])
             answered = True
-        if not began and time.time() - t0 > case.get("start_within", 8):
+        if not spoken and not began and time.time() - t0 > case.get("start_within", 8):
             status = "not started"
             break
         # Bolt asked a follow-up question ("which one?"): type the case's "reply", or end it with "cancel"
@@ -100,8 +163,12 @@ def run_case(case: dict) -> dict:
                 continue
             status = "asked back"
             title = next((re.search(r"answered after .*?: (.*)$", l).group(1) for l in reversed(lines) if "answered after" in l), "")
-            time.sleep(1.0)
-            say("cancel")
+            if spoken:
+                wait_listening(case["_listens"] + 1)
+                play(case["_cancel"])
+            else:
+                time.sleep(1.0)
+                say("cancel")
             for _ in range(20):
                 time.sleep(0.5)
                 more, pos = read_from(pos)
@@ -141,7 +208,12 @@ def run_case(case: dict) -> dict:
         answer = re.sub(r"\s*\(\d+ ms from start\)$", "", title)
 
     e, problems = case["expect"], []
-    if status in ("not started", "timeout") and e.get("status") != status:   # a watch case may expect nothing to happen
+    if e.get("ignored"):
+        if status != "not woken":
+            problems.append("woke up, but nobody said Hey Bolt")
+    elif status == "not woken":
+        problems.append("didn't wake, said twice")
+    elif status in ("not started", "timeout") and e.get("status") != status:   # a watch case may expect nothing to happen
         problems.append(f"test {status}")
     elif "status" in e and status != e["status"]:
         problems.append(f"ended {status}, expected {e['status']}")
@@ -200,29 +272,76 @@ def run_case(case: dict) -> dict:
     if "answer_not_rx" in e and re.search(e["answer_not_rx"], answer, re.I):
         problems.append(f"answer matches /{e['answer_not_rx']}/")
 
-    return {"id": case["id"], "group": case["group"], "say": case.get("say", "(watch) " + " & ".join(case.get("trigger", []))), "pass": not problems, "problems": problems,
+    extra = {}
+    if spoken:
+        first = next((m[1] for l in lines if (m := re.search(r"Voice: heard (.*) \(speech to text", l))), "")
+        extra = {"sound": case["_sound"], "voice": case["_voice"], "wav": str(case["_wav"]), "woke": 0 if status == "not woken" else tries,
+                 "heard": first, "heard_score": heard_score(case["say"], first) if first else None, "ignored": bool(e.get("ignored"))}
+    return extra | {"id": case["id"], "group": case["group"], "say": case.get("say", "(watch) " + " & ".join(case.get("trigger", []))), "pass": not problems, "problems": problems,
             "status": status, "ai": ai, "calls": calls, "answer": answer, "planner_ms": planner_ms, "total_ms": total_ms}
+
+
+def make_spoken(cases: list[dict], sounds: str) -> list[dict]:
+    """Every WAV is made first, so making them doesn't slow Bolt down during the tests."""
+    import wave
+    sys.path.insert(0, str(Path(__file__).parent))
+    from spoken import CONDITIONS, Speaker
+    names = list(CONDITIONS) if sounds in ("", "all") else sounds.split(",")
+    sp, d, out = Speaker(), Path(__file__).parent / "results" / f"spoken-{datetime.now():%Y%m%d-%H%M}", []
+    for r, name in enumerate(names if sounds else [""]):
+        for i, c in enumerate(cases):
+            c = json.loads(json.dumps(c))
+            cond, seed = name or names[i % len(names)], 1000 * r + i
+            c["_sound"], c["_wav"] = cond, d / f"{c['id']}-{cond}.wav"
+            c["_voice"] = sp.make(c["_wav"], c["say"], cond, seed, wake=c.get("wake", True), gap=c.get("gap"))
+            with wave.open(str(c["_wav"])) as w:
+                c["_seconds"] = w.getnframes() / w.getframerate()
+            for key, text in (("_answer", c.get("answer", "")), ("_cancel", "cancel")):
+                if text and text != "(silence)":
+                    c[key] = d / f"{c['id']}-{cond}{key}.wav"
+                    sp.make(c[key], text, cond, seed, wake=False, voice=c["_voice"])
+            out.append(c)
+    print(f"{len(out)} spoken tests ready", flush=True)
+    return out
 
 
 def main() -> None:
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")   # answers hold °C, ₹ and zero-width spaces
-    cases_path = Path(sys.argv[1])
-    only = set(sys.argv[2:])
+    args = sys.argv[1:]
+    spoken = "--spoken" in args
+    if spoken:
+        args.remove("--spoken")
+    sounds = ""
+    if "--sounds" in args:
+        i = args.index("--sounds")
+        sounds = args[i + 1]
+        del args[i:i + 2]
+    cases_path = Path(args[0])
+    only = set(args[1:])
     cases = [c for c in json.loads(cases_path.read_text(encoding="utf-8")) if not only or c["id"] in only]
     if not log_file().exists():
         sys.exit(f"No Bolt log for today at {log_file()} — is Bolt running?")
+    if spoken:
+        cases = make_spoken(cases, sounds)
     results = []
     for n, case in enumerate(cases, 1):
+        if spoken:
+            case["_listens"] = agent_log().count(" listening\n")
         r = run_case(case)
         results.append(r)
         mark = "PASS" if r["pass"] else "FAIL"
-        print(f"[{n}/{len(cases)}] {mark} {r['id']}: {r['answer'][:90]}" + ("" if r["pass"] else f"  <- {'; '.join(r['problems'])}"), flush=True)
+        said = f" [{r['sound']}, {'ignored' if not r['woke'] else 'woke' if r['woke'] == 1 else 'woke on 2nd try'}, heard {r['heard'][:60]!r}]" if spoken else ""
+        print(f"[{n}/{len(cases)}] {mark} {r['id']}{said}: {r['answer'][:90]}" + ("" if r["pass"] else f"  <- {'; '.join(r['problems'])}"), flush=True)
         # the island stays ~2 s after a reply and 4 s after a failure; a test sent before that is ignored
         time.sleep(5.5 if r["status"] == "failed" else 3.0)
 
     passed = sum(r["pass"] for r in results)
     out = Path(__file__).parent / "results"
     out.mkdir(exist_ok=True)
+    if spoken:
+        from spoken_report import write_report
+        print(f"\n{passed}/{len(results)} passed. Results page: {write_report(results, out)}")
+        return
     stamp = f"{datetime.now():%Y%m%d-%H%M}"
     name = cases_path.stem.replace("_cases", "")
     (out / f"{name}-{stamp}.json").write_text(json.dumps(results, ensure_ascii=False, indent=2), encoding="utf-8")

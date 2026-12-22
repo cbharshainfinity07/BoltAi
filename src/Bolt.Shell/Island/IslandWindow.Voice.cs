@@ -76,9 +76,10 @@ public sealed partial class IslandWindow
         var dir = VoiceAgent.AgentDir();
         bool wake = s.VoiceWake && dir is not null && File.Exists(VoiceAgent.WakeModelPath(dir));
         var a = Agent();
-        if (a.WantWake != wake || (wake && !a.Running))
+        if (a.WantWake != wake || a.TestMic != s.DevVoiceTests || (wake && !a.Running))
         {
             a.WantWake = wake;
+            a.TestMic = s.DevVoiceTests;
             a.Stop();
             if (wake) a.Start();
         }

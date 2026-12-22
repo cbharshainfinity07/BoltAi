@@ -86,15 +86,56 @@ class Agent:
                              embedding_model_path=str(MODELS / "oww" / "embedding_model.onnx"))
             log("wake word model loaded:", wake_path.name)
 
-        self.stream = sd.InputStream(samplerate=RATE, channels=1, dtype="int16", blocksize=FRAME,
-                                     callback=self._on_audio)
-        self.stream.start()
+        try:
+            self.stream = sd.InputStream(samplerate=RATE, channels=1, dtype="int16", blocksize=FRAME,
+                                         callback=self._on_audio)
+            self.stream.start()
+        except Exception as e:  # noqa: BLE001
+            if not os.environ.get("BOLT_TEST_MIC"):
+                raise
+            log("no microphone; using the test one only:", e)      # the cloud test PCs have no sound card
 
     # ------------------------------------------------------------------ audio in
+    _test_until = 0.0
+
+    def test_mic(self, folder: Path):
+        """Dev only (Bolt sets BOLT_TEST_MIC when DevVoiceTests is on): a voice-test.wav dropped in the folder is heard
+        as if it came from the microphone, in real time. The real microphone is ignored until 40 s after the last one,
+        so the room can't change a test. tests/voice/run_voice_tests.py --spoken writes these files."""
+        src, rng = folder / "voice-test.wav", np.random.default_rng(1)
+        while True:
+            time.sleep(0.05)
+            if not src.exists():
+                continue
+            nxt = time.monotonic()
+            while nxt < self._test_until or src.exists():
+                if src.exists():
+                    try:
+                        with wave.open(str(src)) as w:
+                            assert (w.getframerate(), w.getnchannels(), w.getsampwidth()) == (RATE, 1, 2), "need 16 kHz mono 16-bit"
+                            pcm = np.frombuffer(w.readframes(w.getnframes()), np.int16)
+                        log(f"TEST MIC: playing {len(pcm) / RATE:.1f}s")
+                    except Exception as e:  # noqa: BLE001
+                        log("TEST MIC: bad file:", e); pcm = np.zeros(0, np.int16)
+                    src.unlink(missing_ok=True)
+                    self._test_until = time.monotonic() + len(pcm) / RATE + 40
+                else:
+                    pcm = rng.normal(0, 12, FRAME).astype(np.int16)      # a silent room between tests
+                for i in range(0, len(pcm), FRAME):
+                    f = pcm[i:i + FRAME]
+                    self._push(np.pad(f, (0, FRAME - len(f))))
+                    nxt = max(nxt + FRAME / RATE, time.monotonic() - 0.5)
+                    time.sleep(max(0, nxt - time.monotonic()))
+            log("TEST MIC: back to the real microphone")
+
     def _on_audio(self, data, frames, t, status):
+        if time.monotonic() >= self._test_until:
+            self._push(data[:, 0].copy())
+
+    def _push(self, f):
         if self.mode in ("wake", "listen"):
             try:
-                self.frames.put_nowait(data[:, 0].copy())
+                self.frames.put_nowait(f)
             except queue.Full:
                 pass
 
@@ -156,6 +197,7 @@ class Agent:
         A chime says it's listening; the first CHIME_S of sound is kept (words said straight after
         "Hey Bolt" still reach speech to text) but can't start or end the recording."""
         send(t="state", s="listening")
+        log("listening")
         self._drain()
         try:
             sd.play(CHIME, RATE)
@@ -356,6 +398,9 @@ def main():
         send(t="error", msg=f"could not start: {e}")
         return 1
     threading.Thread(target=agent.audio_loop, daemon=True).start()
+    if os.environ.get("BOLT_TEST_MIC"):
+        log("TEST MIC on: voice-test.wav is heard as the microphone")
+        threading.Thread(target=agent.test_mic, args=(Path(os.environ["BOLT_TEST_MIC"]),), daemon=True).start()
     natural = (MODELS / "kokoro" / "model_quantized.onnx").exists()
     if natural:
         sys.path.insert(0, str(ROOT))  # -I leaves the script folder off the path
