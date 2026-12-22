@@ -161,7 +161,16 @@ def listener():
         ag._listen(fr[max(0, hit + 1 - B.PRE_ROLL): hit + 1])
         return got.get("text", "")
 
+    hear.whisper = ag.whisper
     return hear
+
+
+def strict(checker, fr, hit):
+    """The strict second check, on the sound Bolt gives it: 1.5 s up to the wake, and two frames more."""
+    import bolt_agent as B
+    from wake_check import just_the_phrase
+    x = np.concatenate(fr[max(0, hit + 1 - B.PRE_ROLL): hit + 3]).astype(np.float32) / 32768
+    return checker.score(just_the_phrase(x))
 
 
 def test_wake(cond, out, count=150):
@@ -169,23 +178,29 @@ def test_wake(cond, out, count=150):
     import soundfile
     out.mkdir(parents=True, exist_ok=True)
     voices, ms, hear, rows = Voices(), models(), listener(), []
+    from wake_check import WakeCheck
+    checker = WakeCheck(hear.whisper)
     oww = wake_model(ms)
     keys = [Path(p).stem for p in ms.values()]
     speakers = np.random.default_rng(5).permutation(voices.count)[:count]
     for i, sp in enumerate(speakers):
         text = SAY[i % len(SAY)]
         a = make(voices, cond, text, sp, 7000 + i)
-        fr, peak, hit = frames(a), collections.defaultdict(float), None
+        fr, peak, hit, hits, checks = frames(a), collections.defaultdict(float), None, {}, {}
         oww.reset()
         for k, f in enumerate(fr):
             s = oww.predict(f)
             for name, key in zip(ms, keys):
                 peak[name] = max(peak[name], float(s[key]))
-            if hit is None and s[keys[0]] >= THRESHOLD:
-                hit = k
+                if s[key] >= THRESHOLD:
+                    hits.setdefault(name, k)
+        for name, k in hits.items():                     # models that fired at the same moment share one check
+            near = next((n for n in checks if abs(hits[n] - k) <= 1), None)
+            checks[name] = checks[near] if near else strict(checker, fr, k)
+        hit = min(hits.values()) if hits else None
         # hearing is measured on every clip, from where the best model woke or, if none did, right after "Hey Bolt"
         heard = hear(fr, hit if hit is not None else int(2.3 * SR / FRAME))
-        rows.append({"cond": cond, "speaker": int(sp), "say": text, "peak": dict(peak), "woke": hit is not None, "heard": heard, "score": heard_score(text, heard) if heard else 0.0})
+        rows.append({"cond": cond, "speaker": int(sp), "say": text, "peak": dict(peak), "check": checks, "woke": hit is not None, "heard": heard, "score": heard_score(text, heard) if heard else 0.0})
         if i < 12:
             soundfile.write(out / f"{cond}-{i:02d}.flac", a, SR)
         if i % 25 == 24:
@@ -199,7 +214,10 @@ def _talk(args):
     files, texts = args
     ms = models()
     oww, keys, names = wake_model(ms), [Path(p).stem for p in ms.values()], list(ms)
-    events, last, seconds, ring = [], {}, 0.0, collections.deque(maxlen=25)
+    from faster_whisper import WhisperModel
+    from wake_check import WakeCheck
+    checker = WakeCheck(WhisperModel(str(AGENT / "models" / "whisper-small.en"), device="cpu", compute_type="int8", cpu_threads=1))
+    events, last, seconds, ring, todo = [], {}, 0.0, collections.deque(maxlen=25), []
     for f in files:
         a, sr = soundfile.read(f, dtype="int16")
         assert sr == SR
@@ -207,8 +225,18 @@ def _talk(args):
             ring.append(fr)
             seconds += FRAME / SR
             s = oww.predict(fr)
+            for e in [e for e in todo if seconds - e["first"] >= 2.5 * FRAME / SR - 0.1]:      # two frames later
+                e["check"] = strict(checker, list(ring), len(ring) - 3)
+                todo.remove(e)
             for n, k in zip(names, keys):
                 v = float(s[k])
+                if v >= THRESHOLD and (last.get(n) is None or seconds - last[n]["t"] >= 2.0 or "first" not in last[n]):
+                    e = last.get(n) if last.get(n) and seconds - last[n]["t"] < 2.0 else None
+                    if e is None:
+                        e = last[n] = {"model": n, "t": seconds, "score": v, "file": Path(f).stem, "text": texts.get(Path(f).stem, "")}
+                        events.append(e)
+                    e["first"] = seconds
+                    todo.append(e)
                 if v < 0.05:
                     continue
                 e = last.get(n)
@@ -253,37 +281,44 @@ def interval(k, n):
 
 
 def report(root):
+    from wake_check import PASS
     rows = [r for p in root.rglob("wake-*.json") for r in json.loads(p.read_text(encoding="utf-8"))]
     talk = [json.loads(p.read_text(encoding="utf-8")) for p in root.rglob("talk-*.json")]
-    if not rows and not talk:
-        sys.exit("no results found")
-    names = list(rows[0]["peak"]) if rows else sorted({e["model"] for t in talk for e in t["events"]})
+    if not rows or not talk:
+        sys.exit("results are missing")
+    names = list(rows[0]["peak"])
     hours, events = sum(t["hours"] for t in talk), [e for t in talk for e in t["events"]]
     pct = lambda k, n: f"{k / n:.0%}" if n else "-"
-    L = ["## Bolt hard voice test", "", f"{len(rows)} spoken requests from {len({r['speaker'] for r in rows})} voices, and {hours:.1f} hours of real people talking.", "",
-         "### Against Siri's published numbers", "", "| | Siri | " + " | ".join(f"Bolt: {n}" for n in names) + " |", "|---|---|" + "---|" * len(names)]
+
+    def wakes(some, n, limit=PASS):
+        return sum(r["check"].get(n, -99) >= limit for r in some)
+
+    def false_wakes(n, limit=PASS):
+        return sum(e["model"] == n and e.get("check", -99) >= limit for e in events)
+
+    L = ["## Bolt hard voice test", "", f"{len(rows)} spoken requests from {len({r['speaker'] for r in rows})} voices, and {hours:.1f} hours of real people talking.",
+         f"\"+ check\" is with the strict second check (pass mark {PASS:g}), the way Bolt runs.", "",
+         "### Against Siri's published numbers", "", "| | Siri | " + " | ".join(f"{n} | {n} + check" for n in names) + " |", "|---|---|" + "---|---|" * len(names)]
     easy = [r for r in rows if r["cond"] == "normal"]
     for title, some in (("Wakes, normal voice in a quiet room", easy), ("Wakes, all hard conditions together", rows)):
         cells = []
         for n in names:
-            k = sum(r["peak"][n] >= THRESHOLD for r in some)
-            lo, hi = interval(k, len(some))
-            cells.append(f"{pct(k, len(some))} ({lo:.0%} to {hi:.0%})")
+            for k in (wakes(some, n, -98), wakes(some, n)):
+                lo, hi = interval(k, len(some))
+                cells.append(f"{pct(k, len(some))} ({lo:.0%} to {hi:.0%})")
         L.append(f"| {title} | {1 - SIRI['missed']:.1%} | " + " | ".join(cells) + " |")
-    if hours:
-        L.append("| False wakes per hour of talk | 0.0014 (1 a month) | " + " | ".join(f"{sum(e['model'] == n and e['score'] >= THRESHOLD for e in events) / hours:.2f}" for n in names) + " |")
+    L.append("| False wakes per hour of talk | 0.0014 (1 a month) | " + " | ".join(f"{false_wakes(n, -98) / hours:.2f} | {false_wakes(n) / hours:.2f}" for n in names) + " |")
     for title, some in (("Hears the request right, normal voice", easy), ("Hears the request right, all conditions", rows)):
-        L.append(f"| {title} | {SIRI['understood']:.0%} | " + " | ".join([pct(sum(r["score"] >= 0.85 for r in some), len(some))] + ["same"] * (len(names) - 1)) + " |")
+        L.append(f"| {title} | {SIRI['understood']:.0%} | " + " | ".join([pct(sum(r["score"] >= 0.85 for r in some), len(some))] + ["same"] * (2 * len(names) - 1)) + " |")
     L += ["", "Siri's figures come from other people, sounds and years, so they are a target and not a head-to-head result.", "",
-          "### By condition", "", "| Condition | " + " | ".join(f"Woke: {n}" for n in names) + " | Heard right |", "|---|" + "---|" * (len(names) + 1)]
+          "### By condition", "", "| Condition | " + " | ".join(f"{n} | {n} + check" for n in names) + " | Heard right |", "|---|" + "---|" * (2 * len(names) + 1)]
     for c, (label, *_) in CONDITIONS.items():
         some = [r for r in rows if r["cond"] == c]
         if some:
-            L.append(f"| {label} | " + " | ".join(pct(sum(r["peak"][n] >= THRESHOLD for r in some), len(some)) for n in names) + f" | {pct(sum(r['score'] >= 0.85 for r in some), len(some))} |")
-    if hours:
-        L += ["", "### How strict should it be?", "", "| Trigger | " + " | ".join(f"{n}: woke / false wakes per hour" for n in names) + " |", "|---|" + "---|" * len(names)]
-        for t in (0.1, 0.2, 0.3, 0.5, 0.7, 0.9):
-            L.append(f"| {t} | " + " | ".join(f"{pct(sum(r['peak'][n] >= t for r in rows), len(rows))} / {sum(e['model'] == n and e['score'] >= t for e in events) / hours:.2f}" for n in names) + " |")
+            L.append(f"| {label} | " + " | ".join(f"{pct(wakes(some, n, -98), len(some))} | {pct(wakes(some, n), len(some))}" for n in names) + f" | {pct(sum(r['score'] >= 0.85 for r in some), len(some))} |")
+    L += ["", "### How strict should the check be?", "", "| Pass mark | " + " | ".join(f"{n}: woke / false wakes per hour" for n in names) + " |", "|---|" + "---|" * len(names)]
+    for t in (-98, -16, -14, -12, -11, -10, -9, -8, -7, -6, -5):
+        L.append(f"| {t if t > -98 else 'no check'} | " + " | ".join(f"{pct(wakes(rows, n, t), len(rows))} / {false_wakes(n, t) / hours:.2f}" for n in names) + " |")
     text = "\n".join(L) + "\n"
     (root / "hard-results.md").write_text(text, encoding="utf-8")
     print(text)

@@ -37,6 +37,8 @@ public sealed class VoiceAgent : IDisposable
     public bool TestMic { get; set; }
 
     public event Action? ReadyChanged, Wake, Spoken, Exited;
+    /// <summary>The strict second check says nobody said "Hey Bolt" after all.</summary>
+    public event Action? FalseWake;
     public event Action<string>? StateChanged, Error;
     public event Action<string, int>? Heard;
 
@@ -165,6 +167,7 @@ public sealed class VoiceAgent : IDisposable
             case "level": VoiceLevel.Value = (float?)(double?)m["v"] ?? 0; break;
             case "state": StateChanged?.Invoke((string?)m["s"] ?? ""); break;
             case "wake": Wake?.Invoke(); break;
+            case "notme": FalseWake?.Invoke(); break;
             case "heard": Heard?.Invoke((string?)m["text"] ?? "", (int?)m["ms"] ?? 0); break;
             case "spoken":
                 if ((bool?)m["failed"] == true && _lastText is { } again)

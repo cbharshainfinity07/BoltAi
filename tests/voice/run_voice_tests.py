@@ -143,6 +143,8 @@ def run_case(case: dict) -> dict:
                 continue
             status = "not woken"
             break
+        if spoken and any("not Hey Bolt after all" in l for l in new):
+            began, lines = False, [l for l in lines if "Voice: wake word" not in l]      # sent away: the same as not waking
         if not answered and any("Voice: asking" in l for l in lines):
             if spoken:
                 wait_listening(case["_listens"] + 1)

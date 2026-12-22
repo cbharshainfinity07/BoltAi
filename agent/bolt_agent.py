@@ -9,6 +9,7 @@ Nothing leaves the machine: no network access is used after setup_models.py has 
 Shell -> agent                          Agent -> shell
   {"t":"listen"}                          {"t":"ready","wake":bool,"voices":[...]}  natural voices installed
   {"t":"cancel"}                          {"t":"wake"}                      wake word heard
+                                          {"t":"notme"}                     the strict check says it wasn't "Hey Bolt" after all
   {"t":"say","wav":"<base64>"}           {"t":"state","s":"listening"|"understanding"|"speaking"|"idle"}
   {"t":"match","id":n,"texts":[...]}     {"t":"matched","id":n,"results":[{"phrase":"..."|"","score":x}]}
   {"t":"say","text":"...","voice":"af_heart"}   natural voice (natural_voice.py, Kokoro)
@@ -92,6 +93,11 @@ class Agent:
 
         from faster_whisper.vad import get_vad_model
         self.vad = get_vad_model()                                             # Silero, part of faster-whisper
+        self.checker = None
+        if wake_path:
+            sys.path.insert(0, str(ROOT))  # -I leaves the script folder off the path
+            from wake_check import WakeCheck
+            self.checker = WakeCheck(self.whisper)
         self.recent: "collections.deque[np.ndarray]" = collections.deque(maxlen=PRE_ROLL)
 
         self.oww = None
@@ -218,6 +224,20 @@ class Agent:
         x = np.pad(x, (max(0, VAD_FRAMES * FRAME - len(x)), 0))
         return float(self.vad(x)[-3:].max()) >= 0.5
 
+    checker = None                                     # WakeCheck; None = believe the wake word model
+
+    def _check(self, sound, answer):
+        """The strict second check, on its own thread while the user is still talking. Fills `answer`."""
+        try:
+            from wake_check import PASS, just_the_phrase
+            t0 = time.perf_counter()
+            score = self.checker.score(just_the_phrase(np.concatenate(sound)))
+            answer["score"], answer["ok"] = score, score >= PASS
+            log(f"wake check: {score:.1f} (needs {PASS}) in {int((time.perf_counter() - t0) * 1000)} ms")
+        except Exception as e:  # noqa: BLE001 - a broken check must never make Bolt deaf
+            log("wake check failed:", e)
+            answer["ok"] = True
+
     def _listen(self, before=()):
         """Waits up to 6 s for speech, then stops after QUIET_S without any (max 12 s). A chime says it's listening.
 
@@ -233,6 +253,7 @@ class Agent:
         dt = FRAME / RATE
         audio = [f.astype(np.float32) / 32768 for f in before]
         talked, speech, quiet, waited = 0, False, 0.0, 0.0
+        checking, answer = None, {}
         has_wake = bool(audio)                         # is "Hey Bolt" still at the start of the recording?
         heard = list(audio)                            # everything, for the voice detector; `audio` loses the quiet parts
         while not self.cancel.is_set():
@@ -242,6 +263,11 @@ class Agent:
                 continue
             x = f.astype(np.float32) / 32768
             audio.append(x); heard.append(x)
+            if checking is None and self.checker and before and len(heard) == len(before) + 2:
+                checking = threading.Thread(target=self._check, args=(list(heard), answer), daemon=True)
+                checking.start()
+            if answer.get("ok") is False:
+                break
             rms = float(np.sqrt(np.mean(x * x)) + 1e-7)
             talking = self._is_speech(heard)
             send(t="level", v=round(min(1.0, rms * 12), 3) if talking else 0.0)
@@ -264,6 +290,12 @@ class Agent:
         with self.lock:
             self.mode = "busy"
         if self.cancel.is_set():
+            self._rest()
+            return
+        if checking:
+            checking.join(20)
+        if answer.get("ok") is False:
+            send(t="notme")
             self._rest()
             return
         if not speech:
