@@ -75,6 +75,19 @@ def log(*a):
 
 
 
+ROOMY_GB = 12        # PCs with less memory than this unload what isn't needed while Bolt only listens for "Hey Bolt"
+REST_AFTER = 120     # seconds
+
+
+def memory_gb() -> float:
+    """The PC's memory. BOLT_TEST_MEMORY_GB pretends, for tests."""
+    if v := os.environ.get("BOLT_TEST_MEMORY_GB"):
+        return float(v)
+    import ctypes
+    kb = ctypes.c_ulonglong(0)
+    return kb.value / 1024 ** 2 if ctypes.windll.kernel32.GetPhysicallyInstalledSystemMemory(ctypes.byref(kb)) and kb.value else 8.0
+
+
 class Agent:
     def __init__(self, wake_path: Path | None, wake_threshold: float):
         self.mode = "wake" if wake_path else "idle"     # idle | wake | listen | busy
@@ -97,7 +110,7 @@ class Agent:
         if wake_path:
             sys.path.insert(0, str(ROOT))  # -I leaves the script folder off the path
             from wake_check import Trigger, WakeCheck
-            self.checker, self.trigger = WakeCheck(self.whisper), Trigger()
+            self.checker, self.trigger = WakeCheck.load(MODELS, self.whisper, max(2, (os.cpu_count() or 4) // 2)), Trigger()
         self.recent: "collections.deque[np.ndarray]" = collections.deque(maxlen=PRE_ROLL)
 
         self.oww = None
@@ -240,6 +253,9 @@ class Agent:
                 self.heard_q.put_nowait(f)
             self.mode, self.maybe = "listen", None
         self.cancel.clear()
+        self.used = time.monotonic()
+        if checked or not before or not self.checker:
+            self.warm_up()                             # otherwise once the check has passed: together they slow each other down
         threading.Thread(target=self._listen, args=(before, checked), daemon=True).start()
 
     def _drain(self):
@@ -258,14 +274,16 @@ class Agent:
     def _check(self, sound, answer):
         """The strict second check, on its own thread while the user is still talking. Fills `answer`."""
         try:
-            from wake_check import PASS, just_the_phrase
+            from wake_check import just_the_phrase
             t0 = time.perf_counter()
             score = self.checker.score(just_the_phrase(np.concatenate(sound)))
-            answer["score"], answer["ok"] = score, score >= PASS
-            log(f"wake check: {score:.1f} (needs {PASS}) in {int((time.perf_counter() - t0) * 1000)} ms")
+            answer["score"], answer["ok"] = score, score >= self.checker.needs
+            log(f"wake check: {score:.1f} (needs {self.checker.needs}) in {int((time.perf_counter() - t0) * 1000)} ms")
         except Exception as e:  # noqa: BLE001 - a broken check must never make Bolt deaf
             log("wake check failed:", e)
             answer["ok"] = True
+        if answer["ok"]:
+            self.warm_up()
 
     def _listen(self, before=(), checked=False):
         """Waits up to 6 s for speech, then stops after QUIET_S without any (max 12 s). A chime says it's listening.
@@ -381,6 +399,48 @@ class Agent:
     # ------------------------------------------------------------------ speaking
     natural = None                       # NaturalVoice once loaded (natural_voice.py)
     natural_loaded = threading.Event()   # set when loading finished, worked or not
+    natural_ok = False                   # its files are there
+    natural_wanted = True                # False once Bolt sends replies made with a Windows voice
+    natural_lock = threading.Lock()
+    used = 0.0                           # when the parts below were last needed
+
+    def warm_up(self):
+        """Loads the natural voice in the background if it isn't loaded: when the user starts talking, so it's ready for the reply."""
+        self.used = time.monotonic()
+        if self.natural_ok and self.natural_wanted and self.natural is None and self.natural_lock.acquire(blocking=False):
+            self.natural_loaded.clear()
+            threading.Thread(target=self.load_natural, daemon=True).start()
+
+    def tidy_up(self):
+        """On a PC with little memory: lets go of the natural voice and the command matcher when Bolt has only been listening
+        for "Hey Bolt" for a while. Both come back when they're needed (about 2 s, while the user talks, and 0.2 s)."""
+        import gc
+        while True:
+            time.sleep(15)
+            if self.mode not in ("wake", "idle") or self.speaking.is_set() or time.monotonic() - self.used < REST_AFTER:
+                continue
+            if (self.natural or self.matcher) and self.natural_lock.acquire(blocking=False):
+                try:
+                    if time.monotonic() - self.used >= REST_AFTER:
+                        self.natural = self.matcher = None
+                        gc.collect()
+                        log("resting: natural voice and command matcher unloaded")
+                finally:
+                    self.natural_lock.release()
+
+    matcher = None
+
+    def match(self, text: str) -> dict:
+        self.used = time.monotonic()
+        m = self.matcher
+        if m is None and (MODELS / "minilm" / "onnx" / "model.onnx").exists():
+            try:
+                sys.path.insert(0, str(ROOT))  # -I leaves the script folder off the path
+                from command_match import Matcher
+                m = self.matcher = Matcher(MODELS / "minilm")
+            except Exception as e:  # noqa: BLE001  - commands still work by exact wording
+                send(t="error", msg=f"meaning matcher off: {e}")
+        return m.match(text) if m else {"phrase": "", "score": 0.0}
 
     def load_natural(self):
         """Loads Kokoro and says one word silently, so the first real reply isn't slow."""
@@ -394,7 +454,9 @@ class Agent:
             log(f"natural voice loaded in {time.perf_counter() - t0:.1f}s")
         except Exception as e:  # noqa: BLE001 - Bolt falls back to a Windows voice
             send(t="error", msg=f"natural voice off: {e}")
+            self.natural_ok = False
         finally:
+            self.natural_lock.release()
             self.natural_loaded.set()
 
     def say(self, wav: bytes | None = None, text: str = "", voice: str = ""):
@@ -417,6 +479,8 @@ class Agent:
         so Bolt can use a Windows voice instead."""
         self.cancel.clear()
         self.speaking.set()
+        self.natural_wanted = wav is None
+        self.warm_up()
         failed = False
         try:
             q: "queue.Queue" = queue.Queue()
@@ -461,6 +525,7 @@ class Agent:
         except Exception as e:  # noqa: BLE001
             send(t="error", msg=f"speaking failed: {e}")
         finally:
+            self.used = time.monotonic()
             self.speaking.clear()
             send(t="level", v=0)
             send(t="spoken", failed=failed) if failed else send(t="spoken")
@@ -493,19 +558,16 @@ def main():
         from natural_voice import available, voices
         natural = available(MODELS / "kokoro")
     send(t="ready", wake=agent.oww is not None, voices=voices(MODELS / "kokoro") if natural else [])
-    if natural:
-        threading.Thread(target=agent.load_natural, daemon=True).start()
-    else:
+    agent.natural_ok = natural
+    if not natural:
         agent.natural_loaded.set()
-    matcher = None
-    match_dir = MODELS / "minilm"
-    if (match_dir / "onnx" / "model.onnx").exists():
-        try:
-            sys.path.insert(0, str(ROOT))  # -I leaves the script folder off the path
-            from command_match import Matcher
-            matcher = Matcher(match_dir)
-        except Exception as e:  # noqa: BLE001  - commands still work by exact wording
-            send(t="error", msg=f"meaning matcher off: {e}")
+    gb = memory_gb()
+    if gb < ROOMY_GB:
+        log(f"{gb:.0f} GB of memory: parts are loaded only while they're needed")
+        threading.Thread(target=agent.tidy_up, daemon=True).start()
+    else:
+        agent.warm_up()
+        agent.match("ready")
 
     for line in sys.stdin:
         try:
@@ -529,7 +591,7 @@ def main():
             texts = [str(x)[:200] for x in msg.get("texts", [])][:8]
             res = []
             for x in texts:
-                r = matcher.match(x) if matcher else {"phrase": "", "score": 0.0}
+                r = agent.match(x)
                 res.append({"phrase": r["phrase"], "score": r["score"]})
             send(t="matched", id=msg.get("id", 0), results=res)
         elif t == "hints":

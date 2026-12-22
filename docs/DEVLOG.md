@@ -859,4 +859,16 @@ Bolt now wakes in two steps, like Siri. The small wake word model is the first l
 
 Each is best where the other is weak, so Bolt now listens with both (`noise_d` became `agent/models/hey_bolt_2.onnx`). In the hard test the pair woke for 100% of normal voices and 81% of all, with no false wakes. The fairer number for a new clear voice is about 81% (38/47).
 
-A smaller check (Whisper base) is about 3 times faster and adds about 146 MB of memory. The hard test now scores it too; Bolt doesn't use it yet.
+A smaller check (Whisper base) is about 3 times faster and adds about 146 MB of memory. On the same hard test (1,800 requests, 22.7 hours of talk), with a pass mark of -10 it woke for 80% against 81%, with no false wakes either, so Bolt now uses it (`models/whisper-base`). Without that folder it falls back to small.en at -12.
+
+### One Bolt for low-end and high-end laptops (2026-12-22)
+
+With less than 12 GB of memory (`ROOMY_GB`), the agent loads the natural voice (330 to 520 MB) and the command matcher (110 MB) only when they're needed, and lets go of them after 2 minutes of only listening for "Hey Bolt". The voice loads once the wake check has passed, while the user is still talking. `BOLT_TEST_MEMORY_GB=8` pretends to be such a PC.
+
+| Memory in use by the agent, wake word on | 8 GB laptop | 12 GB or more |
+|---|---|---|
+| Only listening, after starting | 660 MB | 1,060 MB |
+| Just used | 1,060 to 1,120 MB | 1,060 MB |
+| Back to listening | 760 to 830 MB | 1,080 MB |
+
+Limited to 2 cores and 4 threads of an i5-13450HX: wake check 0.9 to 1.0 s, speech to text 1.8 s for 3 s of sound (2.2 s while the voice loads), voice ready in 2.9 s, a short reply made in 0.6 s. Listening for the wake word takes about 3% of one core. A real low-end laptop has slower cores; none has been tested yet.

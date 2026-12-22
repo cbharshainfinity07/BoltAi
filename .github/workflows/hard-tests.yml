@@ -38,7 +38,6 @@ jobs:
         run: |
           pip install huggingface_hub==2.6.0
           python agent/setup_models.py
-          python -c "from huggingface_hub import snapshot_download as d; d('Systran/faster-whisper-base', local_dir='agent/models/whisper-base')"
           mkdir -p training/piper
           for f in onnx onnx.json; do curl -fL --retry 4 -o "training/piper/en_US-libritts_r-medium.$f" "https://huggingface.co/rhasspy/piper-voices/resolve/main/en/en_US/libritts_r/medium/en_US-libritts_r-medium.$f"; done
 

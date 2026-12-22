@@ -72,16 +72,11 @@ class Listener:
 
     def __init__(self, checker):
         from wake_check import Trigger
-        self.checker, self.sets, self.cache, self.fast = checker, setups(), {}, None
-        if (base := AGENT / "models" / "whisper-base").exists():         # a smaller, faster check being tried out
-            from faster_whisper import WhisperModel
-            from wake_check import WakeCheck
-            Listener.shared = getattr(Listener, "shared", None) or WakeCheck(WhisperModel(str(base), device="cpu", compute_type="int8", cpu_threads=2))
-            self.fast = Listener.shared
+        self.checker, self.sets, self.cache = checker, setups(), {}
         self.trig, self.todo = {n: Trigger() for n in self.sets}, []
 
     def feed(self, k, scores, get):
-        """scores: {model: score} for frame k; get(a, b): frames a to b. Returns [(setup, frame, kind, check score, fast check score)]."""
+        """scores: {model: score} for frame k; get(a, b): frames a to b. Returns [(setup, frame, kind, check score)]."""
         for n, ms in self.sets.items():
             if fired := self.trig[n].feed(max(scores[m] for m in ms)):
                 self.todo.append((n, k, fired))
@@ -94,8 +89,8 @@ class Listener:
                 import bolt_agent as B
                 x = np.concatenate(get(max(0, at + 1 - B.PRE_ROLL), end + 1)).astype(np.float32) / 32768
                 x = just_the_phrase(x)
-                self.cache = {e: v for e, v in self.cache.items() if e > end - 50} | {end: (self.checker.score(x), self.fast.score(x) if self.fast else -99.0)}
-            out.append((n, at, kind, *self.cache[end]))
+                self.cache = {e: v for e, v in self.cache.items() if e > end - 50} | {end: self.checker.score(x)}
+            out.append((n, at, kind, self.cache[end]))
         return out
 
 
@@ -213,7 +208,7 @@ def test_wake(cond, out, count=150):
     out.mkdir(parents=True, exist_ok=True)
     voices, ms, hear, rows = Voices(), models(), listener(), []
     from wake_check import PASS, WakeCheck
-    checker = WakeCheck(hear.whisper)
+    checker = WakeCheck.load(AGENT / "models", hear.whisper, os.cpu_count() or 4)
     oww = wake_model(ms)
     keys = [Path(p).stem for p in ms.values()]
     speakers = np.random.default_rng(5).permutation(voices.count)[:count]
@@ -221,7 +216,6 @@ def test_wake(cond, out, count=150):
         text = SAY[i % len(SAY)]
         a = make(voices, cond, text, sp, 7000 + i)
         fr, peak, first, checks = frames(a), collections.defaultdict(float), None, {}
-        fires = {}
         oww.reset()
         lis = Listener(checker)
         for k, f in enumerate(fr):
@@ -229,16 +223,15 @@ def test_wake(cond, out, count=150):
             now = {name: float(s[key]) for name, key in zip(ms, keys)}
             for name, v in now.items():
                 peak[name] = max(peak[name], v)
-            for name, at, kind, score, fast in lis.feed(k, now, lambda x, y: fr[x:y]):
+            for name, at, kind, score in lis.feed(k, now, lambda x, y: fr[x:y]):
                 checks[name] = max(checks.get(name, -99), score)
-                fires.setdefault(name, []).append((score, fast))
                 if first is None and score >= PASS:
                     first = at
         hit = first
         # hearing is measured on every clip, from where the best model woke or, if none did, right after "Hey Bolt"
         heard = hear(fr, hit if hit is not None else int(2.3 * SR / FRAME))
-        rows.append({"cond": cond, "speaker": int(sp), "say": text, "peak": dict(peak), "check": checks, "fires": fires, "woke": hit is not None, "heard": heard, "score": heard_score(text, heard) if heard else 0.0})
-        if i < 12:
+        rows.append({"cond": cond, "speaker": int(sp), "say": text, "peak": dict(peak), "check": checks, "woke": hit is not None, "heard": heard, "score": heard_score(text, heard) if heard else 0.0})
+        if i < 12 or (cond == "normal" and rows[-1]["score"] < 0.85):      # some to listen to, and what was misheard
             soundfile.write(out / f"{cond}-{i:02d}.flac", a, SR)
         if i % 25 == 24:
             print(f"{i + 1}/{count}: woke {sum(r['woke'] for r in rows)}, heard right {sum(r['score'] >= 0.85 for r in rows)}", flush=True)
@@ -251,9 +244,8 @@ def _talk(args):
     files, texts = args
     ms = models()
     oww, keys, names = wake_model(ms), [Path(p).stem for p in ms.values()], list(ms)
-    from faster_whisper import WhisperModel
     from wake_check import WakeCheck
-    checker = WakeCheck(WhisperModel(str(AGENT / "models" / "whisper-small.en"), device="cpu", compute_type="int8", cpu_threads=1))
+    checker = WakeCheck.load(AGENT / "models", None, 1)
     lis, events, k, ring = Listener(checker), [], -1, collections.deque(maxlen=60)
     for f in files:
         a, sr = soundfile.read(f, dtype="int16")
@@ -263,8 +255,8 @@ def _talk(args):
             k += 1
             s = oww.predict(fr)
             get = lambda x, y: [ring[len(ring) - 1 - (k - i)] for i in range(max(x, k - len(ring) + 1), y)]
-            for n, at, kind, score, fast in lis.feed(k, {n: float(s[key]) for n, key in zip(names, keys)}, get):
-                events.append({"setup": n, "t": round(at * FRAME / SR, 1), "kind": kind, "check": score, "fast": fast, "file": Path(f).stem, "text": texts.get(Path(f).stem, "")})
+            for n, at, kind, score in lis.feed(k, {n: float(s[key]) for n, key in zip(names, keys)}, get):
+                events.append({"setup": n, "t": round(at * FRAME / SR, 1), "kind": kind, "check": score, "file": Path(f).stem, "text": texts.get(Path(f).stem, "")})
     return (k + 1) * FRAME / SR, events
 
 
@@ -339,15 +331,6 @@ def report(root):
     L += ["", "### How strict should the check be?", "", "| Pass mark | " + " | ".join(f"{n}: woke / false wakes per hour" for n in names) + " |", "|---|" + "---|" * len(names)]
     for t in (-98, -16, -14, -13, -12, -11, -10, -9, -8, -7, -6, -5):
         L.append(f"| {t if t > -98 else 'no check'} | " + " | ".join(f"{pct(wakes(rows, n, t), len(rows))} / {false_wakes(n, t) / hours:.2f}" for n in names) + " |")
-    L += ["", "### Could a smaller, faster check do it?", "", "The fast check (Whisper base) decides when it's clear; Bolt's own check only decides the middle.", "",
-          "| Fast check: no below / yes from | Woke, all conditions | Woke, normal voice | False wakes | Own check still needed |", "|---|---|---|---|---|"]
-    n = names[0]
-    mine = [e for e in events if e["setup"] == n]
-    for lo, hi in ((-99, 99), (-18, -4), (-16, -5), (-14, -6), (-12, -6), (-12, -8), (-10, -6), (-10, -10), (-9, -9), (-8, -8), (-7, -7), (-6, -6)):
-        ok = lambda s, f: f >= hi or (f >= lo and s >= PASS)
-        woke = lambda some: sum(any(ok(*x) for x in r["fires"].get(n, [])) for r in some)
-        every = [x[1] for r in rows for x in r["fires"].get(n, [])] + [e["fast"] for e in mine]
-        L.append(f"| {'own check only' if hi == 99 else f'{lo} / {hi}'} | {pct(woke(rows), len(rows))} | {pct(woke(easy), len(easy))} | {sum(ok(e['check'], e['fast']) for e in mine)} in {hours:.1f} h | {pct(sum(lo <= f < hi for f in every), len(every))} |")
     text = "\n".join(L) + "\n"
     (root / "hard-results.md").write_text(text, encoding="utf-8")
     print(text)

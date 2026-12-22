@@ -15,6 +15,7 @@ Check this list before adding anything new.
 | Kokoro-82M v1.0 (int8 ONNX) and its voices | natural spoken replies | Apache-2.0 | hexgrad/Kokoro-82M, onnx-community/Kokoro-82M-v1.0-ONNX |
 | g2p_en checkpoint20 (weights only) | guessing how names are pronounced | Apache-2.0 | Kyubyong/g2p (Kyubyong Park, Jongseok Kim) |
 | Whisper small.en (faster-whisper conversion) | speech to text | MIT | openai/whisper, Systran/faster-whisper-small.en |
+| Whisper base (faster-whisper conversion) | the strict second check on "Hey Bolt" | MIT | openai/whisper, Systran/faster-whisper-base |
 | all-MiniLM-L6-v2 | matching commands by meaning | Apache-2.0 | sentence-transformers |
 | openWakeWord melspectrogram and embedding models | "Hey Bolt" wake word features | Apache-2.0 | dscripka/openWakeWord |
 | spaCy en_core_web_sm 3.8 | sentence grammar for pronunciation | MIT | explosion/spacy-models |

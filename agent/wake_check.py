@@ -1,7 +1,7 @@
 """The strict second check on "Hey Bolt".
 
-The wake word model is tiny and always on, so it has to be easily excited. When it fires, this asks Bolt's speech-to-text
-model one question about the same sound: how likely is it that someone said "Hey Bolt"? (Whisper's own probability of
+The wake word model is tiny and always on, so it has to be easily excited. When it fires, this asks a speech-to-text
+model (Whisper base) one question about the same sound: how likely is it that someone said "Hey Bolt"? (Whisper's own probability of
 those words, not what it would have written.) Real "Hey Bolt"s score far above ordinary talk, even when a soft "l" makes
 Whisper write "Hey Burt". It runs while the user is still talking.
 """
@@ -10,7 +10,7 @@ import numpy as np
 SOUNDS = [" Hey Bolt", " Hey, Bolt", " Hey Bort", " Hey Burt", " Hey board", " A bolt"]     # ways Whisper writes a real one
 
 
-PASS = -12.0       # the check's pass mark, chosen from the hard voice test; see docs/DEVLOG.md
+PASS, PASS_SMALL = -10.0, -12.0      # the check's pass mark with Whisper base, and with small.en; from the hard voice test, see docs/DEVLOG.md
 SURE = 0.5         # the wake word model is sure: open the island at once, and check while the user talks
 MAYBE = 0.02       # it noticed something: check quietly first, and only then open the island
 
@@ -59,6 +59,18 @@ def just_the_phrase(x: np.ndarray) -> np.ndarray:
 
 
 class WakeCheck:
+    @classmethod
+    def load(cls, models, whisper=None, threads=0):
+        """With Whisper base (about 146 MB, 3 times faster), or with Bolt's own small.en if base isn't installed."""
+        if (models / "whisper-base" / "model.bin").exists():
+            from faster_whisper import WhisperModel
+            return cls(WhisperModel(str(models / "whisper-base"), device="cpu", compute_type="int8", cpu_threads=threads))
+        c = cls(whisper)
+        c.needs = PASS_SMALL
+        return c
+
+    needs = PASS
+
     def __init__(self, whisper, frames=3000):
         self.w, tk, self.frames = whisper, whisper.hf_tokenizer, frames
         self.words = [tk.encode(s, add_special_tokens=False).ids for s in SOUNDS]

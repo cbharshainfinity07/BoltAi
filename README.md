@@ -206,7 +206,7 @@ These were typed into Bolt, so they test what it does, not how well it hears.
 **Known limits**
 
 - "Hey Bolt" doesn't always wake: it caught 18 of 32 recordings of one real voice, best when said clearly and close to the mic. You can also press `Ctrl+Alt+Space` (if another app uses it, the tray menu shows the shortcut Bolt picked instead).
-- The voice agent uses about 1.6 GB of memory while it's running.
+- The voice agent uses about 0.7 to 1.2 GB of memory while it's running. On laptops with less than 12 GB it unloads what it isn't using.
 - Groq's free tier covers roughly 40 AI requests a day. Quick commands have no limit.
 - English only. Tested on one Windows 11 laptop so far.
 
