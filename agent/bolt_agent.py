@@ -20,7 +20,7 @@ Shell -> agent                          Agent -> shell
                                                                             available, so Bolt uses a Windows voice
                                           {"t":"error","msg":"..."}
 """
-import base64, collections, io, json, os, queue, sys, threading, time, wave
+import base64, collections, io, json, os, queue, re, sys, threading, time, wave
 from pathlib import Path
 
 import numpy as np
@@ -46,6 +46,14 @@ def _make_chime() -> np.ndarray:
 
 
 CHIME = _make_chime()
+
+
+def without_wake(text: str) -> str:
+    """The recording starts with "Hey Bolt", which speech to text sometimes writes as "Open the Bolt." or "To see Bolt,".
+    Everything up to the first "Bolt" goes, if it's near the start and a request follows."""
+    m = re.match(r"\W*(?:[\w']+\W+){0,6}?bolt\b\W*(?=\w)", text, re.I)
+    return text[m.end():] if m else text
+
 
 _out_lock = threading.Lock()
 _stdout = sys.stdout
@@ -223,6 +231,7 @@ class Agent:
         dt = FRAME / RATE
         audio = [f.astype(np.float32) / 32768 for f in before]
         talked, speech, quiet, waited = 0, False, 0.0, 0.0
+        has_wake = bool(audio)                         # is "Hey Bolt" still at the start of the recording?
         while not self.cancel.is_set():
             try:
                 f = self.heard_q.get(timeout=0.5)
@@ -241,7 +250,7 @@ class Agent:
                 if not speech:
                     waited += dt
                     if quiet >= 0.4:                   # a real pause: "Hey Bolt" is over, keep a short lead-in only
-                        talked, audio = 0, audio[-VAD_FRAMES:]
+                        talked, audio, has_wake = 0, audio[-VAD_FRAMES:], False
             if speech and quiet >= QUIET_S:
                 break
             if not speech and waited >= 6.0:
@@ -263,6 +272,8 @@ class Agent:
         pcm = np.concatenate(audio)
         try:
             text = self.transcribe(pcm)
+            if has_wake:
+                text = without_wake(text)
         except Exception as e:  # noqa: BLE001
             send(t="error", msg=f"speech to text failed: {e}")
             self._rest()

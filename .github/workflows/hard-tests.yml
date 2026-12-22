@@ -1,0 +1,131 @@
+# The hard voice test: 12 bad listening conditions with 150 voices each, and about 21 hours of real people talking,
+# scored against Siri's published numbers (tests/voice/hard_test.py). Open a run to see the tables.
+name: Hard voice tests
+
+on:
+  push:
+    branches: [main]
+    paths: ["agent/bolt_agent.py", "agent/models/hey_bolt.onnx", "tests/voice/hard_test.py", "tests/voice/candidates/**", ".github/workflows/hard-tests.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: hard-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  models:
+    name: Get the models
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+      - id: cache
+        uses: actions/cache@v6
+        with:
+          path: |
+            agent/models
+            training/piper
+          key: hard-${{ hashFiles('agent/setup_models.py', '.github/workflows/hard-tests.yml', 'agent/models/hey_bolt.onnx') }}
+      - if: steps.cache.outputs.cache-hit != 'true'
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - if: steps.cache.outputs.cache-hit != 'true'
+        shell: bash
+        run: |
+          pip install huggingface_hub==2.6.0
+          python agent/setup_models.py
+          mkdir -p training/piper
+          for f in onnx onnx.json; do curl -fL --retry 4 -o "training/piper/en_US-libritts_r-medium.$f" "https://huggingface.co/rhasspy/piper-voices/resolve/main/en/en_US/libritts_r/medium/en_US-libritts_r-medium.$f"; done
+
+  wake:
+    name: ${{ matrix.condition }}
+    needs: models
+    runs-on: windows-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        condition: [normal, soft-l, fast, slow, quiet, child, far, noise, people, music, badmic, worst]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: agent/requirements.txt
+      - uses: actions/cache/restore@v6
+        with:
+          path: |
+            agent/models
+            training/piper
+          key: hard-${{ hashFiles('agent/setup_models.py', '.github/workflows/hard-tests.yml', 'agent/models/hey_bolt.onnx') }}
+          fail-on-cache-miss: true
+      - run: pip install -r agent/requirements.txt piper-tts==1.9.2 soundfile
+      - run: python -I tests/voice/hard_test.py wake ${{ matrix.condition }} results
+      - if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: hard-${{ matrix.condition }}
+          path: results
+          retention-days: 14
+
+  talk:
+    name: Ordinary talk (${{ matrix.set }})
+    needs: models
+    runs-on: windows-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        set: [dev-clean, test-clean, dev-other, test-other]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: agent/requirements.txt
+      - uses: actions/cache/restore@v6
+        with:
+          path: |
+            agent/models
+            training/piper
+          key: hard-${{ hashFiles('agent/setup_models.py', '.github/workflows/hard-tests.yml', 'agent/models/hey_bolt.onnx') }}
+          fail-on-cache-miss: true
+      - run: pip install -r agent/requirements.txt soundfile
+      - run: curl.exe -fL --retry 4 -o talk.tar.gz https://www.openslr.org/resources/12/${{ matrix.set }}.tar.gz
+      - run: Move-Item talk.tar.gz ${{ matrix.set }}.tar.gz; python -I tests/voice/hard_test.py talk ${{ matrix.set }}.tar.gz results
+      - if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: hard-talk-${{ matrix.set }}
+          path: results
+          retention-days: 14
+
+  report:
+    name: Score against Siri
+    needs: [wake, talk]
+    if: ${{ !cancelled() }}
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - run: pip install numpy==2.5.5 scipy==1.18.1
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: hard-*
+          path: results
+          merge-multiple: true
+      - run: python -I tests/voice/hard_test.py report results
+      - uses: actions/upload-artifact@v7
+        with:
+          name: hard-results
+          path: results
+          retention-days: 30

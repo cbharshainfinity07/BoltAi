@@ -808,3 +808,21 @@ Computer voices speak into a **pretend microphone**. With `DevVoiceTests` on, Bo
 - **Sounds** (`tests/voice/spoken.py`): clear, Indian accent with a soft l, fast, quiet, across a room, household noise, music. The voices are ones the wake word never trained on.
 - **On GitHub** the echo, noise and music are generated, because the recorded ones (ESC-50, MIT, FMA) can't be put in the public repo. Scores there and here are not directly comparable.
 - **What it can't show:** how well Bolt hears a real person in a real room. `agent/record_voice.py` and `agent/test_wake.py` are for that.
+
+### What the first cloud runs found (2026-12-22)
+
+- **Words said in one breath with "Hey Bolt" were lost:** heard right 4/24. The listener took the first sound after the wake word as the room's noise level, so someone still talking was "noise". It now keeps the 1.5 s before the wake and finds speech with Silero. Re-test: 23/24. All sounds together: 73/109 to 96/109 heard right once awake.
+- **A side effect, fixed after that run:** the kept "Hey Bolt" was sometimes written as "Open the Bolt." in front of the request. The agent now removes it (`without_wake`).
+- **A soft "l" never woke it** (0/24 with two Indian voices), which is what the new wake words are for.
+
+### The hard test, scored against Siri (`tests/voice/hard_test.py`, `.github/workflows/hard-tests.yml`)
+
+12 conditions with 150 voices each, and about 21 hours of real people reading aloud. Every wake word hears the same sounds.
+
+| Target | Value | Where it's from |
+|---|---|---|
+| Missed wakes | 5.2% | Apple, "Personalized Hey Siri" (2018), its best system |
+| False wakes | 1 a month | the same, on 2,800 hours of audio |
+| Requests understood | 99% | Loup Ventures phone test, July 2018, 800 questions |
+
+Those were other people, sounds and years, so they are targets, not a head-to-head. 21 hours can't prove "1 a month" either: no false wakes at all in 21 hours would only show it's rarer than about one every 7 hours.
