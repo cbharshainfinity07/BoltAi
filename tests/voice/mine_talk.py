@@ -6,7 +6,7 @@ r"""Finds real talk that fools Bolt's waking, to train it better and to choose i
 uses the dev and test speakers, which are other people, so it stays fair. Keeps 2 s sounds: the ones it was most wrong about,
 and some at random.
 """
-import collections, json, os, sys, time
+import collections, json, os, sys, time, types
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
@@ -14,6 +14,8 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path[:0] = [str(ROOT / "agent"), str(ROOT / "tests/voice")]
 import numpy as np
 import soundfile
+
+sys.modules["sounddevice"] = types.ModuleType("sounddevice")          # GitHub's PCs have no microphone, and none is needed
 
 HARD, RANDOM = 900, 450
 
