@@ -861,6 +861,25 @@ Each is best where the other is weak, so Bolt now listens with both (`noise_d` b
 
 A smaller check (Whisper base) is about 3 times faster and adds about 146 MB of memory. On the same hard test (1,800 requests, 22.7 hours of talk), with a pass mark of -10 it woke for 80% against 81%, with no false wakes either, so Bolt now uses it (`models/whisper-base`). Without that folder it falls back to small.en at -12.
 
+**Full hard test with the smaller check and the new listening hints (run 5, 2026-12-22, 1,800 requests, 150 voices, 22.7 hours of talk):**
+
+| | Siri (published) | Run 4 (small.en check) | Run 5 (base check, as shipped) |
+|---|---|---|---|
+| Wakes, normal voice in a quiet room | 94.8% | 100% | 100% |
+| Wakes, all conditions | 94.8% | 81% | 80% |
+| False wakes in 22.7 hours | about 1 a month | 0 | 0 |
+| Island opens, then closes, per hour | - | 2.42 | 2.42 |
+| Hears the request right, normal voice | 99% | 93% | 95% |
+| Hears the request right, all conditions | 99% | 75% | 78% |
+| Loud fan or traffic: wakes | - | 65% | 57% |
+| Other people talking: wakes | - | 17% | 15% |
+| Soft "l": wakes | - | 86% | 94% |
+
+- These voices come from the same generator as part of the training sounds, so the 100% flatters Bolt. About 81% (38/47) is still the fairer figure for a new, clear voice.
+- No false wake in 22.7 hours can't show "one a month": it only shows the rate is likely below about 1 in 7 to 8 hours of talk.
+- With loud noise, the first listener stays silent for 51 of the 65 misses. With other people talking, the strict check refuses 83 of the 128.
+- Weakest requests outside noise: "what's the weather in Hyderabad tomorrow" (68% of words right) and "what time is it" (69%, up from 52%). Next is "make a folder called college notes" (85%); all others are at 97% or more.
+
 ### One Bolt for low-end and high-end laptops (2026-12-22)
 
 With less than 12 GB of memory (`ROOMY_GB`), the agent loads the natural voice (330 to 520 MB) and the command matcher (110 MB) only when they're needed, and lets go of them after 2 minutes of only listening for "Hey Bolt". The voice loads once the wake check has passed, while the user is still talking. `BOLT_TEST_MEMORY_GB=8` pretends to be such a PC.
