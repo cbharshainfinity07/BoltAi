@@ -77,17 +77,10 @@ def log(*a):
 
 
 
-ROOMY_GB = 12        # PCs with less memory than this unload what isn't needed while Bolt only listens for "Hey Bolt"
+sys.path.insert(0, str(ROOT))          # -I leaves the script folder off the path
+from pc import ROOMY_GB, memory_gb  # noqa: E402
+
 REST_AFTER = 120     # seconds
-
-
-def memory_gb() -> float:
-    """The PC's memory. BOLT_TEST_MEMORY_GB pretends, for tests."""
-    if v := os.environ.get("BOLT_TEST_MEMORY_GB"):
-        return float(v)
-    import ctypes
-    kb = ctypes.c_ulonglong(0)
-    return kb.value / 1024 ** 2 if ctypes.windll.kernel32.GetPhysicallyInstalledSystemMemory(ctypes.byref(kb)) and kb.value else 8.0
 
 
 class Agent:
@@ -376,7 +369,33 @@ class Agent:
             return base
         return base + " Play " + ", ".join(self.hints[:12]) + " on Spotify."
 
+    parakeet = None                      # the second speech model (parakeet.py), only on PCs with enough memory
+
+    def load_parakeet(self):
+        """About 700 MB of memory. Without it, Whisper listens alone."""
+        try:
+            from parakeet import Parakeet
+            t0 = time.perf_counter()
+            p = Parakeet(MODELS / "parakeet", min(4, max(2, (os.cpu_count() or 4) // 4)))
+            p.write(p.listen(np.zeros(RATE, np.float32)))          # the first time is slow
+            self.parakeet = p
+            log(f"second speech model loaded in {time.perf_counter() - t0:.1f}s")
+        except Exception as e:  # noqa: BLE001 - only an extra
+            log("second speech model off:", e)
+
     def transcribe(self, pcm: np.ndarray) -> str:
+        """What was said: by both speech models together if there are two, else by Whisper."""
+        if self.parakeet:
+            try:
+                from two_minds import understand
+                text, how = understand(self.whisper, self.parakeet, pcm, self.prompt())
+                log("two models:", how)
+                return text
+            except Exception as e:  # noqa: BLE001
+                log("second speech model failed:", e)
+        return self.whisper_alone(pcm)
+
+    def whisper_alone(self, pcm: np.ndarray) -> str:
         """One greedy-ish pass (no temperature retries), capped length, and Silero VAD so room noise gives "" instead
         of a hallucinated "Bye. Bye." (measured: noise took 21 s and produced exactly that without these)."""
         segs, _ = self.whisper.transcribe(
@@ -576,6 +595,8 @@ def main():
     else:
         agent.warm_up()
         agent.match("ready")
+        if (MODELS / "parakeet" / "encoder-model.int8.onnx").exists():
+            threading.Thread(target=agent.load_parakeet, daemon=True).start()
 
     for line in sys.stdin:
         try:

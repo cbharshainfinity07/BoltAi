@@ -5,6 +5,8 @@ r"""One-time model download for Bolt Voice (run once; everything afterwards work
 Downloads into agent/models:
   whisper-small.en/      faster-whisper speech-to-text (~485 MB)
   whisper-base/          hears "Hey Bolt" through noise, and checks it (~145 MB)
+  parakeet/              NVIDIA Parakeet TDT 0.6B v2, int8 ONNX (~650 MB): a second speech-to-text opinion. Only
+                         downloaded on PCs with 12 GB of memory or more ("--parakeet" gets it anyway)
   oww/                   openWakeWord feature models (~3 MB); the "Hey Bolt" models themselves (hey_bolt*.onnx)
                          are already in models/.
   minilm/                all-MiniLM-L6-v2 sentence model, ONNX (~90 MB): matches commands by meaning
@@ -25,6 +27,15 @@ def whisper_base():
 def whisper():
     from huggingface_hub import snapshot_download
     snapshot_download("Systran/faster-whisper-small.en", local_dir=M / "whisper-small.en")
+
+def parakeet():
+    sys.path.insert(0, str(M.parent))
+    from pc import memory_gb, ROOMY_GB
+    if memory_gb() < ROOMY_GB and "--parakeet" not in sys.argv:
+        return print("  skipped: this PC has less than 12 GB of memory")
+    from huggingface_hub import hf_hub_download
+    for f in ("config.json", "vocab.txt", "decoder_joint-model.int8.onnx", "encoder-model.int8.onnx"):
+        hf_hub_download("istupakov/parakeet-tdt-0.6b-v2-onnx", f, revision="5493f90c6c3e427f793f61f4529a9d4038c54ca6", local_dir=M / "parakeet")
 
 KOKORO_VOICES = ("af_heart", "af_bella", "af_nicole", "af_sky", "am_michael", "bf_emma")
 
@@ -51,7 +62,7 @@ def minilm():
     for f in ("onnx/model.onnx", "tokenizer.json"):
         hf_hub_download("sentence-transformers/all-MiniLM-L6-v2", f, local_dir=M / "minilm")
 
-for name, fn in (("Sentence model (all-MiniLM-L6-v2)", minilm), ("openWakeWord features", oww), ("Kokoro natural voices", kokoro), ("Whisper base", whisper_base), ("Whisper small.en", whisper)):
+for name, fn in (("Sentence model (all-MiniLM-L6-v2)", minilm), ("openWakeWord features", oww), ("Kokoro natural voices", kokoro), ("Whisper base", whisper_base), ("Whisper small.en", whisper), ("Parakeet (second speech model)", parakeet)):
     print("Downloading", name, "...", flush=True)
     fn()
 print("Done:", M)

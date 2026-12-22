@@ -170,6 +170,9 @@ def listener():
     ag = B.Agent.__new__(B.Agent)
     ag.whisper = WhisperModel(str(AGENT / "models" / "whisper-small.en"), device="cpu", compute_type="int8", cpu_threads=os.cpu_count() or 4)
     ag.vad, ag.lock, ag._rest = get_vad_model(), threading.Lock(), lambda: None
+    if os.environ.get("PARAKEET", "1") == "1" and (AGENT / "models" / "parakeet").exists():          # as on a PC with 12 GB or more
+        ag.load_parakeet()
+        assert ag.parakeet, "Parakeet didn't load"
 
     def hear(fr, hit):
         """What Bolt writes down when the wake word fires at frame `hit`."""

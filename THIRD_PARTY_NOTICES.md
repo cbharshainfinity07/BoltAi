@@ -16,6 +16,7 @@ Check this list before adding anything new.
 | g2p_en checkpoint20 (weights only) | guessing how names are pronounced | Apache-2.0 | Kyubyong/g2p (Kyubyong Park, Jongseok Kim) |
 | Whisper small.en (faster-whisper conversion) | speech to text | MIT | openai/whisper, Systran/faster-whisper-small.en |
 | Whisper base (faster-whisper conversion) | hearing "Hey Bolt" through noise, and the strict last check on it | MIT | openai/whisper, Systran/faster-whisper-base |
+| Parakeet TDT 0.6B v2 (int8 ONNX conversion, unmodified) | a second speech to text opinion, on PCs with 12 GB of memory or more | CC BY 4.0 | NVIDIA, nvidia/parakeet-tdt-0.6b-v2; istupakov/parakeet-tdt-0.6b-v2-onnx |
 | all-MiniLM-L6-v2 | matching commands by meaning | Apache-2.0 | sentence-transformers |
 | openWakeWord melspectrogram and embedding models | "Hey Bolt" wake word features | Apache-2.0 | dscripka/openWakeWord |
 | spaCy en_core_web_sm 3.8 | sentence grammar for pronunciation | MIT | explosion/spacy-models |
@@ -33,7 +34,7 @@ and GSAP, with music and sound effects generated in `docs/marketing/bolt-teaser-
 
 | Package | Licence |
 |---|---|
-| faster-whisper, ctranslate2, onnxruntime, sounddevice | MIT |
+| faster-whisper, ctranslate2, onnxruntime, sounddevice, onnx-asr | MIT |
 | openwakeword, tokenizers, huggingface_hub, misaki | Apache-2.0 |
 | spacy and its helpers (thinc, srsly, cymem, preshed, …) | MIT |
 | numpy, scipy, scikit-learn | BSD |

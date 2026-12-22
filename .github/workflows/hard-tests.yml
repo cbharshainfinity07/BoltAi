@@ -5,7 +5,7 @@ name: Hard voice tests
 on:
   push:
     branches: [main]
-    paths: ["agent/bolt_agent.py", "agent/wake_check.py", "agent/ear.py", "agent/follow.py", "agent/second_guess.py", "agent/models/hey_bolt*.onnx", "tests/voice/hard_test.py", ".github/workflows/hard-tests.yml"]
+    paths: ["agent/bolt_agent.py", "agent/wake_check.py", "agent/ear.py", "agent/follow.py", "agent/second_guess.py", "agent/two_minds.py", "agent/parakeet.py", "agent/models/hey_bolt*.onnx", "tests/voice/hard_test.py", ".github/workflows/hard-tests.yml"]
   workflow_dispatch:
 
 permissions:
@@ -37,7 +37,7 @@ jobs:
         shell: bash
         run: |
           pip install huggingface_hub==2.6.0
-          python agent/setup_models.py
+          python agent/setup_models.py --parakeet
           mkdir -p training/piper
           for f in onnx onnx.json; do curl -fL --retry 4 -o "training/piper/en_US-libritts_r-medium.$f" "https://huggingface.co/rhasspy/piper-voices/resolve/main/en/en_US/libritts_r/medium/en_US-libritts_r-medium.$f"; done
 

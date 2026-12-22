@@ -35,7 +35,7 @@ jobs:
         shell: bash
         run: |
           pip install huggingface_hub==2.6.0
-          python agent/setup_models.py
+          python agent/setup_models.py --parakeet
           mkdir -p training/piper
           for f in onnx onnx.json; do curl -fL --retry 4 -o "training/piper/en_US-libritts_r-medium.$f" "https://huggingface.co/rhasspy/piper-voices/resolve/main/en/en_US/libritts_r/medium/en_US-libritts_r-medium.$f"; done
 

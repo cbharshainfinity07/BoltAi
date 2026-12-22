@@ -40,16 +40,26 @@ def similar(text: str, phrases, most=8, least=0.45) -> list[str]:
     return [p for r, p in near[:most] if r >= least]
 
 
-def likelihoods(whisper, pcm: np.ndarray, texts: list[str]) -> list[float]:
+def opinions(whisper, e: np.ndarray, start: list[int], ids: list[list[int]], frames: int) -> list[float]:
+    """Whisper's log chance for each text. Two at a time: with 12 texts and 8 threads, ctranslate2 ends the whole program with a
+    stack overflow (2026-12-22), and more at once isn't faster."""
     import ctranslate2
+    out = []
+    for i in range(0, len(ids), 2):
+        some = ids[i:i + 2]
+        r = whisper.model.align(ctranslate2.StorageView.from_array(np.ascontiguousarray(np.repeat(e, len(some), 0))), start, some, frames)
+        out += [float(np.log(np.asarray(a.text_token_probs)[: len(t)] + 1e-9).sum()) for a, t in zip(r, some)]
+    return out
+
+
+def likelihoods(whisper, pcm: np.ndarray, texts: list[str]) -> list[float]:
     tk = whisper.hf_tokenizer
     start = [tk.token_to_id("<|startoftranscript|>"), tk.token_to_id("<|notimestamps|>")]      # the English-only model
     x = pcm[-30 * 16000:]
     f = whisper.feature_extractor(np.pad(x, (0, 30 * 16000 - len(x))))[:, :3000]
     e = np.asarray(whisper.encode(f))
     ids = [tk.encode(" " + t[:1].upper() + t[1:], add_special_tokens=False).ids for t in texts]
-    r = whisper.model.align(ctranslate2.StorageView.from_array(np.ascontiguousarray(np.repeat(e, len(ids), 0))), start, ids, max(2, len(x) // 160))
-    return [float(np.log(np.asarray(a.text_token_probs)[: len(i)] + 1e-9).sum()) for a, i in zip(r, ids)]
+    return opinions(whisper, e, start, ids, max(2, len(x) // 160))
 
 
 ABOUT = re.compile(r"(.*\b(?:weather|temperature|forecast|rain|raining|time|hot|cold)\b.{0,20}?)\b(in|and|of|at|for|with)\s+(.+)", re.I)
