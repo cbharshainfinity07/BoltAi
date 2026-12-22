@@ -5,8 +5,8 @@ on:
   workflow_dispatch:
     inputs:
       head:
-        description: The second ear to test
-        default: tests/voice/ear/ear.onnx
+        description: Folder with the ear.onnx and notice.onnx to test
+        default: tests/voice/ear
 
 permissions:
   contents: read
@@ -19,14 +19,17 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [clean.100/0000, clean.100/0002, clean.100/0004, clean.100/0006, clean.100/0008, clean.100/0010, clean.100/0012, other.500/0000, other.500/0007, other.500/0014, other.500/0021, other.500/0028, other.500/0035, other.500/0042]
+        part: [clean.100/0001, clean.100/0003, clean.100/0005, clean.100/0007, clean.100/0009, clean.100/0011, clean.100/0013, other.500/0003, other.500/0010, other.500/0017, other.500/0024, other.500/0031, other.500/0038, other.500/0045]
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
-      - run: pip install faster-whisper==1.2.1 onnxruntime soundfile huggingface_hub pyarrow
+      - run: pip install faster-whisper==1.2.1 openwakeword==0.6.0 onnxruntime==1.32.0 scipy scikit-learn soundfile huggingface_hub pyarrow
       - run: python -c "from huggingface_hub import snapshot_download as d; d('Systran/faster-whisper-base', local_dir='agent/models/whisper-base')"
+      - run: |
+          mkdir -p agent/models/oww
+          for f in melspectrogram embedding_model; do curl -fL --retry 4 -o agent/models/oww/$f.onnx https://github.com/dscripka/openWakeWord/releases/download/v0.5.1/$f.onnx; done
       - run: curl -fL --retry 4 -o talk.parquet "https://huggingface.co/datasets/openslr/librispeech_asr/resolve/main/all/train.${{ matrix.part }}.parquet"
       - run: python -I tests/voice/mine_talk.py talk.parquet "${{ inputs.head }}" results "$(echo ${{ matrix.part }} | tr ./ --)"
         env:

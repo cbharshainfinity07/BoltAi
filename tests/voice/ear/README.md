@@ -1,4 +1,5 @@
-# The second ear, while it is being trained
+# The listeners being tried out
 
-`ear.onnx` is the small network `agent/ear.py` puts on top of Whisper base's encoder. Like `agent/models/hey_bolt.onnx`, it is trained
-partly on non-commercial data, so it is **not** under the GPL: it's shared under CC BY-NC-SA 4.0, for non-commercial use only.
+`notice.onnx` (always on) and `ear.onnx` (the second ear, `agent/ear.py`) are what `mine_talk.py` tests on real talk. Like
+`agent/models/hey_bolt.onnx`, they are trained partly on non-commercial data, so they are **not** under the GPL: they are shared
+under CC BY-NC-SA 4.0, for non-commercial use only.

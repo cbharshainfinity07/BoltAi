@@ -4,9 +4,9 @@ r"""One-time model download for Bolt Voice (run once; everything afterwards work
 
 Downloads into agent/models:
   whisper-small.en/      faster-whisper speech-to-text (~485 MB)
-  whisper-base/          the strict second check on "Hey Bolt" (~145 MB)
-  oww/                   openWakeWord feature models (~3 MB); the "Hey Bolt" model itself (hey_bolt.onnx)
-                         comes from the Colab notebook and goes in models/ by hand.
+  whisper-base/          hears "Hey Bolt" through noise, and checks it (~145 MB)
+  oww/                   openWakeWord feature models (~3 MB); the "Hey Bolt" models themselves (hey_bolt*.onnx)
+                         are already in models/.
   minilm/                all-MiniLM-L6-v2 sentence model, ONNX (~90 MB): matches commands by meaning
   kokoro/                Kokoro-82M natural reply voices, int8 ONNX (~89 MB) + 6 voices (~3 MB)
                          + g2p_en's pronunciation guesser for names (~3 MB). Without it Bolt

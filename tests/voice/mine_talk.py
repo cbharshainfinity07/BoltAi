@@ -1,48 +1,51 @@
-r"""Finds real talk that fools Bolt's second ear, to train it better.
+r"""Finds real talk that fools Bolt's waking, to train it better and to choose its marks.
 
-    python -I tests/voice/mine_talk.py <LibriSpeech train .parquet> <head.onnx> <out> <name>
+    python -I tests/voice/mine_talk.py <LibriSpeech train .parquet> <folder with ear.onnx and notice.onnx> <out> <name>
 
 .github/workflows/mine-talk.yml runs it on GitHub's free PCs, on LibriSpeech TRAINING speakers (CC BY 4.0). The hard voice test
 uses the dev and test speakers, which are other people, so it stays fair. Keeps 2 s sounds: the ones it was most wrong about,
 and some at random.
 """
-import json, os, sys, time
+import collections, json, os, sys, time
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(ROOT / "agent"))
+sys.path[:0] = [str(ROOT / "agent"), str(ROOT / "tests/voice")]
 import numpy as np
 import soundfile
 
-HOP, HARD, RANDOM = int(0.24 * 16000), 900, 450
+HARD, RANDOM = 900, 450
 
 
 def look(args):
-    files, head = args
-    from ear import SIZE, Ear
-    from faster_whisper import WhisperModel
-    ear = Ear(WhisperModel(str(ROOT / "agent/models/whisper-base"), device="cpu", compute_type="int8", cpu_threads=1), Path(head))
-    g, out, hours, counts = np.random.default_rng(len(files)), [], 0.0, np.zeros(8, int)
+    """Bolt's whole waking code with its marks wide open: every moment worth a check, with both scores and the sound."""
+    files, d = args
+    import hard_test as H
+    from ear import Ear
+    from wake_check import Waker
+    Waker.YES, Waker.ASK = 99.0, -1.0
+    lis = H.Listener(1)
+    lis.waker.ear = Ear(lis.checker.w, d / "ear.onnx")
+    oww = H.wake_model({"notice": str(d / "notice.onnx")} if (d / "notice.onnx").exists() else H.models())
+    g, out, k, looks, near = np.random.default_rng(len(files)), [], 0, 0, 0
+    ring = collections.deque(maxlen=25)
     for f in files:
-        a = soundfile.read(f, dtype="float32")[0]
-        hours += len(a) / 16000 / 3600
-        ends = list(range(SIZE, len(a), HOP))
-        s = np.concatenate([ear.scores([a[e - SIZE:e] for e in ends[i:i + 16]]) for i in range(0, len(ends), 16)]) if ends else np.zeros(0)
-        counts += [(s > t).sum() for t in (-4, -2, 0, 1, 2, 3, 4, 6)]
-        if len(s):
-            k = int(s.argmax())                              # at most one hard one from each recording
-            out.append((float(s[k]), "hard", (a[ends[k] - SIZE:ends[k]] * 32767).astype(np.int16)))
-        if len(s) and g.random() < 0.4:
-            k = int(g.integers(len(s)))
-            out.append((float(s[k]), "random", (a[ends[k] - SIZE:ends[k]] * 32767).astype(np.int16)))
-        if len(out) > 4000:
-            out = sorted([o for o in out if o[1] == "hard"], key=lambda o: -o[0])[:HARD] + [o for o in out if o[1] == "random"]
-    return hours, counts, out
+        for fr in H.frames(np.concatenate([soundfile.read(f, dtype="int16")[0], np.zeros(8000, np.int16)])):
+            ring.append(fr)
+            k += 1
+            top = float(max(oww.predict(fr).values()))
+            near = Waker.LOOK if top >= Waker.NOTICE else max(0, near - 1)
+            looks += near > 0
+            if e := lis.feed(top, lambda n: list(ring)[-n:]):
+                out.append((e["ear"], e["check"], round(top, 4), "hard", np.concatenate(ring)))
+            elif g.random() < 0.0012 and len(ring) == 25:
+                out.append((-99.0, -99.0, round(top, 4), "random", np.concatenate(ring)))
+    return k * 0.08 / 3600, looks / max(k, 1), out
 
 
 if __name__ == "__main__":
-    parquet, head, out, part = sys.argv[1], sys.argv[2], Path(sys.argv[3]), sys.argv[4]
+    parquet, models, out, part = sys.argv[1], Path(sys.argv[2]).resolve(), Path(sys.argv[3]), sys.argv[4]
     import pyarrow.parquet as pq
     out.mkdir(parents=True, exist_ok=True)
     d, files = out.parent / "talk", []
@@ -54,10 +57,11 @@ if __name__ == "__main__":
             files.append(str(p))
     cpus, t0 = os.cpu_count() or 4, time.time()
     with ProcessPoolExecutor(cpus) as ex:
-        res = list(ex.map(look, [(files[k::cpus], head) for k in range(cpus)]))
-    clips = [c for r in res for c in r[2]]
-    keep = sorted([c for c in clips if c[1] == "hard"], key=lambda c: -c[0])[:HARD] + [c for c in clips if c[1] == "random"][:RANDOM]
-    soundfile.write(out / f"talk-{part}.flac", np.concatenate([c[2] for c in keep]), 16000)
-    hours, counts = sum(r[0] for r in res), sum(r[1] for r in res)
-    (out / f"talk-{part}.json").write_text(json.dumps({"hours": hours, "above": counts.tolist(), "clips": [[c[0], c[1]] for c in keep]}))
-    print(f"{hours:.2f} hours in {time.time() - t0:.0f} s; 2 s sounds scoring above -4, -2, 0, 1, 2, 3, 4, 6: {counts.tolist()}")
+        res = list(ex.map(look, [(files[k::cpus], models) for k in range(cpus)]))
+    hours, clips = sum(r[0] for r in res), [c for r in res for c in r[2]]
+    hard = sorted([c for c in clips if c[3] == "hard"], key=lambda c: -c[0])
+    keep = [c for c in hard if len(c[4]) == 32000][:HARD] + [c for c in clips if c[3] == "random"][:RANDOM]
+    soundfile.write(out / f"talk-{part}.flac", np.concatenate([c[4] for c in keep]), 16000)
+    looks = float(np.mean([r[1] for r in res]))
+    (out / f"talk-{part}.json").write_text(json.dumps({"hours": hours, "looking": looks, "events": [c[:3] for c in hard], "clips": [[c[0], c[3]] for c in keep]}))
+    print(f"{hours:.2f} hours in {time.time() - t0:.0f} s; looking {looks:.1%} of the time; {len(hard)} moments; ear above 1, 2, 3, 4: {[sum(c[0] > m for c in hard) for m in (1, 2, 3, 4)]}")

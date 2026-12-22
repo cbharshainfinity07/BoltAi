@@ -9,7 +9,6 @@ Nothing leaves the machine: no network access is used after setup_models.py has 
 Shell -> agent                          Agent -> shell
   {"t":"listen"}                          {"t":"ready","wake":bool,"voices":[...]}  natural voices installed
   {"t":"cancel"}                          {"t":"wake"}                      wake word heard
-                                          {"t":"notme"}                     the strict check says it wasn't "Hey Bolt" after all
   {"t":"say","wav":"<base64>"}           {"t":"state","s":"listening"|"understanding"|"speaking"|"idle"}
   {"t":"match","id":n,"texts":[...]}     {"t":"matched","id":n,"results":[{"phrase":"..."|"","score":x}]}
   {"t":"say","text":"...","voice":"af_heart"}   natural voice (natural_voice.py, Kokoro)
@@ -34,6 +33,8 @@ FRAME = 1280                      # 80 ms, what openWakeWord expects
 PRE_ROLL = 19                     # frames kept from before the wake (1.5 s): "Hey Bolt" and words said straight after it
 VAD_FRAMES = 12                   # the voice detector looks at the last 0.96 s, so it has some context
 QUIET_S = 0.7                     # this much silence means the user has finished
+NOISY_DB = 28.0                   # "Hey Bolt" less than this much louder than the room: follow the user's voice (follow.py)
+NOISY_QUIET_S = 0.65              # the same in a noisy room, where only the user's own voice counts
 
 
 def _make_chime() -> np.ndarray:
@@ -54,6 +55,7 @@ def without_wake(text: str) -> str:
     Everything up to the first "Bolt" goes, if it's near the start and a request follows. So does a short "Hey bot." or
     "He bought." at the very start: a soft "l" is often written that way."""
     m = (re.match(r"\W*(?:[\w']+\W+){0,6}?bolt\b\W*(?=\w)", text, re.I)
+         or re.match(r"\W*(?:tables?|people)\b\W*(?=\w)", text, re.I)         # "Hey Bolt" in noise
          or re.match(r"\W*(?:hey|he|hi|high|hay|heh)\b\W+\w+\s*[.,!?]+\s*(?=\w+\W+\w)", text, re.I))
     return text[m.end():] if m else text
 
@@ -89,14 +91,13 @@ def memory_gb() -> float:
 
 
 class Agent:
-    def __init__(self, wake_path: Path | None, wake_threshold: float):
+    def __init__(self, wake_path: Path | None):
         self.mode = "wake" if wake_path else "idle"     # idle | wake | listen | busy
         self.frames: "queue.Queue[np.ndarray]" = queue.Queue(maxsize=200)     # mic -> audio loop
         self.heard_q: "queue.Queue[np.ndarray]" = queue.Queue(maxsize=400)    # audio loop -> listener
         self.cancel = threading.Event()
         self.speaking = threading.Event()
         self.lock = threading.Lock()
-        self.wake_threshold = wake_threshold
 
         t0 = time.perf_counter()
         from faster_whisper import WhisperModel
@@ -106,18 +107,20 @@ class Agent:
 
         from faster_whisper.vad import get_vad_model
         self.vad = get_vad_model()                                             # Silero, part of faster-whisper
-        self.checker = None
+        sys.path.insert(0, str(ROOT))                  # -I leaves the script folder off the path
         if wake_path:
-            sys.path.insert(0, str(ROOT))  # -I leaves the script folder off the path
-            from wake_check import Trigger, WakeCheck
-            self.checker, self.trigger = WakeCheck.load(MODELS, self.whisper, max(2, (os.cpu_count() or 4) // 2)), Trigger()
-        self.recent: "collections.deque[np.ndarray]" = collections.deque(maxlen=PRE_ROLL)
+            from ear import Ear
+            from follow import Follower
+            from wake_check import WakeCheck, Waker
+            self.checker = WakeCheck.load(MODELS, max(2, (os.cpu_count() or 4) // 2))
+            ear = Ear(self.checker.w, MODELS / "hey_bolt_ear.onnx")
+            self.waker, self.follower = Waker(ear), Follower(ear, MODELS / "hey_bolt_follow.onnx")
+        self.recent: "collections.deque[np.ndarray]" = collections.deque(maxlen=25)      # 2 s
 
         self.oww = None
         if wake_path:
             from openwakeword.model import Model
-            second = wake_path.with_name("hey_bolt_2.onnx")            # trained on other ways of saying it; both listen
-            self.oww = Model(wakeword_models=[str(p) for p in (wake_path, second) if p.exists()], inference_framework="onnx",
+            self.oww = Model(wakeword_models=[str(wake_path)], inference_framework="onnx",
                              melspec_model_path=str(MODELS / "oww" / "melspectrogram.onnx"),
                              embedding_model_path=str(MODELS / "oww" / "embedding_model.onnx"))
             log("wake word model loaded:", wake_path.name)
@@ -184,67 +187,66 @@ class Agent:
                 try: self.heard_q.put_nowait(f)
                 except queue.Full: pass
             elif self.mode == "wake" and self.oww is not None:
-                self.recent.append(f)
-                scores = self.oww.predict(f)
-                top = float(max(scores.values(), default=0))
-                self._diag(f, top)
-                fired = self.trigger.feed(top)
-                if self.maybe:                         # a quiet check is running: keep what's being said
-                    self.maybe["after"].append(f)
-                    if fired:
-                        self.maybe["again"] = (fired, list(self.recent))
-                    if "ok" not in self.maybe["answer"]:
-                        continue
-                    was, self.maybe = self.maybe, None
-                    if was["answer"]["ok"]:
-                        self._wake(was["before"], was["after"], checked=True)
-                        continue
-                    if "again" not in was:
-                        continue
-                    fired, before = was["again"]
+                top = float(max(self.oww.predict(f).values(), default=0))
+                self._diag(f)
+                self._wake_frame(f, top)
+
+    def _wake_frame(self, f, top):
+        """One frame while waiting for "Hey Bolt". A "maybe" is checked quietly while the sound since then is kept."""
+        self.recent.append(f)
+        if self.maybe:
+            self.maybe["after"].append((f, top))
+            if "ok" not in self.maybe["answer"]:
+                return
+            was, self.maybe = self.maybe, None
+            if was["answer"]["ok"]:
+                self._wake(was["before"], [x for x, _ in was["after"]])
+                return
+            self.recent = collections.deque(was["recent"], maxlen=self.recent.maxlen)
+            for x, t in was["after"]:                  # it wasn't, but it may have been said since
+                if self.mode == "wake":
+                    self._wake_frame(x, t)
                 else:
-                    before = list(self.recent)
-                if fired:
-                    log("wake word", fired, {k: round(float(v), 2) for k, v in scores.items()})
-                if fired == "sure":
-                    self._wake(before)
-                elif fired == "maybe":
-                    self.maybe = {"before": before, "after": [], "answer": {}}
-                    threading.Thread(target=self._check, args=(before, self.maybe["answer"]), daemon=True).start()
+                    self.heard_q.put_nowait(x)
+            return
+        fired, ear = self.waker.feed(top, lambda: np.concatenate(self.recent).astype(np.float32) / 32768)
+        if not fired:
+            return
+        log(f"wake word: {fired} (ear {ear:.1f}, first listener {top:.3f})")
+        before = list(self.recent)[-PRE_ROLL:]
+        if fired == "sure":
+            self._wake(before)
+        else:
+            self.maybe = {"before": before, "recent": list(self.recent), "after": [], "answer": {}}
+            threading.Thread(target=self._check, args=(before, ear, self.maybe["answer"]), daemon=True).start()
 
     maybe = None
 
-    def _wake(self, before, after=(), checked=False):
+    def _wake(self, before, after=()):
         self.oww.reset()
+        self.waker.reset()
         if self.speaking.is_set():
             self.cancel.set()                          # "Hey Bolt" while it talks: stop talking
         send(t="wake")
-        self.start_listening(before, after, checked)
+        self.start_listening(before, after)
         self.recent.clear()
 
-    _d_t, _d_rms, _d_near, _d_near_t = 0.0, 0.0, 0.0, 0.0
+    _d_t, _d_rms = 0.0, 0.0
 
-    def _diag(self, f, top):
-        """Diagnostics only: near misses (score 0.03+) and a once-a-minute mic level, so a wake word
-        that never fires can be told apart from a microphone that sends nothing."""
+    def _diag(self, f):
+        """Diagnostics only: a once-a-minute mic level, so a wake word that never fires can be told apart from a microphone
+        that sends nothing."""
         now = time.monotonic()
-        rms = float(np.sqrt(np.mean((f.astype(np.float32) / 32768) ** 2)))
-        self._d_rms = max(self._d_rms, rms)
-        if top >= 0.03:
-            self._d_near = max(self._d_near, top); self._d_near_t = now
-        elif self._d_near and now - self._d_near_t > 1.0:
-            if self._d_near < self.wake_threshold:
-                log(f"wake near miss: peak score {self._d_near:.2f} (needs {self.wake_threshold})")
-            self._d_near = 0.0
+        self._d_rms = max(self._d_rms, float(np.sqrt(np.mean((f.astype(np.float32) / 32768) ** 2))))
         if now - self._d_t >= 60:
             if self._d_t:
                 log(f"wake check: listening, loudest mic level in last minute {self._d_rms:.3f}")
             self._d_t, self._d_rms = now, 0.0
 
     # ------------------------------------------------------------------ listening
-    def start_listening(self, before=(), after=(), checked=False):
+    def start_listening(self, before=(), after=()):
         """before: the sound just before the wake word fired, so "Hey Bolt what time is it" in one breath is whole.
-        after: what was said since, while a quiet check ran. checked: that check already passed."""
+        after: what was said since, while a quiet check ran."""
         with self.lock:
             if self.mode == "listen":
                 return
@@ -254,9 +256,8 @@ class Agent:
             self.mode, self.maybe = "listen", None
         self.cancel.clear()
         self.used = time.monotonic()
-        if checked or not before or not self.checker:
-            self.warm_up()                             # otherwise once the check has passed: together they slow each other down
-        threading.Thread(target=self._listen, args=(before, checked), daemon=True).start()
+        self.warm_up()
+        threading.Thread(target=self._listen, args=(before,), daemon=True).start()
 
     def _drain(self):
         while not self.heard_q.empty():
@@ -269,23 +270,20 @@ class Agent:
         x = np.pad(x, (max(0, VAD_FRAMES * FRAME - len(x)), 0))
         return float(self.vad(x)[-3:].max()) >= 0.5
 
-    checker = None                                     # WakeCheck; None = believe the wake word model
-
-    def _check(self, sound, answer):
-        """The strict second check, on its own thread while the user is still talking. Fills `answer`."""
+    follower = None                                    # Follower: tells the user's voice from others' (follow.py)
+    def _check(self, sound, ear, answer):
+        """The strict check of a "maybe", on its own thread. Fills `answer`."""
         try:
             from wake_check import just_the_phrase
             t0 = time.perf_counter()
-            score = self.checker.score(just_the_phrase(np.concatenate(sound)))
-            answer["score"], answer["ok"] = score, score >= self.checker.needs
-            log(f"wake check: {score:.1f} (needs {self.checker.needs}) in {int((time.perf_counter() - t0) * 1000)} ms")
+            score = self.checker.score(just_the_phrase(np.concatenate(sound).astype(np.float32) / 32768))
+            answer["ok"] = self.waker.passes(ear, score)
+            log(f"wake check: {score:.1f} with ear {ear:.1f}: {'yes' if answer['ok'] else 'no'}, in {int((time.perf_counter() - t0) * 1000)} ms")
         except Exception as e:  # noqa: BLE001 - a broken check must never make Bolt deaf
             log("wake check failed:", e)
             answer["ok"] = True
-        if answer["ok"]:
-            self.warm_up()
 
-    def _listen(self, before=(), checked=False):
+    def _listen(self, before=()):
         """Waits up to 6 s for speech, then stops after QUIET_S without any (max 12 s). A chime says it's listening.
 
         Speech is found by a voice detector, not loudness. Until 2026-12-22 the first sound after the wake word was
@@ -300,9 +298,11 @@ class Agent:
         dt = FRAME / RATE
         audio = [f.astype(np.float32) / 32768 for f in before]
         talked, speech, quiet, waited = 0, False, 0.0, 0.0
-        checking, answer = None, {}
         has_wake = bool(audio)                         # is "Hey Bolt" still at the start of the recording?
         heard = list(audio)                            # everything, for the voice detector; `audio` loses the quiet parts
+        follow, end = None, 0                          # end: how much of `audio` the user had said when last heard
+        if self.follower and has_wake and self.follower.start(np.concatenate(audio)) < NOISY_DB:
+            follow, audio = self.follower, audio[-11:]      # a noisy room: keep "Hey Bolt" itself, not what others said before it
         while not self.cancel.is_set():
             try:
                 f = self.heard_q.get(timeout=0.5)
@@ -310,16 +310,11 @@ class Agent:
                 continue
             x = f.astype(np.float32) / 32768
             audio.append(x); heard.append(x)
-            if checking is None and self.checker and before and not checked and len(heard) == len(before) + 2:
-                checking = threading.Thread(target=self._check, args=(list(heard), answer), daemon=True)
-                checking.start()
-            if answer.get("ok") is False:
-                break
             rms = float(np.sqrt(np.mean(x * x)) + 1e-7)
-            talking = self._is_speech(heard)
+            talking = self._is_speech(heard) and (follow is None or follow.talking(np.concatenate(heard[-25:])) >= 0.3)
             send(t="level", v=round(min(1.0, rms * 12), 3) if talking else 0.0)
             if talking:
-                talked, quiet = talked + 1, 0.0
+                talked, quiet, end = talked + 1, 0.0, len(audio)
                 speech = speech or talked >= 3         # 0.24 s: longer than the end of "Bolt" itself
             else:
                 quiet += dt
@@ -327,7 +322,7 @@ class Agent:
                     waited += dt
                     if quiet >= 0.4:                   # a real pause: "Hey Bolt" is over, keep a short lead-in only
                         talked, audio, has_wake = 0, audio[-4:], False      # 4 frames: all quiet, no "Bolt" left in it
-            if speech and quiet >= QUIET_S:
+            if speech and quiet >= (QUIET_S if follow is None else NOISY_QUIET_S):
                 break
             if not speech and waited >= 6.0:
                 break
@@ -339,23 +334,20 @@ class Agent:
         if self.cancel.is_set():
             self._rest()
             return
-        if checking:
-            checking.join(20)
-        if answer.get("ok") is False:
-            send(t="notme")
-            self._rest()
-            return
         if not speech:
             send(t="heard", text="", ms=0)
             self._rest()
             return
         send(t="state", s="understanding")
         t0 = time.perf_counter()
+        if follow and speech:
+            audio = audio[: end + 3]                   # others may still be talking
         pcm = np.concatenate(audio)
         try:
             text = self.transcribe(pcm)
             if has_wake:
                 text = without_wake(text)
+            text = self.known_command(pcm, text)
         except Exception as e:  # noqa: BLE001
             send(t="error", msg=f"speech to text failed: {e}")
             self._rest()
@@ -391,6 +383,18 @@ class Agent:
             initial_prompt=self.prompt())
         parts = [s.text.strip() for s in segs if s.no_speech_prob < 0.6]
         return " ".join(parts).strip()
+
+    def known_command(self, pcm: np.ndarray, text: str) -> str:
+        """The known command that was more likely said, if the text is a near miss of one ("But I miss it" for "What time is it")."""
+        try:
+            from second_guess import second_guess
+            better = second_guess(self.whisper, pcm, text)
+            if better != text:
+                log(f"second look: {text!r} was more likely {better!r}")
+            return better
+        except Exception as e:  # noqa: BLE001 - only an extra: what was heard still counts
+            log("second look failed:", e)
+            return text
 
     def _rest(self):
         with self.lock:
@@ -543,11 +547,8 @@ class Agent:
 def main():
     wake = MODELS / "hey_bolt.onnx"
     use_wake = "--wake" in sys.argv and wake.exists()
-    thr = 0.2
-    if "--threshold" in sys.argv:
-        thr = float(sys.argv[sys.argv.index("--threshold") + 1])
     try:
-        agent = Agent(wake if use_wake else None, thr)
+        agent = Agent(wake if use_wake else None)
     except Exception as e:  # noqa: BLE001
         send(t="error", msg=f"could not start: {e}")
         return 1

@@ -5,7 +5,7 @@ name: Hard voice tests
 on:
   push:
     branches: [main]
-    paths: ["agent/bolt_agent.py", "agent/wake_check.py", "agent/models/hey_bolt*.onnx", "tests/voice/hard_test.py", "tests/voice/candidates/**", ".github/workflows/hard-tests.yml"]
+    paths: ["agent/bolt_agent.py", "agent/wake_check.py", "agent/ear.py", "agent/follow.py", "agent/second_guess.py", "agent/models/hey_bolt*.onnx", "tests/voice/hard_test.py", ".github/workflows/hard-tests.yml"]
   workflow_dispatch:
 
 permissions:
@@ -28,7 +28,7 @@ jobs:
           path: |
             agent/models
             training/piper
-          key: hard-${{ hashFiles('agent/setup_models.py', '.github/workflows/hard-tests.yml', 'agent/models/hey_bolt.onnx', 'agent/models/hey_bolt_2.onnx') }}
+          key: hard-${{ hashFiles('agent/setup_models.py', '.github/workflows/hard-tests.yml', 'agent/models/hey_bolt*.onnx') }}
       - if: steps.cache.outputs.cache-hit != 'true'
         uses: actions/setup-python@v7
         with:
@@ -62,7 +62,7 @@ jobs:
           path: |
             agent/models
             training/piper
-          key: hard-${{ hashFiles('agent/setup_models.py', '.github/workflows/hard-tests.yml', 'agent/models/hey_bolt.onnx', 'agent/models/hey_bolt_2.onnx') }}
+          key: hard-${{ hashFiles('agent/setup_models.py', '.github/workflows/hard-tests.yml', 'agent/models/hey_bolt*.onnx') }}
           fail-on-cache-miss: true
       - run: pip install -r agent/requirements.txt piper-tts==1.9.2 soundfile
       - run: python -I tests/voice/hard_test.py wake ${{ matrix.condition }} results
@@ -94,7 +94,7 @@ jobs:
           path: |
             agent/models
             training/piper
-          key: hard-${{ hashFiles('agent/setup_models.py', '.github/workflows/hard-tests.yml', 'agent/models/hey_bolt.onnx', 'agent/models/hey_bolt_2.onnx') }}
+          key: hard-${{ hashFiles('agent/setup_models.py', '.github/workflows/hard-tests.yml', 'agent/models/hey_bolt*.onnx') }}
           fail-on-cache-miss: true
       - run: pip install -r agent/requirements.txt soundfile
       - run: curl.exe -fL --retry 4 -o talk.tar.gz https://www.openslr.org/resources/12/${{ matrix.set }}.tar.gz

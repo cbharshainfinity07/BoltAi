@@ -11,6 +11,8 @@ __pycache__/
 venv/
 agent/models/*
 !agent/models/hey_bolt.onnx
+!agent/models/hey_bolt_ear.onnx
+!agent/models/hey_bolt_follow.onnx
 
 # private: real voice recordings and test logs
 agent/voice/

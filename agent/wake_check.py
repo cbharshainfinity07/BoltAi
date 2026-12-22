@@ -1,41 +1,55 @@
-"""The strict second check on "Hey Bolt".
+"""How Bolt decides that someone said "Hey Bolt".
 
-The wake word model is tiny and always on, so it has to be easily excited. When it fires, this asks a speech-to-text
-model (Whisper base) one question about the same sound: how likely is it that someone said "Hey Bolt"? (Whisper's own probability of
-those words, not what it would have written.) Real "Hey Bolt"s score far above ordinary talk, even when a soft "l" makes
-Whisper write "Hey Burt". It runs while the user is still talking.
+Three listeners, each stricter than the last: the first one (hey_bolt.onnx, tiny, always on, easily excited), the second ear (ear.py, 11 ms,
+hears through noise), and for the doubtful ones a question to Whisper base about the same sound: how likely is it that someone said
+"Hey Bolt"? (Whisper's own probability of those words, not what it would have written.) Nothing shows on screen until it's decided.
 """
 import numpy as np
 
 SOUNDS = [" Hey Bolt", " Hey, Bolt", " Hey Bort", " Hey Burt", " Hey board", " A bolt"]     # ways Whisper writes a real one
 
 
-PASS, PASS_SMALL = -10.0, -12.0      # the check's pass mark with Whisper base, and with small.en; from the hard voice test, see docs/DEVLOG.md
-SURE = 0.5         # the wake word model is sure: open the island at once, and check while the user talks
-MAYBE = 0.02       # it noticed something: check quietly first, and only then open the island
+class Waker:
+    """Decides, 12.5 times a second, whether "Hey Bolt" was just said. The hard voice test runs this same code.
 
+    1. The first listener, a tiny model, listens all the time. It is there to miss nothing, so it's often wrong (4 to 9% of
+       ordinary talk); from NOTICE on the second ear has a look (11 ms).
+    2. The second ear (ear.py) decides: at least YES = "sure"; between ASK and YES = "maybe"; less = nothing happens.
+    3. A "maybe" goes to the strict check. The surer the ear, the less the check has to find (`passes`)."""
 
-class Trigger:
-    """Turns the wake word models' scores, one frame (80 ms) at a time, into "sure", "maybe" or nothing."""
+    NOTICE = 0.3
+    YES, ASK, TOGETHER = 4.0, 0.5, -10.0
+    LOOK, SETTLE = 9, 2                    # frames to keep looking after a reaction; frames without a better score before deciding
 
-    def __init__(self, maybe=MAYBE):
-        self.maybe, self.since, self.rest = maybe, None, 0
+    def __init__(self, ear):
+        self.ear = ear
+        self.reset()
 
-    def feed(self, top: float) -> str:
+    def reset(self):
+        self.near, self.rest, self.best, self.since = 0, 12, -99.0, 0
+
+    def feed(self, top: float, sound) -> tuple[str, float]:
+        """top: the wake word models' best score for this frame; sound(): the last 2 seconds. Returns ("sure" | "maybe" | "", ear score)."""
+        self.near = self.LOOK if top >= self.NOTICE else max(0, self.near - 1)
         if self.rest:
             self.rest -= 1
-            return ""
-        if top >= SURE:
-            self.since, self.rest = None, 12
-            return "sure"
-        if self.since is None:
-            self.since = 0 if top >= self.maybe else None
-            return ""
-        self.since += 1
-        if self.since < 3:                     # 0.24 s more: the score often starts to rise before "Bolt" is finished
-            return ""
-        self.since, self.rest = None, 6
-        return "maybe"
+            return "", -99.0
+        s = float(self.ear.scores([sound()])[0]) if self.near else -99.0
+        if s >= self.YES:
+            self.rest, self.best = 12, -99.0
+            return "sure", s
+        if s > self.best and s >= self.ASK:
+            self.best, self.since = s, 0
+        elif self.best > -99:
+            self.since += 1
+            if self.since >= self.SETTLE:                                       # it was surest a moment ago: decide on that
+                best, self.best, self.rest = self.best, -99.0, 3
+                return "maybe", best
+        return "", s
+
+    @classmethod
+    def passes(cls, ear: float, check: float) -> bool:
+        return ear >= cls.YES or check + ear >= cls.TOGETHER
 
 
 def just_the_phrase(x: np.ndarray) -> np.ndarray:
@@ -60,16 +74,10 @@ def just_the_phrase(x: np.ndarray) -> np.ndarray:
 
 class WakeCheck:
     @classmethod
-    def load(cls, models, whisper=None, threads=0):
-        """With Whisper base (about 146 MB, 3 times faster), or with Bolt's own small.en if base isn't installed."""
-        if (models / "whisper-base" / "model.bin").exists():
-            from faster_whisper import WhisperModel
-            return cls(WhisperModel(str(models / "whisper-base"), device="cpu", compute_type="int8", cpu_threads=threads))
-        c = cls(whisper)
-        c.needs = PASS_SMALL
-        return c
-
-    needs = PASS
+    def load(cls, models, threads=0):
+        """With Whisper base: about 146 MB, and 3 times faster than Bolt's own small.en."""
+        from faster_whisper import WhisperModel
+        return cls(WhisperModel(str(models / "whisper-base"), device="cpu", compute_type="int8", cpu_threads=threads))
 
     def __init__(self, whisper, frames=3000):
         self.w, tk, self.frames = whisper, whisper.hf_tokenizer, frames

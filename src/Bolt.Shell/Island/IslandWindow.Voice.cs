@@ -143,13 +143,6 @@ public sealed partial class IslandWindow
             BeginSession();
             ShowAi(IslandStateId.AiWake, "Bolt");
         };
-        a.FalseWake += () =>
-        {
-            if (!_ai || _content.Id is not (IslandStateId.AiWake or IslandStateId.AiListening or IslandStateId.AiUnderstanding)) return;
-            Log.Information("Voice: not Hey Bolt after all, closing quietly");
-            _session++;
-            EndVoice();
-        };
         a.StateChanged += s =>
         {
             if (!_ai) return;

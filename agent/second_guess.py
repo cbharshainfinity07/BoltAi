@@ -1,0 +1,91 @@
+"""A second look at a short request that speech to text wrote as something odd.
+
+"What time is it" came back as "But I miss it" or "Then I miss it" for about a third of the voices in the hard voice test. This
+takes the commands Bolt knows (command_match.py) that look a little like what was written, and asks the same speech model how
+likely each of them is in that sound. A real one scores about -3 to -7 (log probability), a wrong one -12 or worse; what was
+written has to be nearly beaten too. It takes about as long as writing the text, so it runs only when the text doesn't start the
+way requests do ("open", "what", "set"...) and a known command looks similar.
+"""
+import difflib, re
+from pathlib import Path
+
+import numpy as np
+
+LIKELY = -9.0        # a known command must be at least this likely in the sound
+CLOSE = 6.0          # and at most this much less likely than what was written: Bolt hears commands far more often than odd remarks
+PER_LETTER = 0.45    # the same for a city, for each letter of its name: an unknown village must not become a big city
+USUAL = set("""open close play pause stop start set turn make create put move rename copy delete remove send search find show tell remind
+take lock mute unmute skip next previous go switch translate call add cancel what what's whats who who's how how's where when why which is are
+can could will would please don't do does write read type press click scroll undo save download convert calculate volume brightness
+restart shut sleep connect disconnect minimize maximize hide resume give check run launch quit exit increase decrease raise lower""".split())
+
+
+def _letters(s: str) -> str:
+    return re.sub(r"[^a-z0-9]", "", s.lower())
+
+
+def known() -> list[str]:
+    from command_match import CATALOG
+    return sorted({p for main, others in CATALOG.items() for p in (main, *others)})
+
+
+def similar(text: str, phrases, most=8, least=0.45) -> list[str]:
+    """Known commands whose letters look a bit like the text; none if it is a known command, or long."""
+    t = _letters(text)
+    if not t or len(text.split()) > 7 or text.lower().split()[0].strip(".,!?") in USUAL or any(_letters(p) == t for p in phrases):
+        return []
+    near = sorted(((difflib.SequenceMatcher(None, t, _letters(p)).ratio(), p) for p in phrases), reverse=True)
+    return [p for r, p in near[:most] if r >= least]
+
+
+def likelihoods(whisper, pcm: np.ndarray, texts: list[str]) -> list[float]:
+    import ctranslate2
+    tk = whisper.hf_tokenizer
+    start = [tk.token_to_id("<|startoftranscript|>"), tk.token_to_id("<|notimestamps|>")]      # the English-only model
+    x = pcm[-30 * 16000:]
+    f = whisper.feature_extractor(np.pad(x, (0, 30 * 16000 - len(x))))[:, :3000]
+    e = np.asarray(whisper.encode(f))
+    ids = [tk.encode(" " + t[:1].upper() + t[1:], add_special_tokens=False).ids for t in texts]
+    r = whisper.model.align(ctranslate2.StorageView.from_array(np.ascontiguousarray(np.repeat(e, len(ids), 0))), start, ids, max(2, len(x) // 160))
+    return [float(np.log(np.asarray(a.text_token_probs)[: len(i)] + 1e-9).sum()) for a, i in zip(r, ids)]
+
+
+ABOUT = re.compile(r"(.*\b(?:weather|temperature|forecast|rain|raining|time|hot|cold)\b.{0,20}?)\b(in|and|of|at|for|with)\s+(.+)", re.I)
+WHEN = re.compile(r"[\s,.]*\b(right now|now|today|tonight|tomorrow|this week|this weekend|next week|outside)\W*$", re.I)
+
+
+def places() -> list[str]:
+    lines = Path(__file__).with_name("places.txt").read_text(encoding="utf-8").splitlines()
+    return [p.strip() for line in lines if not line.startswith("#") for p in line.split(",") if p.strip()]
+
+
+def with_places(text: str, most=6, least=0.45) -> list[str]:
+    """ "What's the weather in Hyder about tomorrow?" -> the same with Hyderabad, and any other city that looks similar."""
+    m = ABOUT.fullmatch(text.strip())
+    if not m or len(m[3].split()) > 6:
+        return []
+    when = WHEN.search(m[3])
+    said, rest = _letters(m[3][: when.start()] if when else m[3]), f" {when[1]}" if when else ""
+    cities = places()
+    if len(said) < 3 or re.match(r"(my|the|a|an|this|here)\b", m[3], re.I):
+        return []
+    if exact := [c for c in cities if _letters(c) == said]:                      # "man galore" is Mangalore, no need to look further
+        return [] if any(c.lower() in text.lower() for c in exact) else [f"{m[1]}in {exact[0]}{rest}"]
+    near = sorted(((difflib.SequenceMatcher(None, said, _letters(c)).ratio(), c) for c in cities), reverse=True)
+    return [f"{m[1]}in {c}{rest}" for r, c in near[:most] if r >= least]
+
+
+def second_guess(whisper, pcm: np.ndarray, text: str) -> str:
+    """The text, or the known command (or city) that was more likely said."""
+    said = text.strip(" .?!,")
+    if near := with_places(said):
+        # long names can't fit by accident, short ones can: Athani, a small town, sounds a lot like Athens
+        room, least = [PER_LETTER * len(_letters(ABOUT.fullmatch(p)[3])) - (PER_LETTER * len(_letters(w[1])) if (w := WHEN.search(p)) else 0) for p in near], -99.0
+    else:
+        near = similar(said, known())
+        room, least = [CLOSE] * len(near), LIKELY
+    if not near:
+        return text
+    mine, *others = likelihoods(whisper, pcm, [said, *near])
+    best = max(range(len(near)), key=lambda i: others[i])
+    return near[best] if others[best] >= least and others[best] >= mine - room[best] else text

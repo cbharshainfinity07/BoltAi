@@ -40,7 +40,7 @@ def run(sound: str, out: Path, limit=99) -> int:
     def read():
         for line in p.stdout:
             m = json.loads(line)
-            if m["t"] in ("ready", "wake", "notme", "heard", "error"):
+            if m["t"] in ("ready", "wake", "heard", "error"):
                 q.put(m)
         q.put({"t": "exit"})
 
@@ -79,8 +79,7 @@ def run(sound: str, out: Path, limit=99) -> int:
             t0 = time.monotonic()
             play(wav)
             if wait({"wake"}, secs + 1.5):
-                heard = wait({"heard", "notme"}, 40)
-                woke = 0 if heard and heard["t"] == "notme" else attempt       # the strict check sent it away
+                heard, woke = wait({"heard"}, 40), attempt
                 time.sleep(max(0, secs - (time.monotonic() - t0)) + 0.5)
                 while not q.empty():                  # a second wake inside the same sound
                     q.get_nowait()

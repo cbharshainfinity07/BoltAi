@@ -237,7 +237,7 @@ Copyright © 2026 cbharshainfinity07. Bolt is free software under the [GNU GPL v
 
 Two parts are separate:
 
-- **The "Hey Bolt" wake word** (`agent/models/hey_bolt.onnx` and `hey_bolt_2.onnx`) was trained partly on non-commercial data, so it's shared for non-commercial use only, under [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/). Bolt works without it, using the keyboard shortcut.
+- **The "Hey Bolt" wake word** (`agent/models/hey_bolt*.onnx`) was trained partly on non-commercial data, so it's shared for non-commercial use only, under [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/). Bolt works without it, using the keyboard shortcut.
 - **Other people's work** keeps its own licence, listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
 <div align="center"><br>

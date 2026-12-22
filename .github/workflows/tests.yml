@@ -40,7 +40,7 @@ jobs:
           path: |
             agent/models
             training/hey_bolt/voices
-          key: models-${{ hashFiles('agent/setup_models.py', 'tests/voice/cloud_setup.py', 'agent/models/hey_bolt.onnx', 'agent/models/hey_bolt_2.onnx') }}
+          key: models-${{ hashFiles('agent/setup_models.py', 'tests/voice/cloud_setup.py', 'agent/models/hey_bolt*.onnx') }}
       - if: steps.cache.outputs.cache-hit != 'true'
         uses: actions/setup-python@v7
         with:
@@ -72,7 +72,7 @@ jobs:
           path: |
             agent/models
             training/hey_bolt/voices
-          key: models-${{ hashFiles('agent/setup_models.py', 'tests/voice/cloud_setup.py', 'agent/models/hey_bolt.onnx', 'agent/models/hey_bolt_2.onnx') }}
+          key: models-${{ hashFiles('agent/setup_models.py', 'tests/voice/cloud_setup.py', 'agent/models/hey_bolt*.onnx') }}
           fail-on-cache-miss: true
       - run: pip install -r agent/requirements.txt
       - run: python -I tests/voice/agent_test.py run ${{ matrix.sound }} results
