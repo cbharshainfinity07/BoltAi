@@ -1,6 +1,7 @@
 r"""Which speech model understands Bolt's users best? Same sounds for all, new sentences, and voices that are not in the hard voice test.
 
     python -I tests/voice/stt_race.py <engine> <out> [clips for each condition]
+    python -I tests/voice/stt_race.py record:<condition> <out> [clips]      only saves what Bolt records, to work on elsewhere
 
 .github/workflows/stt-race.yml runs it on GitHub's free PCs. Every engine gets exactly what Bolt records after waking (Agent._listen,
 with the user's voice followed), so only the understanding differs.
@@ -43,12 +44,15 @@ if __name__ == "__main__":
     out.mkdir(parents=True, exist_ok=True)
     voices, hear, lis = H.Voices(), H.listener(), H.Listener(os.cpu_count() or 4)
     hear.follow(lis.waker.ear)
-    oww, ag, got = H.wake_model(H.models()), next(c.cell_contents for c in hear.__closure__ if isinstance(c.cell_contents, B.Agent)), []
+    oww, ag, got = H.wake_model(H.models()), hear.agent, []
     before = psutil.Process().memory_info().rss
-    say = engine(name) or ag.transcribe
+    only = name[7:] if name.startswith("record:") else None
+    say = (lambda pcm: "") if only else engine(name) or ag.transcribe
     ag.transcribe, ag.known_command = lambda pcm: (got.append(pcm), "x")[1], lambda pcm, text: text
     speakers, rows = np.random.default_rng(5).permutation(voices.count)[150:], []
     for c, cond in enumerate(CONDS):
+        if only not in (None, cond):
+            continue
         for i in range(count):
             text, sp = SAY[(i + 5 * c) % len(SAY)], int(speakers[c * count + i])
             fr, hit = H.frames(H.make(voices, cond, text, sp, 90000 + c * 1000 + i)), None
@@ -61,6 +65,9 @@ if __name__ == "__main__":
             hear(fr, hit if hit is not None else int(2.3 * H.SR / H.FRAME))
             t, raw = time.perf_counter(), say(got[0]) if got else ""
             took = time.perf_counter() - t
+            if only and got:
+                import soundfile
+                soundfile.write(out / f"{cond}-{i:03d}.flac", np.clip(got[0], -1, 1), 16000)
             heard = B.without_wake(raw)
             rows.append({"cond": cond, "say": text, "raw": raw, "heard": heard, "score": heard_score(text, heard) if heard else 0.0, "s": round(took, 2), "audio": round(len(got[0]) / 16000, 1) if got else 0, "woke": hit is not None})
         some = [r for r in rows if r["cond"] == cond]

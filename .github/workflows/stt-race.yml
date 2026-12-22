@@ -3,6 +3,12 @@ name: Speech model race
 
 on:
   workflow_dispatch:
+    inputs:
+      engines:
+        description: A JSON list of engines, or record:<condition>
+        default: '["small.en", "nemo-parakeet-tdt-0.6b-v2"]'
+      clips:
+        default: "48"
 
 permissions:
   contents: read
@@ -41,7 +47,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        engine: ["small.en", "nemo-parakeet-tdt-0.6b-v2", "nemo-parakeet-tdt-0.6b-v3", "istupakov/canary-180m-flash-onnx", "whisper:deepdml/faster-whisper-large-v3-turbo-ct2", "whisper:Systran/faster-distil-whisper-small.en"]
+        engine: ${{ fromJSON(inputs.engines) }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
@@ -57,7 +63,7 @@ jobs:
           key: hard-${{ hashFiles('agent/setup_models.py', '.github/workflows/hard-tests.yml', 'agent/models/hey_bolt*.onnx') }}
           fail-on-cache-miss: true
       - run: pip install -r agent/requirements.txt piper-tts==1.9.2 soundfile onnx-asr==0.13.0 psutil
-      - run: python -I tests/voice/stt_race.py "${{ matrix.engine }}" results
+      - run: python -I tests/voice/stt_race.py "${{ matrix.engine }}" results ${{ inputs.clips }}
       - if: always()
         uses: actions/upload-artifact@v7
         with:
