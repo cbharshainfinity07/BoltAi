@@ -20,7 +20,7 @@ Shell -> agent                          Agent -> shell
                                                                             available, so Bolt uses a Windows voice
                                           {"t":"error","msg":"..."}
 """
-import base64, io, json, os, queue, sys, threading, time, wave
+import base64, collections, io, json, os, queue, sys, threading, time, wave
 from pathlib import Path
 
 import numpy as np
@@ -30,7 +30,9 @@ ROOT = Path(__file__).resolve().parent
 MODELS = ROOT / "models"
 RATE = 16000
 FRAME = 1280                      # 80 ms, what openWakeWord expects
-CHIME_S = 0.3                     # the chime plus its echo: not counted as the user speaking
+PRE_ROLL = 19                     # frames kept from before the wake (1.5 s): "Hey Bolt" and words said straight after it
+VAD_FRAMES = 12                   # the voice detector looks at the last 0.96 s, so it has some context
+QUIET_S = 0.7                     # this much silence means the user has finished
 
 
 def _make_chime() -> np.ndarray:
@@ -77,6 +79,10 @@ class Agent:
         self.whisper = WhisperModel(str(MODELS / "whisper-small.en"), device="cpu", compute_type="int8",
                                     cpu_threads=max(2, (os.cpu_count() or 4) // 2))
         log(f"whisper loaded in {time.perf_counter() - t0:.1f}s")
+
+        from faster_whisper.vad import get_vad_model
+        self.vad = get_vad_model()                                             # Silero, part of faster-whisper
+        self.recent: "collections.deque[np.ndarray]" = collections.deque(maxlen=PRE_ROLL)
 
         self.oww = None
         if wake_path:
@@ -148,6 +154,7 @@ class Agent:
                 try: self.heard_q.put_nowait(f)
                 except queue.Full: pass
             elif self.mode == "wake" and self.oww is not None:
+                self.recent.append(f)
                 scores = self.oww.predict(f)
                 top = float(max(scores.values(), default=0))
                 self._diag(f, top)
@@ -157,7 +164,8 @@ class Agent:
                     if self.speaking.is_set():
                         self.cancel.set()          # "Hey Bolt" while it talks: stop talking
                     send(t="wake")
-                    self.start_listening()
+                    self.start_listening(list(self.recent))
+                    self.recent.clear()
 
     _d_t, _d_rms, _d_near, _d_near_t = 0.0, 0.0, 0.0, 0.0
 
@@ -179,63 +187,66 @@ class Agent:
             self._d_t, self._d_rms = now, 0.0
 
     # ------------------------------------------------------------------ listening
-    def start_listening(self):
+    def start_listening(self, before=()):
+        """before: the sound just before the wake word fired, so "Hey Bolt what time is it" in one breath is whole."""
         with self.lock:
             if self.mode == "listen":
                 return
+            self._drain()                              # before the mode changes, or the first words are thrown away
             self.mode = "listen"
         self.cancel.clear()
-        threading.Thread(target=self._listen, daemon=True).start()
+        threading.Thread(target=self._listen, args=(before,), daemon=True).start()
 
     def _drain(self):
         while not self.heard_q.empty():
             try: self.heard_q.get_nowait()
             except queue.Empty: break
 
-    def _listen(self):
-        """Energy endpointing: wait up to 6 s for speech, then stop after 0.6 s of quiet (max 12 s).
-        A chime says it's listening; the first CHIME_S of sound is kept (words said straight after
-        "Hey Bolt" still reach speech to text) but can't start or end the recording."""
+    def _is_speech(self, frames) -> bool:
+        """Silero on the last second of sound; true when someone was talking in the newest ~0.1 s."""
+        x = np.concatenate(frames[-VAD_FRAMES:])
+        x = np.pad(x, (max(0, VAD_FRAMES * FRAME - len(x)), 0))
+        return float(self.vad(x)[-3:].max()) >= 0.5
+
+    def _listen(self, before=()):
+        """Waits up to 6 s for speech, then stops after QUIET_S without any (max 12 s). A chime says it's listening.
+
+        Speech is found by a voice detector, not loudness. Until 2026-12-22 the first sound after the wake word was
+        taken as the room's noise level; someone still talking ("Hey Bolt what time is it") was then the noise, and
+        20 of 24 such requests were lost."""
         send(t="state", s="listening")
         log("listening")
-        self._drain()
         try:
             sd.play(CHIME, RATE)
         except Exception as e:  # noqa: BLE001
             log("chime failed:", e)
-        audio, floor, speech, quiet, waited, t = [], None, False, 0.0, 0.0, 0.0
+        dt = FRAME / RATE
+        audio = [f.astype(np.float32) / 32768 for f in before]
+        talked, speech, quiet, waited = 0, False, 0.0, 0.0
         while not self.cancel.is_set():
             try:
                 f = self.heard_q.get(timeout=0.5)
             except queue.Empty:
                 continue
             x = f.astype(np.float32) / 32768
-            t += FRAME / RATE
-            if t <= CHIME_S:
-                audio.append(x)
-                continue
-            rms = float(np.sqrt(np.mean(x * x)) + 1e-7)
-            if floor is None:
-                floor = rms
-            elif not speech:
-                floor = floor * 0.9 + min(rms, floor * 2) * 0.1      # room noise, slow to rise
-            thresh = max(floor * 3.0, 0.006)
-            send(t="level", v=round(min(1.0, rms / max(thresh * 4, 0.02)), 3))
             audio.append(x)
-            dt = FRAME / RATE
-            if rms > thresh:
-                speech, quiet = True, 0.0
-            elif speech:
-                quiet += dt
+            rms = float(np.sqrt(np.mean(x * x)) + 1e-7)
+            talking = self._is_speech(audio)
+            send(t="level", v=round(min(1.0, rms * 12), 3) if talking else 0.0)
+            if talking:
+                talked, quiet = talked + 1, 0.0
+                speech = speech or talked >= 3         # 0.24 s: longer than the end of "Bolt" itself
             else:
-                waited += dt
-                if len(audio) > 4:
-                    audio = audio[-4:]                 # keep 320 ms of lead-in only
-            if speech and quiet >= 0.6:
+                quiet += dt
+                if not speech:
+                    waited += dt
+                    if quiet >= 0.4:                   # a real pause: "Hey Bolt" is over, keep a short lead-in only
+                        talked, audio = 0, audio[-VAD_FRAMES:]
+            if speech and quiet >= QUIET_S:
                 break
             if not speech and waited >= 6.0:
                 break
-            if len(audio) * dt >= 12.0:
+            if len(audio) * dt >= 13.5:
                 break
         send(t="level", v=0)
         with self.lock:

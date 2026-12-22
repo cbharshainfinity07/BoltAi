@@ -142,7 +142,7 @@ public static partial class VoiceCommands
         // The wake word again, as speech to text actually writes it when it's said fast:
         // "Hey, Bolt", "Hey bold", "Hey vault", "Heybolt", "Bolt?". Sound-alikes only count after a greeting, so a
         // command can still start with "both" or "bold".
-        s = Rx(@"^((hey|hi|hay|here|hear|okay|ok|oh|a) )(bolt|bolts|boult|bold|boat|bolt's|volt|vault|bowl|both|bot|bot's)\b ?").Replace(s, "");
+        s = Rx(@"^((hey|hi|hay|here|hear|okay|ok|oh|a) )(bolt|bolts|boult|bold|boat|bolt's|volt|vault|bowl|both|bot|bot's|bort|burt|bert|board|bored)\b ?").Replace(s, "");
         s = Rx(@"^(bolt|bolts|boult|heybolt|hebolt|abolt)\b ?").Replace(s, "");
         s = Rx(@"\b(yt|you tube)\b").Replace(s, "youtube");
         for (bool again = true; again;)
