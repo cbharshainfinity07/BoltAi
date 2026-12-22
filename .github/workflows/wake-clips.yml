@@ -1,0 +1,29 @@
+# Makes "Hey Bolt" training clips in 754 computer voices (agent/make_piper_clips.py). Started by hand, only to train a new wake word.
+name: Wake word clips
+
+on: workflow_dispatch
+
+permissions:
+  contents: read
+
+jobs:
+  clips:
+    name: Clips ${{ matrix.part }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      matrix:
+        part: [0, 1, 2, 3, 4, 5]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - run: pip install piper-tts==1.9.2 soundfile scipy==1.18.1 numpy==2.5.5
+      - run: for f in onnx onnx.json; do curl -fL --retry 4 -o "voice.$f" "https://huggingface.co/rhasspy/piper-voices/resolve/main/en/en_US/libritts_r/medium/en_US-libritts_r-medium.$f"; done
+      - run: python agent/make_piper_clips.py voice.onnx clips ${{ matrix.part }} 6
+      - uses: actions/upload-artifact@v7
+        with:
+          name: clips-${{ matrix.part }}
+          path: clips
+          retention-days: 3
