@@ -4,6 +4,8 @@ Three listeners, each stricter than the last: the first one (hey_bolt.onnx, tiny
 hears through noise), and for the doubtful ones a question to Whisper base about the same sound: how likely is it that someone said
 "Hey Bolt"? (Whisper's own probability of those words, not what it would have written.) Nothing shows on screen until it's decided.
 """
+import time
+
 import numpy as np
 
 SOUNDS = [" Hey Bolt", " Hey, Bolt", " Hey Bort", " Hey Burt", " Hey board", " A bolt"]     # ways Whisper writes a real one
@@ -18,12 +20,22 @@ class Waker:
     3. A "maybe" goes to the strict check. The surer the ear, the less the check has to find (`passes`)."""
 
     NOTICE = 0.3
-    YES, ASK, TOGETHER = 3.0, 0.0, -12.0
+    YES, ASK, TOGETHER = 3.5, 0.0, -11.0
     LOOK, SETTLE = 9, 2                    # frames to keep looking after a reaction; frames without a better score before deciding
 
-    def __init__(self, ear):
-        self.ear = ear
+    def __init__(self, ear, every: int | None = None):
+        """every: look at each frame (1), every second one (2)... None = as often as this PC can keep up with."""
+        self.ear, self.fixed, self.every, self.ms, self.k = ear, every, every or 1, 0.0, 0
         self.reset()
+
+    def look(self, sound) -> float:
+        t = time.perf_counter()
+        s = float(self.ear.scores([sound()])[0])
+        if not self.fixed:                             # a frame lasts 80 ms; use at most about half of that
+            took = (time.perf_counter() - t) * 1000
+            self.ms = took if not self.ms else 0.9 * self.ms + 0.1 * took
+            self.every = min(3, 1 + int(self.ms / 45))
+        return s
 
     def reset(self):
         self.near, self.rest, self.best, self.since = 0, 12, -99.0, 0
@@ -34,7 +46,10 @@ class Waker:
         if self.rest:
             self.rest -= 1
             return "", -99.0
-        s = float(self.ear.scores([sound()])[0]) if self.near else -99.0
+        self.k += 1
+        if self.near and self.k % self.every:
+            return "", -99.0
+        s = self.look(sound) if self.near else -99.0
         if s >= self.YES:
             self.rest, self.best = 12, -99.0
             return "sure", s

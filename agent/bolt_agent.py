@@ -270,7 +270,7 @@ class Agent:
         x = np.pad(x, (max(0, VAD_FRAMES * FRAME - len(x)), 0))
         return float(self.vad(x)[-3:].max()) >= 0.5
 
-    follower = None                                    # Follower: tells the user's voice from others' (follow.py)
+    follower = waker = None                                    # Follower: tells the user's voice from others' (follow.py)
     def _check(self, sound, ear, answer):
         """The strict check of a "maybe", on its own thread. Fills `answer`."""
         try:
@@ -300,7 +300,7 @@ class Agent:
         talked, speech, quiet, waited = 0, False, 0.0, 0.0
         has_wake = bool(audio)                         # is "Hey Bolt" still at the start of the recording?
         heard = list(audio)                            # everything, for the voice detector; `audio` loses the quiet parts
-        follow, end = None, 0                          # end: how much of `audio` the user had said when last heard
+        follow, end, same = None, 0, True                          # end: how much of `audio` the user had said when last heard
         if self.follower and has_wake and self.follower.start(np.concatenate(audio)) < NOISY_DB:
             follow, audio = self.follower, audio[-11:]      # a noisy room: keep "Hey Bolt" itself, not what others said before it
         while not self.cancel.is_set():
@@ -311,7 +311,11 @@ class Agent:
             x = f.astype(np.float32) / 32768
             audio.append(x); heard.append(x)
             rms = float(np.sqrt(np.mean(x * x)) + 1e-7)
-            talking = self._is_speech(heard) and (follow is None or follow.talking(np.concatenate(heard[-25:])) >= 0.3)
+            talking = self._is_speech(heard)
+            if follow and talking:
+                if len(heard) % (self.waker.every if self.waker else 1) == 0:             # on a slow PC, not for every frame
+                    same = follow.talking(np.concatenate(heard[-25:])) >= 0.3
+                talking = same
             send(t="level", v=round(min(1.0, rms * 12), 3) if talking else 0.0)
             if talking:
                 talked, quiet, end = talked + 1, 0.0, len(audio)

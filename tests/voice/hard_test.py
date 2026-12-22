@@ -63,7 +63,7 @@ class Listener:
         from ear import Ear
         from wake_check import WakeCheck, Waker
         self.checker = WakeCheck.load(AGENT / "models", threads)
-        self.waker = Waker(Ear(self.checker.w, AGENT / "models" / "hey_bolt_ear.onnx"))
+        self.waker = Waker(Ear(self.checker.w, AGENT / "models" / "hey_bolt_ear.onnx"), every=int(os.environ.get("EVERY", "1")))
 
     def feed(self, top, get):
         """top: the wake word models' best score; get(n): the last n frames. Returns None or {kind, ear, check, ok}."""
@@ -185,7 +185,7 @@ def listener():
         from follow import Follower
         ag.follower = Follower(ear, AGENT / "models" / "hey_bolt_follow.onnx")
 
-    hear.follow = follow
+    hear.follow, hear.agent = follow, ag
     return hear
 
 
