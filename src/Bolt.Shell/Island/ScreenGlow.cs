@@ -11,7 +11,7 @@ using System.Windows.Threading;
 namespace Bolt.Shell.Island;
 
 /// <summary>
-/// A soft glow of blue, violet, pink and orange light flowing around the app window Bolt is looking at or working in
+/// A thin glass edge with white light running along it, split into orange and blue as in a prism, around the app window Bolt is looking at or working in
 /// (pictures for the AI, clicks, typing, button presses), so it's clear when Bolt has the controls. Click-through,
 /// never takes the focus, follows the window if it moves, and is left out of screenshots (so it never ends up in the
 /// picture the AI sees). Shown only while a tool runs, then fades.
@@ -22,15 +22,16 @@ public sealed class ScreenGlow : Window
     static int _holds;
     static DateTime _shownAt;
 
-    /// <summary>The light, in order around the border: blue, sky, violet, magenta, pink, coral, orange, lilac.</summary>
-    static readonly uint[] Colours = [0x3D7BFF, 0x4FC3FF, 0x8B5CFF, 0xD15CFF, 0xFF4F9A, 0xFF6A5C, 0xFFA64D, 0xB98CFF];
+    /// <summary>The light: a white middle, with a warm side and a cool side.</summary>
+    static readonly Color White = Color.FromRgb(0xFF, 0xFD, 0xF8), Warm = Color.FromRgb(0xFF, 0xA6, 0x62), Peach = Color.FromRgb(0xFF, 0xD8, 0xB4),
+        Cool = Color.FromRgb(0x5A, 0x9B, 0xFF), Ice = Color.FromRgb(0xB4, 0xD8, 0xFF), Glass = Color.FromRgb(0xE6, 0xE0, 0xF2);
 
     /// <summary>Room around the window for the glow, in device-independent pixels.</summary>
     const int Pad = 22;
 
     IntPtr _target, _me;
     readonly DispatcherTimer _follow = new() { Interval = TimeSpan.FromMilliseconds(120) };
-    readonly RotateTransform _spin = new(0, 0.5, 0.5), _back = new(140, 0.5, 0.5);
+    readonly RotateTransform _spin = new(0, 0.5, 0.5);
 
     /// <summary>
     /// Shows the border around this window while the work runs (at least 0.9 s, so it's noticed), then fades it.
@@ -83,19 +84,30 @@ public sealed class ScreenGlow : Window
         Opacity = 0;
         Title = "Bolt is working here";
 
-        // Two rings of the same light turn against each other, so the colours keep meeting in new places. The soft parts are
-        // drawn at a quarter of the size: they're blurred anyway, and it keeps the work small on PCs without a good GPU.
-        Brush one = Light(_spin), two = Light(_back);
-        var soft = new Grid { CacheMode = new BitmapCache(0.25) };
-        soft.Children.Add(Ring(one, 15, 16, Pad - 7, 0.80, 26));
-        soft.Children.Add(Ring(two, 8, 14, Pad - 4, 0.85, 10));
+        // From the back: a dark edge that gives the glass depth, a wide soft bloom, the thin glass rim, then the light itself:
+        // orange outside, white in the middle, blue inside, each a little further along than the last. The soft parts are drawn
+        // at a quarter of the size: they're blurred anyway, and it keeps the work small on PCs without a good GPU.
+        // Without a graphics chip Windows draws all this on the processor, so there it's fewer layers, smaller still.
+        bool plain = RenderCapability.Tier >> 16 == 0 || RenderOptions.ProcessRenderMode == RenderMode.SoftwareOnly;
+        var soft = new Grid { CacheMode = new BitmapCache(plain ? 0.125 : 0.25) };
+        if (!plain) soft.Children.Add(Ring(Brushes.Black, 9, 14, Pad, 0.55, 14));
+        soft.Children.Add(Ring(Light(Warm, 1.25, -9, _spin), 12, 18, Pad - 11, 0.48, 22));
+        soft.Children.Add(Ring(Light(Cool, 1.25, 9, _spin), 12, 12, Pad - 1, 0.58, 22));
+        if (!plain) soft.Children.Add(Ring(Light(White, 1.0, 0, _spin), 11, 14, Pad - 6, 0.80, 14));
+        var light = new Grid { CacheMode = plain ? null : new BitmapCache(0.5) };
+        double melt = plain ? 0 : 1;   // the thin colours are only blurred when it's cheap
+        light.Children.Add(Ring(Light(Warm, 1.1, -7, _spin), 3.5, 13, Pad - 4.5, 0.95, 4 * melt));
+        if (!plain) light.Children.Add(Ring(Light(Peach, 1.0, -4, _spin), 2.5, 12, Pad - 3, 0.95, 3 * melt));
+        light.Children.Add(Ring(Light(Cool, 1.1, 7, _spin), 3.5, 9, Pad + 1.5, 0.95, 4 * melt));
+        if (!plain) light.Children.Add(Ring(Light(Ice, 1.0, 4, _spin), 2.5, 10, Pad + 0.5, 0.95, 3 * melt));
         var grid = new Grid();
         grid.Children.Add(soft);
-        grid.Children.Add(Ring(one, 2.5, 10, Pad - 1, 1, 0));
+        grid.Children.Add(Ring(Rim(), 1.4, 11, Pad - 1, 0.95, 0));
+        grid.Children.Add(light);
+        grid.Children.Add(Ring(Light(White, 0.9, 0, _spin), 3.4, 11, Pad - 2, 1, 0));
         Content = grid;
 
-        Turn(_spin, 0, 360, 7);
-        Turn(_back, 140, -220, 11);
+        Turn(_spin, 0, 360, 5, plain ? 15 : 30);
 
         SourceInitialized += (_, _) =>
         {
@@ -113,30 +125,35 @@ public sealed class ScreenGlow : Window
         Opacity = opacity, Effect = blur > 0 ? new BlurEffect { Radius = blur, RenderingBias = RenderingBias.Performance } : null,
     };
 
-    static void Turn(RotateTransform t, double from, double to, double seconds)
+    static void Turn(RotateTransform t, double from, double to, double seconds, int framesPerSecond)
     {
         var a = new DoubleAnimation(from, to, TimeSpan.FromSeconds(seconds)) { RepeatBehavior = RepeatBehavior.Forever };
-        Timeline.SetDesiredFrameRate(a, 30);
+        Timeline.SetDesiredFrameRate(a, framesPerSecond);
         t.BeginAnimation(RotateTransform.AngleProperty, a);
     }
 
-    /// <summary>The colours laid out around a circle (WPF has no such gradient, so it's a small picture), turning with <paramref name="turn"/>.</summary>
-    static ImageBrush Light(RotateTransform turn)
+    /// <summary>One colour of the light: a long bright sweep and a smaller one opposite, fading to nothing at both ends.</summary>
+    static ImageBrush Light(Color c, double length, double ahead, RotateTransform turn) => Around(c, deg =>
     {
-        const int n = 160;
+        double Sweep(double at, double half) { double d = Math.Abs((deg - ahead - at + 540) % 360 - 180) / (half * length); return d >= 1 ? 0 : Math.Pow(Math.Cos(d * Math.PI / 2), 1.6); }
+        return Math.Max(Sweep(90, 62), 0.75 * Sweep(270, 44));
+    }, turn);
+
+    /// <summary>The glass edge itself: always there, a little brighter where light would catch it.</summary>
+    static ImageBrush Rim() => Around(Glass, deg => 0.42 + 0.33 * Math.Pow(Math.Abs(Math.Cos((deg - 60) * Math.PI / 180)), 3), Transform.Identity);
+
+    /// <summary>A colour whose strength changes around a circle (WPF has no such gradient, so it's a small picture).</summary>
+    static ImageBrush Around(Color c, Func<double, double> strength, Transform turn)
+    {
+        const int n = 192;
         var px = new int[n * n];
         for (int y = 0; y < n; y++)
             for (int x = 0; x < n; x++)
             {
-                double at = (Math.Atan2(y - n / 2.0, x - n / 2.0) / (2 * Math.PI) + 1) % 1 * Colours.Length;
-                int i = (int)at;
-                double f = at - i;
-                f = f * f * (3 - 2 * f);   // ease between colours: no hard edges
-                uint a = Colours[i % Colours.Length], b = Colours[(i + 1) % Colours.Length];
-                int Mix(int shift) => (int)(((a >> shift) & 255) * (1 - f) + ((b >> shift) & 255) * f);
-                px[y * n + x] = 255 << 24 | Mix(16) << 16 | Mix(8) << 8 | Mix(0);
+                double a = strength((Math.Atan2(y - n / 2.0, x - n / 2.0) * 180 / Math.PI + 360) % 360);
+                px[y * n + x] = (int)(a * 255) << 24 | (int)(c.R * a) << 16 | (int)(c.G * a) << 8 | (int)(c.B * a);
             }
-        var picture = BitmapSource.Create(n, n, 96, 96, PixelFormats.Bgr32, null, px, n * 4);
+        var picture = BitmapSource.Create(n, n, 96, 96, PixelFormats.Pbgra32, null, px, n * 4);
         picture.Freeze();
         var grow = new TransformGroup { Children = { new ScaleTransform(1.5, 1.5, 0.5, 0.5), turn } };   // so the corners stay covered while it turns
         return new ImageBrush(picture) { Stretch = Stretch.Fill, RelativeTransform = grow };

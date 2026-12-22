@@ -748,7 +748,7 @@ The runner now types the yes/no answer when Bolt asks, makes the test files, and
 
 ### Border while Bolt works in an app (2026-12-09, `Island/ScreenGlow.cs`)
 
-- **What it is:** a soft glow of blue, violet, pink and orange light flowing around the one window Bolt is working in. (Until 2026-12-22 it used Bolt's orb colours.) Two rings of light turn against each other at 30 frames a second, and the blurred parts are drawn at a quarter of the size. Around a 1400×760 window it uses 13% of one core (the old one 50%); with software drawing only, as on a PC without a working GPU, it reaches 26 frames a second (the old one 8), but takes about one full core while it shows.
+- **What it is:** a thin glass edge around the one window Bolt is working in, with white light running along it that splits into orange (outside) and blue (inside), as in a prism. The user chose it on 2026-12-22 from iOS 27's Siri, which dropped the old rainbow screen border for a dark glass orb with this light in it. (Before: Bolt's orb colours.) Around a 1400×760 window it uses 15% of one core (the first border: 50%). Without a graphics chip Windows draws it on the processor, so there it has fewer layers and 15 steps a second: 77% of one core while it shows (the first border: 108%, and jerky).
 - **When it shows:** for pictures for the AI (`look_at_window`, `click_on_screen`) and for pressing buttons, typing and keys. It shows after you say yes, stays at least 0.9 s, then fades.
 - **How it behaves:** click-through, never takes the focus, follows the window if it moves, and is left out of screenshots (`WDA_EXCLUDEFROMCAPTURE`), so it never appears in the picture the AI sees.
 - **Speed:** it doesn't slow tools down (a press still takes about 30 ms; the fade runs in the background).
