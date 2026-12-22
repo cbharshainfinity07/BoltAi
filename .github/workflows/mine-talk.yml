@@ -1,0 +1,38 @@
+# Finds real talk that fools Bolt's second ear, to train it better (tests/voice/mine_talk.py). Started by hand.
+name: Find hard talk
+
+on:
+  workflow_dispatch:
+    inputs:
+      head:
+        description: The second ear to test
+        default: tests/voice/ear/ear.onnx
+
+permissions:
+  contents: read
+
+jobs:
+  talk:
+    name: Talk ${{ matrix.part }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - run: pip install faster-whisper==1.2.1 onnxruntime soundfile huggingface_hub
+      - run: python -c "from huggingface_hub import snapshot_download as d; d('Systran/faster-whisper-base', local_dir='agent/models/whisper-base')"
+      - run: curl -fL --retry 4 -o talk.tar.gz https://www.openslr.org/resources/12/train-clean-100.tar.gz
+      - run: python -I tests/voice/mine_talk.py talk.tar.gz "${{ inputs.head }}" results ${{ matrix.part }} 10
+        env:
+          OPENBLAS_NUM_THREADS: 1
+          OMP_NUM_THREADS: 1
+      - uses: actions/upload-artifact@v7
+        with:
+          name: talk-${{ matrix.part }}
+          path: results
