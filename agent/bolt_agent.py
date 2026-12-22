@@ -96,14 +96,15 @@ class Agent:
         self.checker = None
         if wake_path:
             sys.path.insert(0, str(ROOT))  # -I leaves the script folder off the path
-            from wake_check import WakeCheck
-            self.checker = WakeCheck(self.whisper)
+            from wake_check import Trigger, WakeCheck
+            self.checker, self.trigger = WakeCheck(self.whisper), Trigger()
         self.recent: "collections.deque[np.ndarray]" = collections.deque(maxlen=PRE_ROLL)
 
         self.oww = None
         if wake_path:
             from openwakeword.model import Model
-            self.oww = Model(wakeword_models=[str(wake_path)], inference_framework="onnx",
+            second = wake_path.with_name("hey_bolt_2.onnx")            # trained on other ways of saying it; both listen
+            self.oww = Model(wakeword_models=[str(p) for p in (wake_path, second) if p.exists()], inference_framework="onnx",
                              melspec_model_path=str(MODELS / "oww" / "melspectrogram.onnx"),
                              embedding_model_path=str(MODELS / "oww" / "embedding_model.onnx"))
             log("wake word model loaded:", wake_path.name)
@@ -174,14 +175,39 @@ class Agent:
                 scores = self.oww.predict(f)
                 top = float(max(scores.values(), default=0))
                 self._diag(f, top)
-                if top >= self.wake_threshold:
-                    log("wake word", {k: round(float(v), 2) for k, v in scores.items()})
-                    self.oww.reset()
-                    if self.speaking.is_set():
-                        self.cancel.set()          # "Hey Bolt" while it talks: stop talking
-                    send(t="wake")
-                    self.start_listening(list(self.recent))
-                    self.recent.clear()
+                fired = self.trigger.feed(top)
+                if self.maybe:                         # a quiet check is running: keep what's being said
+                    self.maybe["after"].append(f)
+                    if fired:
+                        self.maybe["again"] = (fired, list(self.recent))
+                    if "ok" not in self.maybe["answer"]:
+                        continue
+                    was, self.maybe = self.maybe, None
+                    if was["answer"]["ok"]:
+                        self._wake(was["before"], was["after"], checked=True)
+                        continue
+                    if "again" not in was:
+                        continue
+                    fired, before = was["again"]
+                else:
+                    before = list(self.recent)
+                if fired:
+                    log("wake word", fired, {k: round(float(v), 2) for k, v in scores.items()})
+                if fired == "sure":
+                    self._wake(before)
+                elif fired == "maybe":
+                    self.maybe = {"before": before, "after": [], "answer": {}}
+                    threading.Thread(target=self._check, args=(before, self.maybe["answer"]), daemon=True).start()
+
+    maybe = None
+
+    def _wake(self, before, after=(), checked=False):
+        self.oww.reset()
+        if self.speaking.is_set():
+            self.cancel.set()                          # "Hey Bolt" while it talks: stop talking
+        send(t="wake")
+        self.start_listening(before, after, checked)
+        self.recent.clear()
 
     _d_t, _d_rms, _d_near, _d_near_t = 0.0, 0.0, 0.0, 0.0
 
@@ -203,15 +229,18 @@ class Agent:
             self._d_t, self._d_rms = now, 0.0
 
     # ------------------------------------------------------------------ listening
-    def start_listening(self, before=()):
-        """before: the sound just before the wake word fired, so "Hey Bolt what time is it" in one breath is whole."""
+    def start_listening(self, before=(), after=(), checked=False):
+        """before: the sound just before the wake word fired, so "Hey Bolt what time is it" in one breath is whole.
+        after: what was said since, while a quiet check ran. checked: that check already passed."""
         with self.lock:
             if self.mode == "listen":
                 return
             self._drain()                              # before the mode changes, or the first words are thrown away
-            self.mode = "listen"
+            for f in after:
+                self.heard_q.put_nowait(f)
+            self.mode, self.maybe = "listen", None
         self.cancel.clear()
-        threading.Thread(target=self._listen, args=(before,), daemon=True).start()
+        threading.Thread(target=self._listen, args=(before, checked), daemon=True).start()
 
     def _drain(self):
         while not self.heard_q.empty():
@@ -238,7 +267,7 @@ class Agent:
             log("wake check failed:", e)
             answer["ok"] = True
 
-    def _listen(self, before=()):
+    def _listen(self, before=(), checked=False):
         """Waits up to 6 s for speech, then stops after QUIET_S without any (max 12 s). A chime says it's listening.
 
         Speech is found by a voice detector, not loudness. Until 2026-12-22 the first sound after the wake word was
@@ -263,7 +292,7 @@ class Agent:
                 continue
             x = f.astype(np.float32) / 32768
             audio.append(x); heard.append(x)
-            if checking is None and self.checker and before and len(heard) == len(before) + 2:
+            if checking is None and self.checker and before and not checked and len(heard) == len(before) + 2:
                 checking = threading.Thread(target=self._check, args=(list(heard), answer), daemon=True)
                 checking.start()
             if answer.get("ok") is False:

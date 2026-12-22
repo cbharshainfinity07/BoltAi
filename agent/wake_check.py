@@ -10,7 +10,32 @@ import numpy as np
 SOUNDS = [" Hey Bolt", " Hey, Bolt", " Hey Bort", " Hey Burt", " Hey board", " A bolt"]     # ways Whisper writes a real one
 
 
-PASS = -10.0       # chosen from the hard voice test; see docs/DEVLOG.md
+PASS = -12.0       # the check's pass mark, chosen from the hard voice test; see docs/DEVLOG.md
+SURE = 0.5         # the wake word model is sure: open the island at once, and check while the user talks
+MAYBE = 0.02       # it noticed something: check quietly first, and only then open the island
+
+
+class Trigger:
+    """Turns the wake word models' scores, one frame (80 ms) at a time, into "sure", "maybe" or nothing."""
+
+    def __init__(self, maybe=MAYBE):
+        self.maybe, self.since, self.rest = maybe, None, 0
+
+    def feed(self, top: float) -> str:
+        if self.rest:
+            self.rest -= 1
+            return ""
+        if top >= SURE:
+            self.since, self.rest = None, 12
+            return "sure"
+        if self.since is None:
+            self.since = 0 if top >= self.maybe else None
+            return ""
+        self.since += 1
+        if self.since < 3:                     # 0.24 s more: the score often starts to rise before "Bolt" is finished
+            return ""
+        self.since, self.rest = None, 6
+        return "maybe"
 
 
 def just_the_phrase(x: np.ndarray) -> np.ndarray:
