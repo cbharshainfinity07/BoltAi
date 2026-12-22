@@ -19,7 +19,7 @@ ONE_WORD, SPLIT = 0.45, 1.05   # the same for a city, for each letter of its nam
 USUAL = set("""open close play pause stop start set turn make create put move rename copy delete remove send search find show tell remind
 take lock mute unmute skip next previous go switch translate call add cancel what what's whats who who's how how's where which is are
 can could will would please don't do does write read type press click scroll undo save download convert calculate volume brightness
-restart shut sleep connect disconnect minimize maximize hide resume give check run launch quit exit increase decrease raise lower""".split())
+restart shut sleep connect disconnect minimize maximize hide resume give check run launch quit exit increase decrease raise lower wake warn watch list pin unpin empty record""".split())
 
 
 def _letters(s: str) -> str:

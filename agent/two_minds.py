@@ -10,7 +10,14 @@ import numpy as np
 
 SURE = -0.5        # Parakeet's log chance for its own text: above this, Whisper isn't asked
 MOST = 5           # versions that Whisper is asked about (0.15 s each), none of them
+STARTS = 6.0       # added for a version that starts the way requests do
 WORSE = 8.0        # this much less likely than the best one for Parakeet
+
+
+# How Parakeet writes "Hey Bolt". In fast speech it takes it for a name and goes on with a story: "Habold paused the music". So the
+# request itself is judged, with whichever of these fits the sound best in front of it.
+WAKE = ["Hey Bolt,", "Hey Bolt.", "Hey both,", "Habold", "Hable", "A bolt", "He bolts", "Hey bowl,"]
+HEY = re.compile(r"hey,? bolt\W+(?=\w)", re.I)
 
 
 def key(word: str) -> str:
@@ -33,7 +40,7 @@ def digits(text: str) -> str:
         hour, tens, unit, teen = (x and x.lower() for x in m.groups())
         n = 10 + TEENS.index(teen) if teen else 20 + 10 * TENS.index(tens) + (SMALL.index(unit) + 1 if unit else 0)
         return str(n) if not hour else f"{(SMALL + TEENS).index(hour) + 1}:{n}" if n < 60 else m[0]
-    return NUMBER.sub(one, text)
+    return re.sub(r"\bper cent\b", "percent", NUMBER.sub(one, text))
 
 
 def mix(a: str, b: str) -> list[str]:
@@ -87,6 +94,23 @@ def speech_only(pcm):
     return np.concatenate(collect_chunks(pcm, parts)[0]) if parts else pcm[:0]
 
 
+def starts_well(text: str) -> bool:
+    """The way requests start. "At a timer for 10 minutes" doesn't, however sure Parakeet is."""
+    from bolt_agent import without_wake
+    from second_guess import USUAL
+    words = without_wake(text).lower().split()
+    return bool(words) and words[0].strip(".,!?") in USUAL
+
+
+def fair(parakeet, e, texts: list[str], most=14) -> list[tuple[float, str]]:
+    """Parakeet's log chance for each text, the likeliest first, without minding how it spells "Hey Bolt"."""
+    out = []
+    for p, t in sorted(zip(parakeet.likely(e, texts), texts), reverse=True)[:most]:
+        m = HEY.match(t)
+        out.append((max(parakeet.likely(e, [f"{w} {t[m.end():]}" for w in WAKE])) if m else p, t))
+    return sorted(out, reverse=True)
+
+
 def understand(whisper, parakeet, pcm: np.ndarray, prompt: str) -> tuple[str, str]:
     """The request as text, and how it was decided (for the log)."""
     x = speech_only(pcm)
@@ -94,7 +118,7 @@ def understand(whisper, parakeet, pcm: np.ndarray, prompt: str) -> tuple[str, st
         return "", "no speech"
     e = parakeet.listen(pcm)
     fast = parakeet.write(e, 5)
-    if fast and parakeet.likely(e, [fast[0][0]])[0] >= SURE:
+    if fast and starts_well(fast[0][0]) and parakeet.likely(e, [fast[0][0]])[0] >= SURE:
         return digits(fast[0][0]), "Parakeet was sure"
     w = Whisper(whisper)
     w.listen(x, prompt)
@@ -107,10 +131,12 @@ def understand(whisper, parakeet, pcm: np.ndarray, prompt: str) -> tuple[str, st
         return slow[0], "both the same"
     texts = [t for t in dict.fromkeys([slow[0], fast[0][0], *slow, *(t for t, _ in fast), *mix(slow[0], fast[0][0])]) if t]
     unique = {}
-    for p, t in sorted(zip(parakeet.likely(e, texts), texts), reverse=True):
+    for p, t in fair(parakeet, e, texts):
         unique.setdefault(same(t), (p, t))
+    if same(slow[0]) not in unique:
+        unique[same(slow[0])] = fair(parakeet, e, slow[:1])[0]
     first = [(p, t) for p, t in list(unique.values())[:MOST] if p >= next(iter(unique.values()))[0] - WORSE]
     if (mine := unique[same(slow[0])]) not in first:
         first.append(mine)
-    both = [(p + q + 0.25 * len(t.split()), t) for (p, t), q in zip(first, w.likely([t for _, t in first]))]
+    both = [(p + q + 0.25 * len(t.split()) + STARTS * starts_well(t), t) for (p, t), q in zip(first, w.likely([t for _, t in first]))]
     return digits(max(both)[1]), f"Whisper {slow[0]!r}, Parakeet {fast[0][0]!r}"
