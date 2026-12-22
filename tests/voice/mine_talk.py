@@ -1,12 +1,12 @@
 r"""Finds real talk that fools Bolt's second ear, to train it better.
 
-    python -I tests/voice/mine_talk.py <LibriSpeech train .tar.gz> <head.onnx> <out> <part> <parts>
+    python -I tests/voice/mine_talk.py <LibriSpeech train .parquet> <head.onnx> <out> <name>
 
 .github/workflows/mine-talk.yml runs it on GitHub's free PCs, on LibriSpeech TRAINING speakers (CC BY 4.0). The hard voice test
 uses the dev and test speakers, which are other people, so it stays fair. Keeps 2 s sounds: the ones it was most wrong about,
 and some at random.
 """
-import io, json, os, sys, tarfile, time
+import json, os, sys, time
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
@@ -33,7 +33,7 @@ def look(args):
         if len(s):
             k = int(s.argmax())                              # at most one hard one from each recording
             out.append((float(s[k]), "hard", (a[ends[k] - SIZE:ends[k]] * 32767).astype(np.int16)))
-        if len(s) and g.random() < 3 * RANDOM / 28000 * 8:
+        if len(s) and g.random() < 0.4:
             k = int(g.integers(len(s)))
             out.append((float(s[k]), "random", (a[ends[k] - SIZE:ends[k]] * 32767).astype(np.int16)))
         if len(out) > 4000:
@@ -42,18 +42,16 @@ def look(args):
 
 
 if __name__ == "__main__":
-    archive, head, out, part, parts = sys.argv[1], sys.argv[2], Path(sys.argv[3]), int(sys.argv[4]), int(sys.argv[5])
+    parquet, head, out, part = sys.argv[1], sys.argv[2], Path(sys.argv[3]), sys.argv[4]
+    import pyarrow.parquet as pq
     out.mkdir(parents=True, exist_ok=True)
-    d, files, n = out.parent / "talk", [], 0
+    d, files = out.parent / "talk", []
     d.mkdir(exist_ok=True)
-    with tarfile.open(archive, "r|gz") as t:
-        for m in t:
-            if m.name.endswith(".flac"):
-                n += 1
-                if n % parts == part:
-                    p = d / Path(m.name).name
-                    p.write_bytes(t.extractfile(m).read())
-                    files.append(str(p))
+    for b in pq.ParquetFile(parquet).iter_batches(batch_size=64, columns=["audio"]):
+        for x in b.column(0).to_pylist():
+            p = d / f"{len(files):06d}.flac"
+            p.write_bytes(x["bytes"])
+            files.append(str(p))
     cpus, t0 = os.cpu_count() or 4, time.time()
     with ProcessPoolExecutor(cpus) as ex:
         res = list(ex.map(look, [(files[k::cpus], head) for k in range(cpus)]))
