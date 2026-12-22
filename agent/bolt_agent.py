@@ -377,7 +377,8 @@ class Agent:
             from parakeet import Parakeet
             t0 = time.perf_counter()
             p = Parakeet(MODELS / "parakeet", min(4, max(2, (os.cpu_count() or 4) // 4)))
-            p.write(p.listen(np.zeros(RATE, np.float32)))          # the first time is slow
+            if not p.works():                                      # also gets the slow first time over with
+                return log(f"second speech model off: it wrote {p.said!r} for the test sentence")
             self.parakeet = p
             log(f"second speech model loaded in {time.perf_counter() - t0:.1f}s")
         except Exception as e:  # noqa: BLE001 - only an extra

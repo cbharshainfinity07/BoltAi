@@ -5,7 +5,7 @@ name: Hard voice tests
 on:
   push:
     branches: [main]
-    paths: ["agent/bolt_agent.py", "agent/wake_check.py", "agent/ear.py", "agent/follow.py", "agent/second_guess.py", "agent/two_minds.py", "agent/parakeet.py", "agent/models/hey_bolt*.onnx", "tests/voice/hard_test.py", ".github/workflows/hard-tests.yml"]
+    paths: ["agent/bolt_agent.py", "agent/wake_check.py", "agent/ear.py", "agent/follow.py", "agent/second_guess.py", "agent/two_minds.py", "agent/parakeet.py", "agent/parakeet_check.wav", "agent/models/hey_bolt*.onnx", "tests/voice/hard_test.py", ".github/workflows/hard-tests.yml"]
   workflow_dispatch:
 
 permissions:

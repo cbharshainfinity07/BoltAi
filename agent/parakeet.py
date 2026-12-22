@@ -1,6 +1,6 @@
 """Parakeet (NVIDIA, CC BY 4.0): a second speech to text model for PCs with enough memory. It writes text fast, and says how likely
 any other text is in the same sound, so its opinion can be weighed against Whisper's (two_minds.py)."""
-import re
+import re, wave
 from pathlib import Path
 
 import numpy as np
@@ -9,16 +9,27 @@ BLANK, STEPS = 1024, 5      # each step says a piece of a word (or nothing, BLAN
 
 
 class Parakeet:
-    def __init__(self, folder: Path, threads: int):
+    def __init__(self, folder: Path, threads: int, exact=True):
+        """`exact`: processors without VNNI (many laptops from before about 2020) add up int8 models wrongly unless told not to.
+        On some of GitHub's PCs every request came out as "Yeah." (2026-12-22)."""
         import onnx_asr, onnxruntime as ort
         o = ort.SessionOptions()
         o.intra_op_num_threads, o.inter_op_num_threads = threads, 1
         o.enable_cpu_mem_arena = False                    # else it grows from 700 to 900 MB after a long sound
+        if exact:
+            o.add_session_config_entry("session.x64quantprecision", "1")
         o.add_session_config_entry("session.intra_op.allow_spinning", "0")
         self.m = onnx_asr.load_model("nemo-parakeet-tdt-0.6b-v2", folder, quantization="int8", sess_options=o, providers=["CPUExecutionProvider"]).asr
         self.dec = self.m._decoder_joint
         self.words = {i: t for i, t in self.m._vocab.items()}
         self.ids = {t.replace("▁", " "): i for i, t in self.words.items()}
+
+    def works(self) -> bool:
+        """Does it understand a clear sentence on this PC? Never trusted without this."""
+        with wave.open(str(Path(__file__).with_name("parakeet_check.wav"))) as w:
+            pcm = np.frombuffer(w.readframes(w.getnframes()), np.int16).astype(np.float32) / 32768
+        self.said = self.write(self.listen(pcm))[0][0]
+        return re.sub(r"[^a-z]", "", self.said.lower()) == "createafoldercalledholidayphotosonthedesktop"
 
     def listen(self, pcm: np.ndarray) -> np.ndarray:
         """What the sound looks like to the model, one row for every 80 ms."""

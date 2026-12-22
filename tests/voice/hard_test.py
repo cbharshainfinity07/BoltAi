@@ -172,7 +172,11 @@ def listener():
     ag.vad, ag.lock, ag._rest = get_vad_model(), threading.Lock(), lambda: None
     if os.environ.get("PARAKEET", "1") == "1" and (AGENT / "models" / "parakeet").exists():          # as on a PC with 12 GB or more
         ag.load_parakeet()
-        assert ag.parakeet, "Parakeet didn't load"
+        import platform
+        from parakeet import Parakeet
+        raw = Parakeet(AGENT / "models" / "parakeet", 2, exact=False)
+        print(platform.processor(), "| without the exact switch:", raw.works(), repr(raw.said), "| with it:", bool(ag.parakeet), flush=True)
+        assert ag.parakeet, "Parakeet doesn't work on this PC"
 
     def hear(fr, hit):
         """What Bolt writes down when the wake word fires at frame `hit`."""

@@ -895,3 +895,44 @@ Limited to 2 cores and 4 threads of an i5-13450HX: wake check 0.9 to 1.0 s, spee
 ### "What time is it" and city names (2026-12-22)
 
 In the hard test's quiet room, 10 of 11 misheard requests were "what time is it" (the Piper voice slurs it, and Whisper wrote "But I miss it") or "Hyderabad" ("Hyder about"). Whisper's example commands now start with "Hey Bolt, what time is it?" and end with the weather in the user's saved city, which stays on this PC. On the saved clips the slurred question then came out right in 8 of 12, up from 3; Hyderabad only came out right when it was the saved city (3/3), and was never turned into another saved city. No question was made up from 15 clips of noise or 15 of ordinary talk. The hard test has no saved city, so its Hyderabad score won't improve.
+
+### Waking in noise: three listeners instead of two (2026-12-22)
+
+1. `hey_bolt.onnx`: a small listener on openWakeWord's features, trained to miss little. It replaces both older ones.
+2. `hey_bolt_ear.onnx`: looks at Whisper base's view of the last 2 s (two trained models averaged into one file).
+3. Only for a "maybe": the strict check with Whisper base, added to the ear's score.
+
+Nothing appears on screen until it's decided. In a noisy room, `hey_bolt_follow.onnx` follows the voice that said "Hey Bolt", so other people talking don't keep the recording open. Slow PCs look at every second or third frame.
+
+Hard test, 1,800 requests from 150 voices and 22.7 hours of talk:
+
+| | Siri (published) | Run 5 (before) | Run 6 | Run 7 (stricter, as shipped) |
+|---|---|---|---|---|
+| Wakes, all 12 conditions | 94.8% | 80% | 96% | 95% |
+| Wakes, loud fan or traffic | - | 57% | 100% | 99% |
+| Wakes, other people talking | - | 15% | 77% | 74% |
+| False wakes in 22.7 hours | about 1 a month | 0 | 3 | 0 |
+| Hears the request right, all conditions | 99% | 78% | 83% | 82% |
+
+- The marks were chosen on other talk (95 hours, 2 false wakes), not on this test.
+- 0 in 22.7 hours only shows the rate is likely below about 1 in 7 to 8 hours of talk. It doesn't prove "one a month".
+- The voices are computer-made, and Siri's figures come from other people's tests: a target, not a duel.
+- The owner's 32 recordings, on their PC only: 31 as recorded, 28 with a fan added, 11 with people talking added.
+
+### Two speech models together (2026-12-22)
+
+Race on the same recordings, 288 clips, new sentences, voices outside the hard test (`tests/voice/stt_race.py`), numbers written differently counted as right:
+
+| | Right | Time on GitHub's PCs |
+|---|---|---|
+| Whisper small.en (in use) | 59% | 2.5 s |
+| Parakeet TDT 0.6B v2 | 55% | 0.17 s |
+| Canary 180M flash | 43% | 0.12 s |
+| Distil-Whisper small.en | 42% | 2.5 s |
+| Parakeet v3 | 0%: empty or wrong text here, not looked into | 0.31 s |
+
+Whisper and Parakeet miss different clips, so `two_minds.py` tries both models' words wherever they differ and asks both how likely each version is. On 358 other clips, chosen on the same clips: 61% to about 67% (quiet room 94% to 99%).
+
+- Only with 12 GB of memory or more: about 700 MB of memory and 650 MB of disk. Smaller PCs use Whisper alone, as before.
+- On an i5-13450HX: 0.2 s when Parakeet is sure, 1.6 to 3 s otherwise (Whisper alone: 1.5 s).
+- **Crash found:** ctranslate2's `align` with 12 texts and 8 threads ends the program with a stack overflow. The older second look could send up to 9. Both now send 2 at a time.
