@@ -19,7 +19,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [clean.100/0001, clean.100/0003, clean.100/0005, clean.100/0007, clean.100/0009, clean.100/0011, clean.100/0013, other.500/0003, other.500/0010, other.500/0017, other.500/0024, other.500/0031, other.500/0038, other.500/0045]
+        part: [clean.360/0001, clean.360/0008, clean.360/0015, clean.360/0022, clean.360/0029, clean.360/0036, clean.360/0043, other.500/0005, other.500/0012, other.500/0019, other.500/0026, other.500/0033, other.500/0040, other.500/0047]
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
