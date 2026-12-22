@@ -59,6 +59,8 @@ public static class Memory
         Regex.Replace(Regex.Replace(key.ToLowerInvariant().Trim(), @"^(my|the|our)\s+", ""), @"\s+", " ").Trim(' ', '.', '?');
 
     public static IReadOnlyList<Fact> Facts() { lock (Gate) return [.. Load().Facts]; }
+    /// <summary>The city the user saved, e.g. "Mysuru, Karnataka"; empty if none.</summary>
+    public static string City() => Facts().FirstOrDefault(f => f.Key is "city" or "home city" or "location" or "town")?.Value ?? "";
     public static IReadOnlyList<Shortcut> Shortcuts() { lock (Gate) return [.. Load().Shortcuts]; }
 
     /// <summary>Saves a fact, replacing one with the same key. Returns the old value (null if new), or throws nothing.</summary>

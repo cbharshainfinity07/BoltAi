@@ -872,3 +872,7 @@ With less than 12 GB of memory (`ROOMY_GB`), the agent loads the natural voice (
 | Back to listening | 760 to 830 MB | 1,080 MB |
 
 Limited to 2 cores and 4 threads of an i5-13450HX: wake check 0.9 to 1.0 s, speech to text 1.8 s for 3 s of sound (2.2 s while the voice loads), voice ready in 2.9 s, a short reply made in 0.6 s. Listening for the wake word takes about 3% of one core. A real low-end laptop has slower cores; none has been tested yet.
+
+### "What time is it" and city names (2026-12-22)
+
+In the hard test's quiet room, 10 of 11 misheard requests were "what time is it" (the Piper voice slurs it, and Whisper wrote "But I miss it") or "Hyderabad" ("Hyder about"). Whisper's example commands now start with "Hey Bolt, what time is it?" and end with the weather in the user's saved city, which stays on this PC. On the saved clips the slurred question then came out right in 4 more of 9; Hyderabad only came out right when it was the saved city (3/3), and was never turned into another saved city. No question was made up from 15 clips of noise or 15 of ordinary talk. The hard test has no saved city, so its Hyderabad score won't improve.

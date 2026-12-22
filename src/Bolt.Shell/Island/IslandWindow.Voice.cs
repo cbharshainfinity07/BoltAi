@@ -157,7 +157,8 @@ public sealed partial class IslandWindow
             else if (s == "understanding" && _content.Id == IslandStateId.AiListening) ShowAi(IslandStateId.AiUnderstanding, "Understanding…");
         };
         a.Heard += OnHeard;
-        a.ReadyChanged += () => { if (_artists.Count > 0) a.Hints([.. _artists]); };
+        a.ReadyChanged += () => { if (a.Running) a.Hints([.. _artists]); };
+        a.Wake += () => a.Hints([.. _artists]);   // the saved city may have changed
         a.Spoken += () =>
         {
             if (_ai && _content.Id == IslandStateId.AiSpeaking && _followUp) ListenForAnswer();   // Bolt asked something: hear the reply

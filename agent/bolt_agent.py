@@ -367,12 +367,15 @@ class Agent:
         self._rest()
 
     hints: list[str] = []
+    place = ""                           # the user's saved city
 
     def prompt(self) -> str:
         """Example commands for Whisper to expect. Names the user has played on this PC (sent by Bolt from Windows'
         media info, never from the internet) are added, because a spoken name like "Justin Bieber" was heard as
         "adjusting vapors" without them (2026-12-07)."""
-        base = "Bolt, set a timer for 5 minutes. Open Spotify. Close the tab. Go to my YouTube profile. Volume up."
+        base = "Hey Bolt, what time is it? Set a timer for 5 minutes. Open Spotify. Close the tab. Go to my YouTube profile. Volume up."
+        if self.place:
+            base += f" What's the weather in {self.place}?"
         if not self.hints:
             return base
         return base + " Play " + ", ".join(self.hints[:12]) + " on Spotify."
@@ -596,6 +599,7 @@ def main():
             send(t="matched", id=msg.get("id", 0), results=res)
         elif t == "hints":
             agent.hints = [str(x)[:60] for x in msg.get("words", [])][:12]
+            agent.place = str(msg.get("place") or "")[:40]
         elif t == "quit":
             break
     agent.close()

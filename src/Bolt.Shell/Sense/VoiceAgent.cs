@@ -250,8 +250,8 @@ public sealed class VoiceAgent : IDisposable
         if (wav is null || !Running) { Spoken?.Invoke(); return; }   // nothing to play: move on as if it was said
         Send(new { t = "say", wav = Convert.ToBase64String(wav) });
     }
-    /// <summary>Names speech to text should expect (artists played on this PC). Sent again whenever they change.</summary>
-    public void Hints(string[] words) => Send(new { t = "hints", words });
+    /// <summary>Names speech to text should expect: artists played on this PC, and the user's saved city. Used only on this PC.</summary>
+    public void Hints(string[] words) => Send(new { t = "hints", words, place = Memory.City().Split(',')[0].Trim() });
 
     /// <summary>
     /// Asks the agent's offline meaning matcher (agent/command_match.py) which known command each text means.
