@@ -302,10 +302,10 @@ def report(root):
         if some := [r for r in rows if r["cond"] == c]:
             L.append(f"| {label} | {pct(sum(r['woke'] for r in some), len(some))} | {right(some)} |")
     L += ["", "### How strict should it be?", "", "Ear alone from (YES), and ear plus check together from (TOGETHER): woke / false wakes in all.", "",
-          "| | " + " | ".join(f"YES {y:g}" for y in (3, 4, 5, 6, 99)) + " |", "|---|" + "---|" * 5]
-    for t in (-6, -8, -10, -12, -14):
+          "| | " + " | ".join(f"YES {y:g}" for y in (2, 3, 4, 5, 99)) + " |", "|---|" + "---|" * 5]
+    for t in (-8, -10, -12, -14, -16, -18):
         ok = lambda e, y: e["ear"] >= y or e["ear"] + e["check"] >= t
-        L.append(f"| TOGETHER {t} | " + " | ".join(f"{pct(sum(any(ok(e, y) for e in r['events']) for r in rows), len(rows))} / {sum(ok(e, y) for e in events)}" for y in (3, 4, 5, 6, 99)) + " |")
+        L.append(f"| TOGETHER {t} | " + " | ".join(f"{pct(sum(any(ok(e, y) for e in r['events']) for r in rows), len(rows))} / {sum(ok(e, y) for e in events)}" for y in (2, 3, 4, 5, 99)) + " |")
     L += ["", f"In use: YES {Waker.YES:g}, TOGETHER {Waker.TOGETHER:g}, ASK {Waker.ASK:g}.", ""]
     L += ["False wakes: " + "; ".join(f"ear {e['ear']}, check {e['check']}, \"{e['text'][:90]}\"" for e in false[:12])] if false else []
     text = "\n".join(L) + "\n"

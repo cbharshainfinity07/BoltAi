@@ -18,7 +18,7 @@ class Waker:
     3. A "maybe" goes to the strict check. The surer the ear, the less the check has to find (`passes`)."""
 
     NOTICE = 0.3
-    YES, ASK, TOGETHER = 4.0, 0.5, -10.0
+    YES, ASK, TOGETHER = 3.0, 0.0, -12.0
     LOOK, SETTLE = 9, 2                    # frames to keep looking after a reaction; frames without a better score before deciding
 
     def __init__(self, ear):

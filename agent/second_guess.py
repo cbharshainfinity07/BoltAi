@@ -12,10 +12,12 @@ from pathlib import Path
 import numpy as np
 
 LIKELY = -9.0        # a known command must be at least this likely in the sound
-CLOSE = 6.0          # and at most this much less likely than what was written: Bolt hears commands far more often than odd remarks
-PER_LETTER = 0.45    # the same for a city, for each letter of its name: an unknown village must not become a big city
+LIKELY_CITY = -12.0  # a city's sentence is longer
+CLOSE = 8.0          # and at most this much less likely than what was written: Bolt hears commands far more often than odd remarks
+ONE_WORD, SPLIT = 0.45, 1.05   # the same for a city, for each letter of its name. "Hyder about" is no place, so a name in pieces gets
+                               # more room than a single word, which may be a small town: Athani sounds a lot like Athens
 USUAL = set("""open close play pause stop start set turn make create put move rename copy delete remove send search find show tell remind
-take lock mute unmute skip next previous go switch translate call add cancel what what's whats who who's how how's where when why which is are
+take lock mute unmute skip next previous go switch translate call add cancel what what's whats who who's how how's where which is are
 can could will would please don't do does write read type press click scroll undo save download convert calculate volume brightness
 restart shut sleep connect disconnect minimize maximize hide resume give check run launch quit exit increase decrease raise lower""".split())
 
@@ -59,33 +61,31 @@ def places() -> list[str]:
     return [p.strip() for line in lines if not line.startswith("#") for p in line.split(",") if p.strip()]
 
 
-def with_places(text: str, most=6, least=0.45) -> list[str]:
-    """ "What's the weather in Hyder about tomorrow?" -> the same with Hyderabad, and any other city that looks similar."""
+def with_places(text: str, most=6, least=0.45) -> dict[str, float]:
+    """ "What's the weather in Hyder about tomorrow?" -> the same with Hyderabad, and any other city that looks similar, each with
+    how much less likely than the text it may be."""
     m = ABOUT.fullmatch(text.strip())
     if not m or len(m[3].split()) > 6:
-        return []
+        return {}
     when = WHEN.search(m[3])
-    said, rest = _letters(m[3][: when.start()] if when else m[3]), f" {when[1]}" if when else ""
-    cities = places()
+    place, rest = m[3][: when.start()] if when else m[3], f" {when[1]}" if when else ""
+    said, cities = _letters(place), places()
     if len(said) < 3 or re.match(r"(my|the|a|an|this|here)\b", m[3], re.I):
-        return []
+        return {}
     if exact := [c for c in cities if _letters(c) == said]:                      # "man galore" is Mangalore, no need to look further
-        return [] if any(c.lower() in text.lower() for c in exact) else [f"{m[1]}in {exact[0]}{rest}"]
+        return {} if any(c.lower() in text.lower() for c in exact) else {f"{m[1]}in {exact[0]}{rest}": 99.0}
     near = sorted(((difflib.SequenceMatcher(None, said, _letters(c)).ratio(), c) for c in cities), reverse=True)
-    return [f"{m[1]}in {c}{rest}" for r, c in near[:most] if r >= least]
+    room = SPLIT if len(place.split()) > 1 else ONE_WORD
+    return {f"{m[1]}in {c}{rest}": room * len(_letters(c)) for r, c in near[:most] if r >= least}
 
 
 def second_guess(whisper, pcm: np.ndarray, text: str) -> str:
     """The text, or the known command (or city) that was more likely said."""
-    said = text.strip(" .?!,")
-    if near := with_places(said):
-        # long names can't fit by accident, short ones can: Athani, a small town, sounds a lot like Athens
-        room, least = [PER_LETTER * len(_letters(ABOUT.fullmatch(p)[3])) - (PER_LETTER * len(_letters(w[1])) if (w := WHEN.search(p)) else 0) for p in near], -99.0
-    else:
-        near = similar(said, known())
-        room, least = [CLOSE] * len(near), LIKELY
+    said, least = text.strip(" .?!,"), LIKELY_CITY
+    if not (near := with_places(said)):
+        near, least = dict.fromkeys(similar(said, known()), CLOSE), LIKELY
     if not near:
         return text
     mine, *others = likelihoods(whisper, pcm, [said, *near])
-    best = max(range(len(near)), key=lambda i: others[i])
-    return near[best] if others[best] >= least and others[best] >= mine - room[best] else text
+    score, best = max(zip(others, near))
+    return best if score >= least and score >= mine - near[best] else text
