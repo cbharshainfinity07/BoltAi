@@ -497,7 +497,8 @@ public sealed class Planner(string model)
         s = Regex.Replace(s, @"https?://\S+", "");
         s = Regex.Replace(s, @"[*_`#>]+", "");
         s = Regex.Replace(s, @"^\s*[-•]\s+", "", RegexOptions.Multiline);
-        return Regex.Replace(s, @"\s+", " ").Trim();
+        s = Regex.Replace(s, @"\s+", " ").Trim();
+        return Regex.Replace(s, @"^(.{4,}?[.!?]) ?\1$", "$1");      // "Calculator is open.Calculator is open."
     }
 
     static string Clip(string s, int n) => s.Length <= n ? s : s[..(n - 1)] + "…";

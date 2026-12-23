@@ -30,6 +30,18 @@ public sealed record VoiceIntent(VoiceIntentKind Kind, int Seconds = 0, int Numb
 /// </summary>
 public static partial class VoiceCommands
 {
+    /// <summary>What Bolt does on a locked PC, where anybody may be asking: nothing that opens, changes, reads out or sends anything.</summary>
+    public static bool OkWhenLocked(VoiceIntent i) => i.Kind switch
+    {
+        VoiceIntentKind.Cancel or VoiceIntentKind.WakeOnly or VoiceIntentKind.Timer or VoiceIntentKind.StopTimer or VoiceIntentKind.Stopwatch
+            or VoiceIntentKind.StopStopwatch or VoiceIntentKind.PlayPause or VoiceIntentKind.Pause or VoiceIntentKind.Next or VoiceIntentKind.Previous
+            or VoiceIntentKind.VolumeUp or VoiceIntentKind.VolumeDown or VoiceIntentKind.VolumeSet or VoiceIntentKind.Mute or VoiceIntentKind.Unmute
+            or VoiceIntentKind.Time or VoiceIntentKind.Date => true,
+        VoiceIntentKind.Play => i.Arg.Length == 0,       // go on playing, not "play X", which opens a website or an app
+        VoiceIntentKind.Tool => i.Call?.Name is "time_in" or "weather" or "lock_pc",
+        _ => false,
+    };
+
     static readonly Dictionary<string, int> Words = new()
     {
         ["a"] = 1, ["an"] = 1, ["one"] = 1, ["two"] = 2, ["three"] = 3, ["four"] = 4, ["five"] = 5, ["six"] = 6, ["seven"] = 7,
@@ -156,6 +168,8 @@ public static partial class VoiceCommands
         if (Rx(@"\bmute\b").IsMatch(s)) return new(VoiceIntentKind.Mute);
         var vs = Rx(@"\b(volume|sound)\b.*?\b(to|at)\s+(\S+)( percent| %)?").Match(s);
         if (vs.Success && Number(vs.Groups[3].Value) is int pct and >= 0 and <= 100) return new(VoiceIntentKind.VolumeSet, Number: pct);
+        var v0 = Rx(@"^(?:set |put |turn )?(?:the )?(?:volume|sound)(?: level)? (\S+?)(?: ?percent| ?%)?$").Match(s);      // "volume 40"
+        if (v0.Success && Number(v0.Groups[1].Value) is int p0 and >= 0 and <= 100) return new(VoiceIntentKind.VolumeSet, Number: p0);
         if (Rx(@"\b(volume|sound) up\b|\b(turn it|turn the volume|turn the sound|make it) (up|louder)\b|^louder$|\bincrease (the )?volume\b").IsMatch(s)) return new(VoiceIntentKind.VolumeUp);
         if (Rx(@"\b(volume|sound) down\b|\b(turn it|turn the volume|turn the sound|make it) (down|quieter|softer)\b|^(quieter|softer)$|\b(decrease|lower) (the )?volume\b").IsMatch(s)) return new(VoiceIntentKind.VolumeDown);
 

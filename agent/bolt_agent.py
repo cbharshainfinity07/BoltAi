@@ -224,7 +224,7 @@ class Agent:
             self._wake(before)
         else:
             self.maybe = {"before": before, "recent": list(self.recent), "after": [], "answer": {}}
-            threading.Thread(target=self._check, args=(self.waker.heard(np.concatenate(before).astype(np.float32) / 32768), ear, self.maybe["answer"]), daemon=True).start()
+            threading.Thread(target=self._check, args=(self.waker.moments(np.concatenate(self.recent).astype(np.float32) / 32768), ear, self.maybe["answer"]), daemon=True).start()
 
     maybe = None
 
@@ -290,11 +290,15 @@ class Agent:
         return rest if rest != text and not SCRAP.fullmatch(rest.strip()) else ""
 
     follower = waker = None                                    # Follower: tells the user's voice from others' (follow.py)
-    def _check(self, sound, ear, answer):
+    def _check(self, sounds, ear, answer):
         """The strict check of a "maybe", on its own thread. Fills `answer`."""
         try:
             t0 = time.perf_counter()
-            score = self.checker.score(sound)
+            score = -99.0
+            for sound in sounds:
+                score = max(score, self.checker.score(sound))
+                if self.waker.passes(ear, score):
+                    break
             answer["ok"] = self.waker.passes(ear, score)
             log(f"wake check: {score:.1f} with ear {ear:.1f}: {'yes' if answer['ok'] else 'no'}, in {int((time.perf_counter() - t0) * 1000)} ms")
         except Exception as e:  # noqa: BLE001 - a broken check must never make Bolt deaf

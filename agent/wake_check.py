@@ -19,7 +19,7 @@ class Waker:
     2. The second ear (ear.py) decides: at least YES = "sure"; between ASK and YES = "maybe"; less = nothing happens.
     3. A "maybe" goes to the strict check. The surer the ear, the less the check has to find (`passes`)."""
 
-    NOTICE = 0.3
+    NOTICE = 0.2
     YES, ASK, TOGETHER = 3.5, 0.0, -11.0
     LOOK, SETTLE = 9, 2                    # frames to keep looking after a reaction; frames without a better score before deciding
 
@@ -38,11 +38,12 @@ class Waker:
         return s
 
     def reset(self):
-        self.near, self.rest, self.best, self.since, self.behind = 0, 12, -99.0, 0, 0
+        self.near, self.rest, self.best, self.since, self.behind, self.early = 0, 12, -99.0, 0, 0, 0
 
     def feed(self, top: float, sound) -> tuple[str, float]:
         """top: the wake word models' best score for this frame; sound(): the last 2 seconds. Returns ("sure" | "maybe" | "", ear score)."""
-        self.behind += 1                                                        # frames since it was surest
+        self.behind += 1                                                        # frames since the ear was surest
+        self.early += 1                                                         # frames since it first said "maybe"
         self.near = self.LOOK if top >= self.NOTICE else max(0, self.near - 1)
         if self.rest:
             self.rest -= 1
@@ -55,6 +56,8 @@ class Waker:
             self.rest, self.best, self.behind = 12, -99.0, 0
             return "sure", s
         if s > self.best and s >= self.ASK:
+            if self.best == -99:
+                self.early = 0
             self.best, self.since, self.behind = s, 0, 0
         elif self.best > -99:
             self.since += 1
@@ -63,11 +66,12 @@ class Waker:
                 return "maybe", best
         return "", s
 
-    def heard(self, x: np.ndarray) -> np.ndarray:
-        """The sound the strict check should judge: up to when the ear was surest. A slow PC decides up to half a second later, and by
-        then "what is ..." was judged instead of "Hey Bolt" (2026-12-23)."""
-        late = max(0, self.behind - 1) * 1280
-        return just_the_phrase(x[: len(x) - late] if late < len(x) else x)
+    def moments(self, x: np.ndarray) -> list[np.ndarray]:
+        """The sounds the strict check should judge, x being the last 2 seconds: up to when the ear first said "maybe", and up to when it
+        was surest. In "Hey Bolt how many days ..." it gets surer while the talk goes on, and a slow PC decides later still: "how many
+        days" was judged then, not "Hey Bolt" (2026-12-23)."""
+        late = [max(0, n) * 1280 for n in dict.fromkeys((self.early, self.behind))]
+        return [just_the_phrase(x[: len(x) - n]) for n in late if n < len(x) - 8000] or [just_the_phrase(x)]
 
     @classmethod
     def passes(cls, ear: float, check: float) -> bool:

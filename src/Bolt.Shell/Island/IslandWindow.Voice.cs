@@ -31,6 +31,7 @@ public sealed partial class IslandWindow
     long _askedAt;                      // when the question appeared: a click in the first moment isn't an answer
     TaskCompletionSource<bool>? _ask;   // a risky action waiting for "yes" / "no" (M3): the amber card is up
     int _askTries;                      // unclear answers heard so far (one more listen, then it counts as no)
+    bool _watchRun;                     // this session is a Bolt Watch doing what the user set up earlier
     bool _devSession;                   // this session's words came from voice-test.txt, not the microphone
     List<AppEntry>? _apps; DateTime _appsAt;
     readonly Stopwatch _aiClock = new();
@@ -284,6 +285,7 @@ public sealed partial class IslandWindow
     void BeginSession()
     {
         _ai = true;
+        _devSession = _watchRun = false;
         ChangeTools.DryRunPower = _settings.Current.DevVoiceTests;   // typed tests never really sleep, lock or shut down
         _session++;
         _relistens = 0;
@@ -300,9 +302,18 @@ public sealed partial class IslandWindow
     {
         if (!_ai) return;
         Log.Information("Voice: heard {Text} (speech to text {Ms} ms)", text, ms);
+        bool locked = !_devSession && LockedPc.Now;       // whoever is asking may be anybody
+        if (_ask is not null && locked && !_askCountdown)
+        {
+            Log.Information("Voice: the PC is locked, so this answer doesn't count");
+            Answer("no");
+            return;
+        }
         if (_ask is not null) { Answer(text); return; }   // the answer to "Delete X?", not a new request
         // silence heard after the question already ended (a watch countdown that went ahead): not a new request
         if (string.IsNullOrWhiteSpace(text) && _content.Id is not (IslandStateId.AiWake or IslandStateId.AiListening or IslandStateId.AiUnderstanding)) return;
+        if (_followUp && locked) { _followUp = false; Locked(); return; }
+        locked &= !_watchRun;
         if (_followUp) { FollowUp(text); return; }        // the reply to the AI's question ("Hyderabad")
         if (Memory.ShortcutFor(text) is { } cut)                // a saved shortcut: "work mode" → "open VS Code and Chrome"
         {
@@ -332,6 +343,7 @@ public sealed partial class IslandWindow
         {
             if (!_ai || session != _session) return;
             var steps = intents.Take(parts.Count > 1 ? parts.Count : 0).ToList();
+            if (locked && !(steps.Count > 1 ? steps : [intents[^1]]).All(VoiceCommands.OkWhenLocked)) { Locked(); return; }
             if (steps.Count > 1 && steps.All(x => x.Kind is not (VoiceIntentKind.Unknown or VoiceIntentKind.WakeOnly)))
                 RunChain(steps, text);
             else
@@ -351,6 +363,12 @@ public sealed partial class IslandWindow
             }
             Go();
         });
+    }
+
+    void Locked()
+    {
+        Log.Information("Voice: not done, the PC is locked");
+        Fail("Unlock the PC first", "Timers, music, volume and the time work while it's locked");
     }
 
     /// <summary>Kinds that <see cref="Act"/> runs, so they can be steps of a chain.</summary>
@@ -407,6 +425,7 @@ public sealed partial class IslandWindow
     /// <summary>The smart path (M2): Groq plans the steps, Bolt runs them, the answer is spoken.</summary>
     async void RunPlanner(string heard)
     {
+        if (!_devSession && !_watchRun && LockedPc.Now) { Locked(); return; }
         int session = _session;
         if (Private.IsMatch(heard))
         {

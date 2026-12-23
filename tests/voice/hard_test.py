@@ -67,12 +67,11 @@ class Listener:
 
     def feed(self, top, get):
         """top: the wake word models' best score; get(n): the last n frames. Returns None or {kind, ear, check, ok}."""
-        import bolt_agent as B
         sound = lambda n: np.concatenate(get(n)).astype(np.float32) / 32768
         kind, ear = self.waker.feed(top, lambda: sound(25))
         if not kind:
             return None
-        check = self.checker.score(self.waker.heard(sound(B.PRE_ROLL)))
+        check = max(map(self.checker.score, self.waker.moments(sound(25))))
         return {"kind": kind, "ear": round(ear, 2), "check": round(check, 2), "ok": self.waker.passes(ear, check)}
 
 

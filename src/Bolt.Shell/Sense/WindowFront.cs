@@ -14,7 +14,7 @@ namespace Bolt.Shell.Sense;
 /// </summary>
 public static class WindowFront
 {
-    static IntPtr _hook;
+    static IntPtr _hook, _uncover;       // Windows keeps a Store app's window (Calculator) hidden under a "cloak" and only takes that off
     static WinEventProc? _proc;          // kept alive while the hook exists
     static DispatcherTimer? _timer;
     static string _name = "";
@@ -32,6 +32,8 @@ public static class WindowFront
         _proc = OnEvent;
         _hook = SetWinEventHook(EVENT_OBJECT_SHOW, EVENT_OBJECT_SHOW, IntPtr.Zero, _proc, 0, 0,
                                 WINEVENT_OUTOFCONTEXT | WINEVENT_SKIPOWNPROCESS);
+        _uncover = SetWinEventHook(EVENT_OBJECT_UNCLOAKED, EVENT_OBJECT_UNCLOAKED, IntPtr.Zero, _proc, 0, 0,
+                                   WINEVENT_OUTOFCONTEXT | WINEVENT_SKIPOWNPROCESS);
         if (_hook == IntPtr.Zero) { Log.Debug("WindowFront: no hook"); Stop(); return tcs.Task; }
         _timer = new DispatcherTimer(TimeSpan.FromSeconds(seconds), DispatcherPriority.Background, (_, _) =>
         {
@@ -47,6 +49,7 @@ public static class WindowFront
         _shown?.TrySetResult(shown); _shown = null;
         _timer?.Stop(); _timer = null;
         if (_hook != IntPtr.Zero) { UnhookWinEvent(_hook); _hook = IntPtr.Zero; }
+        if (_uncover != IntPtr.Zero) { UnhookWinEvent(_uncover); _uncover = IntPtr.Zero; }
     }
 
     static void OnEvent(IntPtr hook, uint ev, IntPtr hwnd, int idObject, int idChild, uint thread, uint time)
@@ -113,7 +116,7 @@ public static class WindowFront
 
     delegate void WinEventProc(IntPtr hook, uint ev, IntPtr hwnd, int idObject, int idChild, uint thread, uint time);
 
-    const uint EVENT_OBJECT_SHOW = 0x8002, WINEVENT_OUTOFCONTEXT = 0x0000, WINEVENT_SKIPOWNPROCESS = 0x0002;
+    const uint EVENT_OBJECT_SHOW = 0x8002, EVENT_OBJECT_UNCLOAKED = 0x8018, WINEVENT_OUTOFCONTEXT = 0x0000, WINEVENT_SKIPOWNPROCESS = 0x0002;
     const int OBJID_WINDOW = 0, GA_ROOT = 2, GW_OWNER = 4, GWL_STYLE = -16, GWL_EXSTYLE = -20, SW_RESTORE = 9;
     const long WS_MINIMIZEBOX = 0x00020000, WS_EX_TOOLWINDOW = 0x00000080, WS_EX_APPWINDOW = 0x00040000, WS_EX_NOACTIVATE = 0x08000000;
 

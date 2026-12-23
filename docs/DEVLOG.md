@@ -999,3 +999,13 @@ Run 10 got 119 requests newly right and 77 newly wrong, and had no false wakes i
 - A late wake after nothing but talk also made a silent room look noisy.
 - The strict check now judges the sound up to when the second ear was surest, not up to half a second later (`Waker.heard`).
 - "Did I miss it?" -> "what time is it", "notes and occupants" -> "notes in documents". Found in these same exams, so only a new exam can say how much they help.
+
+**A locked PC.** Bolt did whatever anybody said while the PC was locked: found because my tests went on working after the screen had locked. Now Windows is asked at each request (`LockedPc`), and while it's locked only timers, music, volume, the time, weather and sums work (`VoiceCommands.OkWhenLocked`); the AI isn't asked at all, and a spoken "yes" to an open question counts as no. Watches the user set up earlier still run. Checked by voice on a locked PC.
+
+**Which moment is "Hey Bolt"?** In "Hey Bolt how many days until Christmas" the second ear gets surer while the talk goes on, so the strict check judged "how many days" and said no. It now also judges the moment the ear first said maybe. 109 fast and accented clips, woke before and after: every frame looked at 109 -> 109, every second 106 -> 109, every third (a slow laptop) 101 -> 107. The first mark went from 0.3 to 0.2: 14 -> 11 missed of 972.
+
+**Exams now use the same recordings every time.** The test voices were made anew for each exam and came out a little different: of the 150 crowd clips only 29 were written down the same twice, 26 got better and 30 worse by chance (exam 12 to 13). The way from 82.1% (exam 7) to 86.8% (exam 13) is far beyond chance; most single steps in between weren't provable. The crowd changes of exam 13 made no difference that can be measured.
+
+**The second small-laptop exam** (54c86ef): woke 92.2%, heard right 83.3%, 0 false wakes in 22.7 h. Fast talkers 94 -> 97%.
+
+Also: Calculator's window was never noticed (22 of 22 times: Windows only takes a "cloak" off it), which cost 6 s after opening it; "volume 40" went to the AI.

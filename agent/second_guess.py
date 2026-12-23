@@ -112,6 +112,7 @@ SLIP = re.compile(r"(but|would|will|then|what'?d|don't|what|when|did|if|can|coul
 SMALL_SLIPS = [(re.compile(a, re.I), b) for a, b in (
     (r" (?:and|in|an|the|to) (?:the )?occ?uments\b", " in documents"),
     (r"(\bfolder\b.*) (?:and|in|an|&|int)[ -]occupants\b", r"\1 in documents"),   # "College Notes and Occupants"
+    (r"\b(make|create) a full(?:er)? (?:recall|call|cold|cord)(?: of)?\b", r"\1 a folder called"),
     (r"\b(?:no|note|not) pad\b", "Notepad"),
     (r"\b(?:twitch|stitch|pitch|which) to (dark|light) mode\b", r"switch to \1 mode"),
     (r"\bopen (?:i|i |eye |the i )downloads\b", "open my downloads"),

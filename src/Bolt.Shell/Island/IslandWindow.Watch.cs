@@ -46,7 +46,7 @@ public sealed partial class IslandWindow
     async void RunWatch(Watch w, string what, string file)
     {
         BeginSession();
-        _devSession = false;
+        _watchRun = true;
         _watchPowerOk = w.Approved;
         int session = _session;
         _heard = $"(Bolt Watch) {(w.Spoken.Length > 0 ? w.Spoken : w.Short)}";
