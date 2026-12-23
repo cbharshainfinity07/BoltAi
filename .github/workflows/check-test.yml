@@ -5,11 +5,11 @@ on:
   workflow_dispatch:
     inputs:
       taught:
-        description: The taught speech model, as "run-id artifact"
-        default: "51295448919 joined"
+        description: A taught speech model, as "run-id artifact", or "-" for Bolt as it is
+        default: "-"
       what:
         description: A JSON list of "wake condition" and "talk part"
-        default: '["wake normal", "wake fast", "wake quiet", "wake far", "wake noise", "wake people", "wake music", "wake badmic", "wake worst", "talk train-00000-of-00019", "talk train-00002-of-00019", "talk train-00004-of-00019", "talk train-00006-of-00019", "talk train-00008-of-00019", "talk train-00010-of-00019", "talk train-00012-of-00019", "talk train-00014-of-00019", "talk train-00016-of-00019", "talk validation-00000-of-00003", "talk validation-00002-of-00003", "talk test-00000-of-00003", "talk test-00002-of-00003"]'
+        default: '["talk test-00000-of-00003", "talk test-00001-of-00003", "talk test-00002-of-00003", "talk validation-00000-of-00003", "talk validation-00001-of-00003", "talk validation-00002-of-00003"]'
 
 permissions:
   contents: read
@@ -50,6 +50,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           TAUGHT: ${{ inputs.taught }}
         run: |
+          [ "$TAUGHT" = - ] && exit 0
           read -r run name <<< "$TAUGHT"
           gh run download "$run" -R "$GITHUB_REPOSITORY" -D taught -n "$name"
           ls -l taught/after agent/models/whisper-small.en | cat
@@ -66,7 +67,8 @@ jobs:
             curl -fL --retry 4 -o "$part.parquet" "https://huggingface.co/datasets/diarizers-community/ami/resolve/main/sdm/$part.parquet"
             part="$part.parquet"
           fi
-          python -I tests/voice/check_test.py "$kind" "$part" results taught/after
+          [ -d taught/after ] && model=taught/after || model=-
+          python -I tests/voice/check_test.py "$kind" "$part" results "$model"
       - if: always()
         uses: actions/upload-artifact@v7
         with:

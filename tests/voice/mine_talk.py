@@ -2,11 +2,12 @@ r"""Finds real talk that fools Bolt's waking, to train it better and to choose i
 
     python -I tests/voice/mine_talk.py <LibriSpeech train .parquet> <folder with ear.onnx and notice.onnx> <out> <name>
 
-.github/workflows/mine-talk.yml runs it on GitHub's free PCs, on LibriSpeech TRAINING speakers (CC BY 4.0). The hard voice test
-uses the dev and test speakers, which are other people, so it stays fair. Keeps 2 s sounds: the ones it was most wrong about,
+.github/workflows/mine-talk.yml runs it on GitHub's free PCs, on LibriSpeech TRAINING speakers and the AMI TRAINING meetings (both
+CC BY 4.0; AMI: four people chatting, one microphone on the table). The hard voice test and check_test.py use other people, so they
+stay fair. Keeps 2 s sounds: the ones it was most wrong about,
 and some at random.
 """
-import collections, json, os, sys, time, types
+import collections, io, json, os, sys, time, types
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
@@ -52,11 +53,14 @@ if __name__ == "__main__":
     out.mkdir(parents=True, exist_ok=True)
     d, files = out.parent / "talk", []
     d.mkdir(exist_ok=True)
-    for b in pq.ParquetFile(parquet).iter_batches(batch_size=64, columns=["audio"]):
+    for b in pq.ParquetFile(parquet).iter_batches(batch_size=4, columns=["audio"]):
         for x in b.column(0).to_pylist():
-            p = d / f"{len(files):06d}.flac"
-            p.write_bytes(x["bytes"])
-            files.append(str(p))
+            whole, sr = soundfile.read(io.BytesIO(x["bytes"]), dtype="int16", always_2d=True)
+            assert sr == 16000
+            for k in range(0, len(whole), 600 * sr):                         # a meeting: in pieces of 10 minutes, so that all processors have work
+                p = d / f"{len(files):06d}.wav"
+                soundfile.write(p, whole[k: k + 600 * sr, 0], sr)
+                files.append(str(p))
     cpus, t0 = os.cpu_count() or 4, time.time()
     with ProcessPoolExecutor(cpus) as ex:
         res = list(ex.map(look, [(files[k::cpus], models) for k in range(cpus)]))
@@ -65,5 +69,5 @@ if __name__ == "__main__":
     keep = [c for c in hard if len(c[4]) == 32000][:HARD] + [c for c in clips if c[3] == "random"][:RANDOM]
     soundfile.write(out / f"talk-{part}.flac", np.concatenate([c[4] for c in keep]), 16000)
     looks = float(np.mean([r[1] for r in res]))
-    (out / f"talk-{part}.json").write_text(json.dumps({"hours": hours, "looking": looks, "events": [c[:3] for c in hard], "clips": [[c[0], c[3]] for c in keep]}))
+    (out / f"talk-{part}.json").write_text(json.dumps({"hours": hours, "looking": looks, "events": [[*c[:3]] for c in hard], "clips": [[c[0], c[3]] for c in keep]}))
     print(f"{hours:.2f} hours in {time.time() - t0:.0f} s; looking {looks:.1%} of the time; {len(hard)} moments; ear above 1, 2, 3, 4: {[sum(c[0] > m for c in hard) for m in (1, 2, 3, 4)]}")

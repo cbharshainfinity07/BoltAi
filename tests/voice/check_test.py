@@ -5,7 +5,8 @@ r"""Which model should do the strict check: did somebody really say "Hey Bolt"?
 
 Every sound the second ear lets through is judged by Whisper base (as Bolt does now) and by the taught small model, which Bolt has in
 memory anyway to write requests down. Talk: the AMI meetings (CC BY 4.0), four people chatting, recorded by one microphone on the table:
-nearer to a laptop in a living room than the hard test's people reading aloud. The scores are written down, and the sounds with them, so
+nearer to a laptop in a living room than the hard test's people reading aloud. The taught model as it is can't do it: it never learned from sounds without "Hey Bolt", and hears it in everything (2026-12-23).
+"-" instead of the taught model measures Bolt as it is. The scores are written down, and the sounds with them, so
 that a rule can be chosen on one half of the meetings and tested on the other. .github/workflows/check-test.yml runs it.
 """
 import collections, io, json, os, sys, time
@@ -21,11 +22,12 @@ import hard_test as H
 
 class Both:
     def __init__(self, taught, threads):
-        from faster_whisper import WhisperModel
-        from wake_check import WakeCheck
-        self.lis, w = H.Listener(threads), WhisperModel(taught, device="cpu", compute_type="int8", cpu_threads=threads)
-        # it learned on windows of 10 s, and a third of the sound takes about a third of the time
-        self.checks = {"base": self.lis.checker, "taught10": WakeCheck(w, 1000), "taught30": WakeCheck(w, 3000)}
+        self.lis = H.Listener(threads)
+        self.checks = {"base": self.lis.checker}
+        if taught != "-":                                                      # it learned on windows of 10 s
+            from faster_whisper import WhisperModel
+            from wake_check import WakeCheck
+            self.checks["taught10"] = WakeCheck(WhisperModel(taught, device="cpu", compute_type="int8", cpu_threads=threads), 1000)
 
     def feed(self, top, get):
         sound = lambda n: np.concatenate(get(n)).astype(np.float32) / 32768
