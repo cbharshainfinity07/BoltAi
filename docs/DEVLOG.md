@@ -992,3 +992,10 @@ Run 10 got 119 requests newly right and 77 newly wrong, and had no false wakes i
 - What many tools share is explained once: 5,830 -> 4,930 tokens a step. That request went from about 11,700 tokens to 4,900.
 - If a further step has to wait for the next minute, Bolt waits up to 45 s.
 - Still to measure: how much Groq caches, and the whole set of requests with a single key.
+
+**The first exam as on a small laptop** (one speech model, the second ear looks at every third frame; commit 98868d1): woke 91.3%, heard right 83.6%, 0 false wakes in 17 h of talk (a big PC: 93.7%, 87.1%, 0). In calm rooms 94 to 100% heard right; the gap is noise (60 against 78%) and people talking (32 against 43%). What it showed:
+
+- Waking comes up to 0.6 s later there. A fast "Hey Bolt turn off Bluetooth" was already over, and Bolt took it for a "Hey Bolt" with nothing after it. Now, if more was said than "Hey Bolt" alone, Bolt reads what it already holds (`_said_already`), and only accepts it with "Hey Bolt" in front.
+- A late wake after nothing but talk also made a silent room look noisy.
+- The strict check now judges the sound up to when the second ear was surest, not up to half a second later (`Waker.heard`).
+- "Did I miss it?" -> "what time is it", "notes and occupants" -> "notes in documents". Found in these same exams, so only a new exam can say how much they help.

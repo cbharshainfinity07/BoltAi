@@ -32,6 +32,7 @@ RATE = 16000
 FRAME = 1280                      # 80 ms, what openWakeWord expects
 PRE_ROLL = 19                     # frames kept from before the wake (1.5 s): "Hey Bolt" and words said straight after it
 VAD_FRAMES = 12                   # the voice detector looks at the last 0.96 s, so it has some context
+MORE_THAN_WAKE = 0.9              # seconds of talk that are more than "Hey Bolt" alone
 QUIET_S = 0.7                     # this much silence means the user has finished
 NOISY_DB = 28.0                   # "Hey Bolt" less than this much louder than the room: follow the user's voice (follow.py)
 NOISY_QUIET_S = 0.65              # the same in a noisy room, where only the user's own voice counts
@@ -223,7 +224,7 @@ class Agent:
             self._wake(before)
         else:
             self.maybe = {"before": before, "recent": list(self.recent), "after": [], "answer": {}}
-            threading.Thread(target=self._check, args=(before, ear, self.maybe["answer"]), daemon=True).start()
+            threading.Thread(target=self._check, args=(self.waker.heard(np.concatenate(before).astype(np.float32) / 32768), ear, self.maybe["answer"]), daemon=True).start()
 
     maybe = None
 
@@ -275,13 +276,25 @@ class Agent:
         x = np.pad(x, (max(0, VAD_FRAMES * FRAME - len(x)), 0))
         return float(self.vad(x)[-3:].max()) >= 0.5
 
+    def _said_already(self, heard) -> str:
+        """The request, if it was over before Bolt woke. A slow PC wakes up to 0.6 s late, and a fast "Hey Bolt turn off Bluetooth" was
+        then taken for a "Hey Bolt" with nothing after it (6 of 150 fast speakers, 2026-12-23)."""
+        x = np.concatenate(heard)
+        x = np.pad(x, (-len(x) % 512, 0))
+        voiced = float((self.vad(x) >= 0.5).sum()) * 512 / RATE
+        if voiced < MORE_THAN_WAKE:
+            return ""
+        text = self.transcribe(x)
+        rest = without_wake(text)
+        log(f"said before waking? {voiced:.1f}s of talk: {text!r}")
+        return rest if rest != text and not SCRAP.fullmatch(rest.strip()) else ""
+
     follower = waker = None                                    # Follower: tells the user's voice from others' (follow.py)
     def _check(self, sound, ear, answer):
         """The strict check of a "maybe", on its own thread. Fills `answer`."""
         try:
-            from wake_check import just_the_phrase
             t0 = time.perf_counter()
-            score = self.checker.score(just_the_phrase(np.concatenate(sound).astype(np.float32) / 32768))
+            score = self.checker.score(sound)
             answer["ok"] = self.waker.passes(ear, score)
             log(f"wake check: {score:.1f} with ear {ear:.1f}: {'yes' if answer['ok'] else 'no'}, in {int((time.perf_counter() - t0) * 1000)} ms")
         except Exception as e:  # noqa: BLE001 - a broken check must never make Bolt deaf
@@ -305,6 +318,7 @@ class Agent:
         talked, speech, quiet, waited = 0, False, 0.0, 0.0
         has_wake = bool(audio)                         # is "Hey Bolt" still at the start of the recording?
         heard = list(audio)                            # everything, for the voice detector; `audio` loses the quiet parts
+        early = ""                                     # a request that was already over when Bolt woke
         follow, end, same = None, 0, True                          # end: how much of `audio` the user had said when last heard
         if self.follower and has_wake and self.follower.start(np.concatenate(audio)) < NOISY_DB:
             follow, audio = self.follower, audio[-11:]      # a noisy room: keep "Hey Bolt" itself, not what others said before it
@@ -329,6 +343,10 @@ class Agent:
                 quiet += dt
                 if not speech:
                     waited += dt
+                    if quiet >= 0.4 and has_wake and (follow is None or follow.quiet_now(np.concatenate(heard[-4:])) >= NOISY_DB) \
+                            and (early := self._said_already(heard)):
+                        audio, follow = heard, None    # (all talk and no pause before the wake looks like a noisy room, too)
+                        break
                     if quiet >= 0.4:                   # a real pause: "Hey Bolt" is over, keep a short lead-in only
                         talked, audio, has_wake = 0, audio[-4:], False      # 4 frames: all quiet, no "Bolt" left in it
             if speech and quiet >= (QUIET_S if follow is None else NOISY_QUIET_S):
@@ -343,7 +361,7 @@ class Agent:
         if self.cancel.is_set():
             self._rest()
             return
-        if not speech:
+        if not speech and not early:
             send(t="heard", text="", ms=0)
             self._rest()
             return
@@ -353,8 +371,8 @@ class Agent:
             audio = audio[: end + KEEP_AFTER]                   # others may still be talking
         pcm = np.concatenate(audio)
         try:
-            text = self.transcribe(pcm)
-            if has_wake:
+            text = early or self.transcribe(pcm)
+            if has_wake and not early:
                 text = without_wake(text)
             if follow and SCRAP.fullmatch(text.strip()):
                 # it lost the user's voice. Not a second try with the whole recording: that wrote down what somebody else said (2026-12-23)

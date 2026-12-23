@@ -105,12 +105,13 @@ def with_places(text: str, most=6, least=0.45) -> dict[str, float]:
 
 
 # "What time is it", said fast, is nearly the same sound as these, and nobody tells a PC them as a whole request. "Did I miss it?" stays.
-SLIP = re.compile(r"(but|would|will|then|what'?d|don't|what|when) (i )?(miss|dismiss) it|(but |what )?the (name|blame|time) is it|what( a)? miss it", re.I)
+SLIP = re.compile(r"(but|would|will|then|what'?d|don't|what|when|did|if|can|could|that|with|they) (i )?(miss|dismiss) it|(but |what )?the (name|blame|time) is it|what( a)? miss it", re.I)
 
 
 # Names of things on a PC, written as words that make no sense there. Each was heard in the hard test.
 SMALL_SLIPS = [(re.compile(a, re.I), b) for a, b in (
-    (r" (?:and|in|an|the|to) (?:the )?occ?uments\b", " in documents"),                    # "College Notes and Occuments"
+    (r" (?:and|in|an|the|to) (?:the )?occ?uments\b", " in documents"),
+    (r"(\bfolder\b.*) (?:and|in|an|&|int)[ -]occupants\b", r"\1 in documents"),   # "College Notes and Occupants"
     (r"\b(?:no|note|not) pad\b", "Notepad"),
     (r"\b(?:twitch|stitch|pitch|which) to (dark|light) mode\b", r"switch to \1 mode"),
     (r"\bopen (?:i|i |eye |the i )downloads\b", "open my downloads"),

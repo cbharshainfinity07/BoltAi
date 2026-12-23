@@ -38,10 +38,11 @@ class Waker:
         return s
 
     def reset(self):
-        self.near, self.rest, self.best, self.since = 0, 12, -99.0, 0
+        self.near, self.rest, self.best, self.since, self.behind = 0, 12, -99.0, 0, 0
 
     def feed(self, top: float, sound) -> tuple[str, float]:
         """top: the wake word models' best score for this frame; sound(): the last 2 seconds. Returns ("sure" | "maybe" | "", ear score)."""
+        self.behind += 1                                                        # frames since it was surest
         self.near = self.LOOK if top >= self.NOTICE else max(0, self.near - 1)
         if self.rest:
             self.rest -= 1
@@ -51,16 +52,22 @@ class Waker:
             return "", -99.0
         s = self.look(sound) if self.near else -99.0
         if s >= self.YES:
-            self.rest, self.best = 12, -99.0
+            self.rest, self.best, self.behind = 12, -99.0, 0
             return "sure", s
         if s > self.best and s >= self.ASK:
-            self.best, self.since = s, 0
+            self.best, self.since, self.behind = s, 0, 0
         elif self.best > -99:
             self.since += 1
             if self.since >= self.SETTLE:                                       # it was surest a moment ago: decide on that
                 best, self.best, self.rest = self.best, -99.0, 3
                 return "maybe", best
         return "", s
+
+    def heard(self, x: np.ndarray) -> np.ndarray:
+        """The sound the strict check should judge: up to when the ear was surest. A slow PC decides up to half a second later, and by
+        then "what is ..." was judged instead of "Hey Bolt" (2026-12-23)."""
+        late = max(0, self.behind - 1) * 1280
+        return just_the_phrase(x[: len(x) - late] if late < len(x) else x)
 
     @classmethod
     def passes(cls, ear: float, check: float) -> bool:

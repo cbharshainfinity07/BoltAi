@@ -46,6 +46,10 @@ class Follower:
         self.wake = self.ear.hear([self._last(before)[0]]), np.clip((v - self.voice) / 10, -4, 4)[None].astype(np.float32)
         return self.voice - self.room
 
+    def quiet_now(self, sound: np.ndarray) -> float:
+        """How much louder "Hey Bolt" was than this short piece of sound, in dB."""
+        return self.voice - float(np.quantile(levels(np.asarray(sound, np.float32) * 30), 0.85))
+
     def talking(self, sound: np.ndarray) -> float:
         """How sure it is (0 to 1) that the same person was talking in the newest quarter of a second."""
         v = self._loud(sound)
