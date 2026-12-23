@@ -10,7 +10,7 @@ listening code (Agent._listen and transcribe), only faster than real time.
 Voices: Piper libritts_r, 904 speakers (CC BY 4.0). Talk: LibriSpeech dev and test sets (CC BY 4.0), real people reading
 aloud, none of whom are in the voice model. Needs piper-tts and soundfile, and training/piper/ (see the workflow).
 """
-import collections, json, math, os, queue, sys, tarfile, threading, time
+import collections, functools, json, math, os, queue, sys, tarfile, threading, time
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
@@ -82,11 +82,15 @@ def wake_model(m: dict):
                  embedding_model_path=str(AGENT / "models/oww/embedding_model.onnx"))
 
 
+SPEAKERS = 904                         # in the LibriTTS voice
+
+
 class Voices:
     def __init__(self):
         from piper import PiperVoice
         self.v = PiperVoice.load(str(PIPER))
         self.count = self.v.config.num_speakers
+        assert self.count == SPEAKERS
 
     def say(self, text, speaker, speed=1.0, pitch=1.0):
         from piper import SynthesisConfig
@@ -154,6 +158,19 @@ def make(voices, cond, text, speaker, seed):
     return (np.clip(a, -1, 1) * 32767).astype(np.int16)
 
 
+def clip(voices, cond, i, speaker, text):
+    """Test sound i of this condition: made once, then the same in every exam (GitHub keeps the folder "clips"). The voices come out a
+    little different each time they speak: only 29 of 150 sounds were written down the same twice, and that hid small steps (2026-12-23)."""
+    import soundfile
+    f = Path("clips") / f"{cond}-{i:03d}-{speaker}.flac"
+    if f.exists():
+        return soundfile.read(f, dtype="int16")[0]
+    a = make(voices(), cond, text, speaker, 7000 + i)
+    f.parent.mkdir(exist_ok=True)
+    soundfile.write(f, a, SR)
+    return a
+
+
 def frames(a):
     return [a[i:i + FRAME] for i in range(0, len(a) - FRAME + 1, FRAME)]
 
@@ -199,14 +216,15 @@ def test_wake(cond, out, count=150):
     from run_voice_tests import heard_score
     import soundfile
     out.mkdir(parents=True, exist_ok=True)
-    voices, ms, hear, rows = Voices(), models(), listener(), []
+    ms, hear, rows = models(), listener(), []
+    voices = functools.cache(Voices)
     lis = Listener(os.cpu_count() or 4)
     hear.follow(lis.waker.ear)
     oww = wake_model(ms)
-    speakers = np.random.default_rng(5).permutation(voices.count)[:count]
+    speakers = np.random.default_rng(5).permutation(SPEAKERS)[:count]
     for i, sp in enumerate(speakers):
         text = SAY[i % len(SAY)]
-        a = make(voices, cond, text, sp, 7000 + i)
+        a = clip(voices, cond, i, int(sp), text)
         fr, peak, hit, events = frames(a), 0.0, None, []
         oww.reset()
         lis.waker.reset()

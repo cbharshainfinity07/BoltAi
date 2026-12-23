@@ -88,7 +88,18 @@ jobs:
           gh run download "$run" -R "$GITHUB_REPOSITORY" -D taught -n "$name"
           ls -l taught/after agent/models/whisper-small.en
           cp taught/after/* agent/models/whisper-small.en/
+      - id: clips                 # the same recordings in every exam; a new number makes new ones
+        uses: actions/cache@v6
+        with:
+          path: clips
+          key: clips-1-${{ matrix.condition }}
       - run: python -I tests/voice/hard_test.py wake ${{ matrix.condition }} results
+      - if: steps.clips.outputs.cache-hit != 'true'
+        uses: actions/upload-artifact@v7
+        with:
+          name: clips-${{ matrix.condition }}
+          path: clips
+          retention-days: 30
       - if: always()
         uses: actions/upload-artifact@v7
         with:
