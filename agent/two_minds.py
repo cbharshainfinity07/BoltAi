@@ -15,9 +15,10 @@ CITY, CLEAR = 20.0, 8.0   # added for a real city ("Koeya Mator" -> Coimbatore),
 WORSE = 8.0        # this much less likely than the best one for Parakeet
 # How the two are weighed, chosen on 1,600 noisy requests of other voices (tests/voice/pick_test.py, 2026-12-23): 1,220 right, before 1,174
 FAST, WORD, OWN = 0.75, 0.5, 1.0   # Parakeet's word against Whisper's; per word, or short versions would win; Whisper's own first choice
-# In loud noise Whisper makes up a request it knows ("pause the video") and Parakeet heard nothing of the kind. Below this Bolt says
-# that it didn't catch it, instead of doing something nobody asked for: of 374 wrong answers it stops 75 or more, and 9 of 1,220 right ones
-DOUBT, KNOWN = -15.0, -30.0     # the second: a command from command_match.py that Parakeet finds this unlikely was never said
+# In loud noise Whisper makes up a request it knows ("pause the video") and Parakeet heard nothing of the kind. If both doubt it (Parakeet
+# below the first, Whisper below the second), Bolt says that it didn't catch it: that stops 280 of 768 wrong answers and 13 of 1,426 right
+# ones. Parakeet's doubt alone isn't enough: it loses a fast or quiet "close the calculator" (25 of 1,350 in calm rooms, 2026-12-23)
+DOUBT = -20.0, -3.0
 
 
 # How Parakeet writes "Hey Bolt". In fast speech it takes it for a name and goes on with a story: "Habold paused the music". So the
@@ -155,7 +156,7 @@ def understand(whisper, parakeet, pcm: np.ndarray, prompt: str) -> tuple[str, st
     if not fast:
         return slow[0], "only Whisper heard words"
     if is_command(slow[0]):
-        if parakeet.likely(e, slow[:1])[0] < KNOWN:
+        if parakeet.likely(e, slow[:1])[0] < DOUBT[0] and w.likely(slow[:1])[0] < DOUBT[1]:
             return "", f"Whisper made up {slow[0]!r}, Parakeet heard {fast[0][0]!r}"
         return digits(slow[0]), "Whisper wrote a command Bolt knows"          # right 129 of 147 times, and Parakeet's "He bought up a main box" used to win against "Open my inbox"
     cities = list(dict.fromkeys(cities + other_cities(slow[0])))
@@ -176,12 +177,12 @@ def understand(whisper, parakeet, pcm: np.ndarray, prompt: str) -> tuple[str, st
     asked = first + cities
     heard = w.likely([t for _, t in asked])
     both = [(FAST * p + q + WORD * len(t.split()) + STARTS * starts_well(t) + OWN * (t == slow[0]), t) for (p, t), q in zip(asked, heard)]
-    sure = {t: p / 4 + q for (p, t), q in zip(asked, heard)}
+    sure = {t: p >= DOUBT[0] or q >= DOUBT[1] for (p, t), q in zip(asked, heard)}
     both, named = both[: len(first)], sorted(both[len(first):], reverse=True)
     if named and (len(named) == 1 or named[0][0] - named[1][0] >= CLEAR):
         both.append((named[0][0] + CITY, named[0][1]))
     best = max(both)[1]
-    if sure[best] < DOUBT:
+    if not sure[best]:
         return "", f"neither is sure: Whisper {slow[0]!r}, Parakeet {fast[0][0]!r}"
     text = digits(best)
     if cities:                       # nearly a city's name: looser if the models disagree, or a real town that isn't on the list would be swapped
