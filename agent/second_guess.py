@@ -31,10 +31,10 @@ def known() -> list[str]:
     return sorted({p for main, others in CATALOG.items() for p in (main, *others)})
 
 
-def similar(text: str, phrases, most=8, least=0.45) -> list[str]:
+def similar(text: str, phrases, most=8, least=0.45, strict=True) -> list[str]:
     """Known commands whose letters look a bit like the text; none if it is a known command, or long."""
     t = _letters(text)
-    if not t or len(text.split()) > 7 or text.lower().split()[0].strip(".,!?") in USUAL or any(_letters(p) == t for p in phrases):
+    if not t or len(text.split()) > 7 or strict and text.lower().split()[0].strip(".,!?") in USUAL or any(_letters(p) == t for p in phrases):
         return []
     near = sorted(((difflib.SequenceMatcher(None, t, _letters(p)).ratio(), p) for p in phrases), reverse=True)
     return [p for r, p in near[:most] if r >= least]
