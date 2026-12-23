@@ -4,6 +4,9 @@ name: Check the checker
 on:
   workflow_dispatch:
     inputs:
+      head:
+        description: The second ear to test, a file in this repository
+        default: agent/models/hey_bolt_ear.onnx
       taught:
         description: A taught speech model, as "run-id artifact", or "-" for Bolt as it is
         default: "-"
@@ -67,6 +70,7 @@ jobs:
             curl -fL --retry 4 -o "$part.parquet" "https://huggingface.co/datasets/diarizers-community/ami/resolve/main/sdm/$part.parquet"
             part="$part.parquet"
           fi
+          [ "${{ inputs.head }}" -ef agent/models/hey_bolt_ear.onnx ] || cp "${{ inputs.head }}" agent/models/hey_bolt_ear.onnx
           [ -d taught/after ] && model=taught/after || model=-
           python -I tests/voice/check_test.py "$kind" "$part" results "$model"
       - if: always()
