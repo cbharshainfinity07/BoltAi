@@ -40,7 +40,7 @@ public static partial class VoiceCommands
 
     /// <summary>"Close it", "delete that one": what "it" is, only the request before can tell.</summary>
     public static bool PointsBack(string raw) =>
-        Rx(@"^(now |then |and |please |ok )*(close|open|minimi[sz]e|maximi[sz]e|restore|delete|rename|move|copy|put|restart|find|show me)\s+(it|that|them|those|that one|the other one|the same)\b").IsMatch(Normalise(raw));
+        Rx(@"^(now |then |and |please |ok )*(close|open|minimi[sz]e|maximi[sz]e|restore|delete|rename|move|copy|put|restart|find|show me)\s+(that one|the other one|the same|it|that|them|those)(?= (to|in|into|on|onto|with|as|from|for me|please|again|now|too|also|back|up|down|there|here|instead|and|then)\b|$)").IsMatch(Normalise(raw));
 
     /// <summary>A request that leans on the one before: "and tomorrow?", "what about Mumbai", "make it 40", or just a word or two.</summary>
     public static bool IsFollowUp(string raw)

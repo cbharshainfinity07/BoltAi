@@ -27,6 +27,7 @@ jobs:
         with:
           dotnet-version: 10.0.x
       - run: dotnet build src/Bolt.Shell -c Release
+      - run: dotnet run --project tests/rules -c Release      # how sentences are read, without the app or the AI
 
   models:
     name: Get the voice models

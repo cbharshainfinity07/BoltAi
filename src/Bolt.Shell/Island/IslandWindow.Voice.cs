@@ -259,7 +259,7 @@ public sealed partial class IslandWindow
     // The last few finished requests, for "and tomorrow?" or "close it" said soon after. Kept in memory only, for three minutes, and
     // only sent along when the new request sounds like a follow-up. Notes, typed text and things to remember are never kept here.
     readonly List<(DateTime At, string User, string Bolt)> _recent = [];
-    static readonly Regex KeepOut = new(@"\b(note|notes|type|write|remember|password|clipboard|copied)\b", RegexOptions.IgnoreCase);
+    static readonly Regex KeepOut = new(@"\b(note|notes|type|write|remember|forget|password|clipboard|copied|copy)\b", RegexOptions.IgnoreCase);
     string _said = "";    // the whole answer, for _recent
 
     List<(string User, string Bolt)> Recent()
@@ -274,6 +274,7 @@ public sealed partial class IslandWindow
         foreach (var (user, bolt) in turns)
             if (user.Length > 0 && !KeepOut.IsMatch(user) && !Private.IsMatch(user)) _recent.Add((DateTime.UtcNow, user, Clip(bolt, 300)));
         while (_recent.Count > 3) _recent.RemoveAt(0);
+        if (turns.Any(t => Regex.IsMatch(t.User, @"\bforget\b", RegexOptions.IgnoreCase))) _recent.Clear();   // "forget everything" means this too
         _said = "";
     }
 
@@ -286,7 +287,7 @@ public sealed partial class IslandWindow
         ChangeTools.DryRunPower = _settings.Current.DevVoiceTests;   // typed tests never really sleep, lock or shut down
         _session++;
         _relistens = 0;
-        _talk.Clear();
+        _talk.Clear(); _said = "";
         _followUp = false;
         _watchPowerOk = false;
         _aiClock.Restart();
