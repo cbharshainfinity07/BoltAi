@@ -38,6 +38,22 @@ public static partial class VoiceCommands
         ["half"] = -1,
     };
 
+    /// <summary>
+    /// "Don't cancel the timer", "open calculator, actually never mind", "make a folder called apples, sorry, I mean oranges": the
+    /// patterns below only see "cancel the timer" and "open calculator" (they really did open it, 2026-12-23), so such a
+    /// sentence is read whole by the AI and nothing runs before that.
+    /// </summary>
+    public static bool NeedsThought(string raw)
+    {
+        string s = Rx(@"^\W*((hey|hi|okay|ok) )?(bolt\W+)?((please|no|and|but|whatever you do)\W+)*").Replace(raw.ToLowerInvariant().Replace('’', '\''), "");
+        if (Rx(@"^(don't|do not|dont) (forget|show( me)?( any)? notifications)\b").IsMatch(s)) return false;   // "don't forget I like tea" is a wish of its own
+        if (Rx(@"^(how|when|what|what's|is|did|does|do|why|will|tell me (how|when))\b.*\b(timers?|stop ?watch|count ?down)\b").IsMatch(s)) return true;   // "how much time is left on that timer" opened the timer's setup
+        return Rx(@"^(don't|do not|dont|never)\b(?! ?mind\W*$)").IsMatch(s)
+            || Rx(@"(,|\.|\band|\bbut)\s+(please )?(don't|do not|dont)\b").IsMatch(s)
+            || Rx(@"\w[,.;?!]+\s*(actually|no|nope|wait|sorry|never ?mind|forget it|scratch that)\b").IsMatch(s)
+            || Rx(@"\w\W+(no wait|wait no|actually no|actually never ?mind|i mean|i meant|scratch that|on second thoughts?)\b").IsMatch(s);
+    }
+
     public static VoiceIntent Parse(string raw)
     {
         string s = Normalise(raw);
@@ -46,6 +62,7 @@ public static partial class VoiceCommands
 
         if (s is "stop" or "cancel" or "never mind" or "nevermind" or "forget it" or "nothing" or "stop listening")
             return new(VoiceIntentKind.Cancel);
+        if (NeedsThought(raw)) return new(VoiceIntentKind.Unknown, Arg: raw.Trim());
         if (IsWatchRequest(raw)) return new(VoiceIntentKind.Unknown, Arg: raw.Trim());   // Bolt Watch: the AI sets it up, nothing runs now
 
         // timer / stopwatch

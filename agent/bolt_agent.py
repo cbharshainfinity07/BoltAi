@@ -50,6 +50,13 @@ def _make_chime() -> np.ndarray:
 CHIME = _make_chime()
 
 
+# "Hey Bolt, open the calculator" written as "We won't open the calculator", "They both put..." or "Revolt. Close...": only right
+# before a word that gives an order, so "he bought a boat" stays as it is
+ORDER = r"(?:open|close|play|pause|stop|start|set|turn|make|create|put|move|rename|copy|delete|remove|find|show|tell|remind|take|lock|mute|unmute|skip|switch|minimi[sz]e|maximi[sz]e|shut|restart|launch)"
+ODD_WAKE = re.compile(r"\W*(?:(?:we|he|hey|hay|they|he'll)\W+(?:won't|bolts?|bought|boats?|both|bold|bald|vote|bowled|bowl|bulb)|revolt|behold|he ?bold|hay ?bolt|hi ?bold|ha ?bold)\b\W*(?="
+                      + ORDER + r"\b(?!ed|ing))", re.I)
+
+
 def without_wake(text: str) -> str:
     """The recording starts with "Hey Bolt", which speech to text sometimes writes as "Open the Bolt." or "To see Bolt,".
     Everything up to the first "Bolt" goes, if it's near the start and a request follows. So does a short "Hey bot." or
@@ -57,6 +64,7 @@ def without_wake(text: str) -> str:
     m = (re.match(r"\W*(?:[\w']+\W+){0,6}?bolt\b\W*(?=\w)", text, re.I)
          or re.match(r"\W*(?:tables?|people)\b\W*(?=\w)", text, re.I)         # "Hey Bolt" in noise
          or re.match(r"\W*(?:hey|he|hi|high|hay|heh)\b\W+\w+\s*[.,!?]+\s*(?=\w+\W+\w)", text, re.I))
+    m = m or ODD_WAKE.match(text)
     return text[m.end():] if m else text
 
 

@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.IO;
 using System.Net;
 using System.Net.Http;
 using System.Text;
@@ -7,6 +8,7 @@ using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using Bolt.Shell.Core;
 using Serilog;
+using Windows.System.Power;
 
 namespace Bolt.Shell.Tools;
 
@@ -389,7 +391,33 @@ public sealed class Planner(string model)
             - You can't type passwords, pay for things, install software or change security settings. Say so if asked.
             {Memory.ForPrompt()}
             Now: {DateTime.Now:dddd d MMMM yyyy, h:mm tt}. Window in front: {front}. Open windows: {open}.
+            {PcState()}
             """;
+    }
+
+    /// <summary>"Battery 62 %, not plugged in, about 3 h 10 min left. Free space: C: 267 GB." so that "will it last a two hour class" has an answer.</summary>
+    static string PcState()
+    {
+        var parts = new List<string>
+        {
+            CountdownTimer.Latest is { Active: true } t
+                ? $"Timer ({CountdownTimer.Label(t.Duration)}): {TimeText.Format(t.Remaining)} left{(t.State == TimerState.Paused ? ", paused" : "")}." : "No timer is running.",
+        };
+        try
+        {
+            if (PowerManager.BatteryStatus == BatteryStatus.NotPresent) parts.Add("No battery (a desktop PC).");
+            else
+            {
+                bool plugged = PowerManager.PowerSupplyStatus != PowerSupplyStatus.NotPresent;
+                var left = PowerManager.RemainingDischargeTime;      // a huge value while plugged in or not known yet
+                parts.Add($"Battery {PowerManager.RemainingChargePercent} %, " + (plugged ? "plugged in."
+                    : left > TimeSpan.Zero && left < TimeSpan.FromHours(30) ? $"not plugged in, Windows estimates {(int)left.TotalHours} h {left.Minutes} min left." : "not plugged in, time left not known yet."));
+            }
+            var disks = DriveInfo.GetDrives().Where(d => d.DriveType == DriveType.Fixed && d.IsReady).Take(4);
+            parts.Add("Free space: " + string.Join(", ", disks.Select(d => $"{d.Name.TrimEnd('\\')} {d.AvailableFreeSpace / 1_073_741_824} of {d.TotalSize / 1_073_741_824} GB")) + ".");
+        }
+        catch (Exception e) { Log.Warning(e, "PC state not readable"); }
+        return string.Join(" ", parts);
     }
 
     static IReadOnlyDictionary<string, string> ReadArgs(string? json)

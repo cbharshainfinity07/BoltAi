@@ -108,7 +108,7 @@ It can watch notifications, downloads, new files, apps opening and closing, batt
 | Stays on your PC | Sent to Groq, with your own key, only for AI requests |
 |---|---|
 | Your voice, the wake word and speech to text | The text of what you asked |
-| Bolt's spoken replies | The time, and the names and titles of open windows |
+| Bolt's spoken replies | The time, battery level, free disk space, and the names and titles of open windows |
 | Your files' contents | Facts you asked Bolt to remember |
 | Logs, notes and clipboard history | Results of the steps it takes, such as file names, or the text in an app it's working in |
 | | A picture of one window, only after you say yes each time |

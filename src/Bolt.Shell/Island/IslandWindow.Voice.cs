@@ -297,6 +297,7 @@ public sealed partial class IslandWindow
         // mode" is one shortcut (split, it saved half and ran the other half, 2026-12-09); so is "remember …"
         var parts = (whole is { Kind: VoiceIntentKind.OpenUrl, Arg: var u } && Regex.IsMatch(u, "search"))
                     || whole.Call?.Name is "add_shortcut" or "remember" or "type_text"
+                    || VoiceCommands.NeedsThought(text)
                     || VoiceCommands.IsWatchRequest(text)   // "when X opens, restart the PC" must never run as two steps
             ? [text] : VoiceCommands.SplitChain(text);
         var texts = parts.Count > 1 ? [.. parts, text] : new List<string> { text };
@@ -313,7 +314,7 @@ public sealed partial class IslandWindow
                 Run(intents[^1], text);
         }
         // a watch sentence goes straight to the AI: the meaning matcher could read "when X opens, restart the PC" as "restart the PC"
-        if (ask.Count == 0 || _agent is not { Ready: true } || VoiceCommands.IsWatchRequest(text)) { Go(); return; }
+        if (ask.Count == 0 || _agent is not { Ready: true } || VoiceCommands.IsWatchRequest(text) || VoiceCommands.NeedsThought(text)) { Go(); return; }
         _agent.Match([.. ask.Select(k => texts[k])], found =>
         {
             for (int j = 0; j < ask.Count; j++)

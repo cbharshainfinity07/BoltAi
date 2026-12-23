@@ -11,6 +11,8 @@ public sealed class CountdownTimer
 {
     DateTime _endsAt;
     TimeSpan _left;
+    /// <summary>The timer that was started last, so that the AI can say how much is left.</summary>
+    public static CountdownTimer? Latest { get; private set; }
     public TimerState State { get; private set; }
     public TimeSpan Duration { get; private set; }
 
@@ -24,7 +26,7 @@ public sealed class CountdownTimer
     public bool Active => State is TimerState.Running or TimerState.Paused;
     public double Progress => Duration <= TimeSpan.Zero ? 0 : Math.Clamp(Remaining / Duration, 0, 1);
 
-    public void Start(TimeSpan d) { Duration = d; _endsAt = DateTime.UtcNow + d; State = TimerState.Running; }
+    public void Start(TimeSpan d) { Latest = this; Duration = d; _endsAt = DateTime.UtcNow + d; State = TimerState.Running; }
     public void Pause() { if (State != TimerState.Running) return; _left = Remaining; State = TimerState.Paused; }
     public void Resume() { if (State != TimerState.Paused) return; _endsAt = DateTime.UtcNow + _left; State = TimerState.Running; }
     public void Add(TimeSpan d)

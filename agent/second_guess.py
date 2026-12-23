@@ -16,6 +16,8 @@ LIKELY_CITY = -12.0  # a city's sentence is longer
 CLOSE = 8.0          # and at most this much less likely than what was written: Bolt hears commands far more often than odd remarks
 ONE_WORD, SPLIT = 0.45, 1.05   # the same for a city, for each letter of its name. "Hyder about" is no place, so a name in pieces gets
                                # more room than a single word, which may be a small town: Athani sounds a lot like Athens
+PIECES = 0.78        # how alike a name in pieces and a city must be; 0.7 if one piece is a small word, which real names don't have
+SMALL = re.compile(r"\b(about|a|an|or|by|my|her|his|and|to|at|i|you|we|it|is|what|bad|bud|but|are|our)\b", re.I)
 USUAL = set("""open close play pause stop start set turn make create put move rename copy delete remove send search find show tell remind
 take lock mute unmute skip next previous go switch translate call add cancel what what's whats who who's how how's where which is are
 can could will would please don't do does write read type press click scroll undo save download convert calculate volume brightness
@@ -24,6 +26,19 @@ restart shut sleep connect disconnect minimize maximize hide resume give check r
 
 def _letters(s: str) -> str:
     return re.sub(r"[^a-z0-9]", "", s.lower())
+
+
+BY_SOUND = True
+
+
+def _sound(s: str) -> str:
+    """Roughly as it sounds: "Heider" and "Hyder" are the same, and so are "Coie Batur" and "Koimbatur" but for an m."""
+    s = _letters(s)
+    for a, b in (("ph", "f"), ("ck", "k"), ("sh", "s"), ("ch", "c"), ("gh", "g"), ("th", "t"), ("dh", "d"), ("bh", "b"), ("kh", "k"), ("jh", "j"),
+                 ("ee", "i"), ("ea", "i"), ("ei", "i"), ("ie", "i"), ("ai", "i"), ("ay", "i"), ("ey", "i"), ("oo", "u"), ("ou", "u"), ("ow", "u"), ("au", "o"), ("aw", "o"),
+                 ("c", "k"), ("q", "k"), ("w", "v"), ("y", "i"), ("z", "s")):
+        s = s.replace(a, b)
+    return re.sub(r"(.)\1+", r"\1", s)
 
 
 def known() -> list[str]:
@@ -89,6 +104,15 @@ def with_places(text: str, most=6, least=0.45) -> dict[str, float]:
     return {f"{m[1]}in {c}{rest}": room * len(_letters(c)) for r, c in near[:most] if r >= least}
 
 
+# "What time is it", said fast, is nearly the same sound as these, and nobody tells a PC them as a whole request. "Did I miss it?" stays.
+SLIPS = dict.fromkeys(("butimissit", "wouldimissit", "thenimissit", "whatdimissit"), "what time is it")
+
+
+# "Close the calculator" -> "Who's the calculator?". Closing always asks first, so a wrong guess does no harm.
+NOT_CLOSE = re.compile(r"(?:who's|whose|who is|post|posts|clothes|cloth|those|lose|goes|hose|pose|clothe|chose|cause)\s+(the|a|my)\s+(calculator|browser|window|tab|notepad|"
+                       r"terminal|camera|settings|calendar|app|folder|file explorer|task manager|chrome|spotify|excel|word|paint|edge|firefox)", re.I)
+
+
 def spelled_like(text: str, least: float) -> str:
     """ "Is it raining in Bagelkot now?" -> Bagalkot, when the place is written almost like one city and clearly less like any other."""
     m = ABOUT.fullmatch(text.strip(" .?!,"))
@@ -96,7 +120,9 @@ def spelled_like(text: str, least: float) -> str:
         return text
     when = WHEN.search(m[3])
     place = (m[3][: when.start()] if when else m[3]).strip(" .?!,")
-    alike = lambda a, b: difflib.SequenceMatcher(None, _letters(a), _letters(b)).ratio()
+    alike = lambda a, b: max(difflib.SequenceMatcher(None, _letters(a), _letters(b)).ratio(), difflib.SequenceMatcher(None, _sound(a), _sound(b)).ratio() if BY_SOUND else 0)
+    if len(place.split()) > 1:                   # a name in pieces ("Hyder about") is seldom a real town, even if both models wrote it
+        least = min(least, 0.7 if SMALL.search(place) else PIECES)
     (score, city), *others = sorted(((alike(place, c), c) for c in places()), reverse=True)
     if _letters(city) == _letters(place) or score < least:
         return text
@@ -106,6 +132,10 @@ def spelled_like(text: str, least: float) -> str:
 
 def second_guess(whisper, pcm: np.ndarray, text: str, cities=True) -> str:
     """The text, or the known command (or city) that was more likely said."""
+    if slip := SLIPS.get(_letters(text)):
+        return slip
+    if m := NOT_CLOSE.fullmatch(text.strip(" .?!,")):
+        return f"close {m[1]} {m[2]}".lower()
     said, least = text.strip(" .?!,"), LIKELY_CITY
     if not (near := with_places(said) if cities else {}):
         near, least = dict.fromkeys(similar(said, known()), CLOSE), LIKELY
@@ -113,4 +143,6 @@ def second_guess(whisper, pcm: np.ndarray, text: str, cities=True) -> str:
         return text
     mine, *others = likelihoods(whisper, pcm, [said, *near])
     score, best = max(zip(others, near))
-    return best if score >= least and score >= mine - near[best] else text
+    if score >= least and score >= mine - near[best]:
+        return best
+    return spelled_like(text, 0.85) if cities else text
