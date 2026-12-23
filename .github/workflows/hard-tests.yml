@@ -15,13 +15,16 @@ on:
         description: As on a small, slow laptop (under 12 GB of memory, one speech model, the second ear looks at every third frame)
         type: boolean
         default: false
+      head:
+        description: Test another second ear, a file in this repository
+        default: ""
 
 permissions:
   contents: read
   actions: read
 
 concurrency:
-  group: hard-${{ github.ref }}-${{ inputs.taught }}-${{ inputs.small }}
+  group: hard-${{ github.ref }}-${{ inputs.taught }}-${{ inputs.small }}-${{ inputs.head }}
   cancel-in-progress: true
 
 env:
@@ -77,6 +80,9 @@ jobs:
             training/piper
           key: hard-${{ hashFiles('agent/setup_models.py', '.github/workflows/hard-tests.yml', 'agent/models/hey_bolt*.onnx') }}
           fail-on-cache-miss: true
+      - if: inputs.head != ''
+        shell: bash
+        run: cp "${{ inputs.head }}" agent/models/hey_bolt_ear.onnx
       - run: pip install -r agent/requirements.txt piper-tts==1.9.2 soundfile
       - if: ${{ inputs.taught }}
         shell: bash
@@ -131,6 +137,9 @@ jobs:
             training/piper
           key: hard-${{ hashFiles('agent/setup_models.py', '.github/workflows/hard-tests.yml', 'agent/models/hey_bolt*.onnx') }}
           fail-on-cache-miss: true
+      - if: inputs.head != ''
+        shell: bash
+        run: cp "${{ inputs.head }}" agent/models/hey_bolt_ear.onnx
       - run: pip install -r agent/requirements.txt soundfile
       - uses: actions/cache@v6           # the site is down now and then
         with:
