@@ -33,7 +33,39 @@ public static class OwnAnswers
     {
         s = Rx($@"\b({string.Join("|", Tens.Skip(2))})[ -]({string.Join("|", Small.Skip(1).Take(9))})\b").Replace(s, m => $"{Array.IndexOf(Tens, m.Groups[1].Value) * 10 + Array.IndexOf(Small, m.Groups[2].Value)}");
         s = Rx($@"\b({string.Join("|", Tens.Skip(2))})\b").Replace(s, m => $"{Array.IndexOf(Tens, m.Value) * 10}");
-        return Rx($@"\b({string.Join("|", Small)})\b").Replace(s, m => $"{Array.IndexOf(Small, m.Value)}");
+        s = Rx($@"\b({string.Join("|", Small)})\b").Replace(s, m => $"{Array.IndexOf(Small, m.Value)}");
+        s = Rx($@"\ban? (?=({Scale})\b)").Replace(s, "1 ");
+        s = Rx(@"\b(\d+) point (\d(?: \d)*)\b").Replace(s, m => $"{m.Groups[1].Value}.{m.Groups[2].Value.Replace(" ", "")}");
+        return Rx($@"\b\d+(?:\.\d+)? (?:{Scale})\b(?: (?:and )?\d+(?: (?:{Scale})\b)?| (?:{Scale})\b)*").Replace(s, m => Whole(m.Value) ?? m.Value);
+    }
+
+    const string Scale = "hundred|thousand|lakhs?|crores?|million|billion";
+
+    /// <summary>"4 thousand 2 hundred and 50" → "4250"; null when it isn't one number ("2 hundred 3 hundred").</summary>
+    static string? Whole(string s)
+    {
+        decimal total = 0, now = 0, last = decimal.MaxValue;
+        bool fresh = true;                              // a new part may start with any number
+        foreach (var w in s.Split(' '))
+        {
+            if (w == "and") continue;
+            if (decimal.TryParse(w, NumberStyles.Number, CultureInfo.InvariantCulture, out var n))
+            {
+                if (!fresh && (now % 100 != 0 || now == 0 || n >= 100)) return null;
+                now += n; fresh = false;
+                continue;
+            }
+            if (w == "hundred")
+            {
+                if (now is 0 or >= 100) return null;
+                now *= 100;
+                continue;
+            }
+            decimal by = w[0] switch { 't' => 1_000, 'l' => 100_000, 'c' => 10_000_000, 'm' => 1_000_000, _ => 1_000_000_000 };
+            if (by >= last || now == 0) return null;
+            total += now * by; now = 0; last = by; fresh = true;
+        }
+        return now >= last ? null : (total + now).ToString("0.######", CultureInfo.InvariantCulture);
     }
 
     static double N(string s) => double.Parse(s, CultureInfo.InvariantCulture);
