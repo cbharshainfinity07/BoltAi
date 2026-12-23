@@ -71,6 +71,32 @@ public static class ChangeTools
     /// program's own files (hidden ".folders", node_modules, Python packages). "Rename the windows folder" found a folder
     /// called "window" deep inside another project's hidden .agents folder and renamed it (2026-12-09).
     /// </summary>
+    static readonly List<string> Touched = [];
+
+    /// <summary>What Bolt itself just made, renamed or moved. Windows Search needs a while to notice, so "rename A to B and then move it"
+    /// didn't find B (2026-12-23).</summary>
+    static void Touch(string path)
+    {
+        lock (Touched) { Touched.Remove(path); Touched.Insert(0, path); if (Touched.Count > 20) Touched.RemoveAt(20); }
+    }
+
+    /// <summary>The newest of those with exactly this name (with or without its extension).</summary>
+    static FileHit? JustTouched(string words, string what, string kind, string? under)
+    {
+        if (kind.Length > 0) return null;
+        lock (Touched)
+            foreach (var t in Touched)
+            {
+                bool folder = Directory.Exists(t);
+                if (!folder && !File.Exists(t) || what == "folder" && !folder || what == "file" && folder) continue;
+                if (under is not null && !t.StartsWith(under.TrimEnd('\\') + "\\", StringComparison.OrdinalIgnoreCase)) continue;
+                string n = Path.GetFileName(t);
+                if (n.Equals(words, StringComparison.OrdinalIgnoreCase) || !folder && Path.GetFileNameWithoutExtension(n).Equals(words, StringComparison.OrdinalIgnoreCase))
+                    return new FileHit(t, n, DateTime.Now, folder);
+            }
+        return null;
+    }
+
     static List<FileHit> Plausible(List<FileHit> hits, string spoken)
     {
         var words = Regex.Matches(spoken.ToLowerInvariant(), @"[\p{L}\p{N}]+").Select(m => m.Value)
@@ -124,6 +150,7 @@ public static class ChangeTools
             if (await FindFolder(c.Arg("in")) is not { } f) return (null, ToolResult.Fail($"I can't find the {c.Arg("in")} folder", ""));
             under = f.Path;
         }
+        if (JustTouched(words, what, kind, under) is { } just) return (just, null);
         ctx.Progress($"Looking for {words}…");
         var hits = what == "folder" ? [] : await FileIndex.SearchAsync(words, kind.Length > 0 ? kind : null, top: 10, under: under);
         if (hits.Count == 0 && what != "file" && kind.Length == 0) hits = await FileIndex.SearchAsync(words, folders: true, top: 5, under: under);
@@ -191,6 +218,7 @@ public static class ChangeTools
         if (SameDrive(from, to))
         {
             if (Directory.Exists(from)) Directory.Move(from, to); else File.Move(from, to);
+            Touch(to);
             return Exists(to);
         }
         await Task.Run(() => Shell.Op(Shell.FO_MOVE, from, to, Shell.FOF_NOCONFIRMMKDIR | Shell.FOF_NOERRORUI));
@@ -298,6 +326,7 @@ public static class ChangeTools
             string dir = Path.Combine(p.Path, name);
             if (Exists(dir)) return ToolResult.Fail($"{p.Label} already has a {name}");
             Directory.CreateDirectory(dir);
+            Touch(dir);
             UndoStack.Push($"remove the new folder {name}", async () =>
             {
                 if (!Directory.Exists(dir)) return ToolResult.Fail($"{name} isn't there any more");

@@ -461,7 +461,7 @@ public sealed partial class IslandWindow
         if (!live()) return;
         if (!r.Ok) { Fail(r.Answer, r.Problem, r.Answer + "."); return; }
         // the island shows the first sentence; the whole answer is spoken
-        var m = Regex.Match(r.Answer, @"^(.{1,60}?[.!?])(\s|$)");
+        var m = Regex.Match(r.Answer, @"^(.{1,60}?(?<!\b(?:[A-Za-z]|Dr|Mr|Mrs|Ms|St|Prof|vs|No|Jr|Sr|approx))[.!?])(\s|$)");
         string title = m.Success ? m.Groups[1].Value.TrimEnd('.') : Clip(r.Answer, 48);
         string detail = m.Success ? Clip(r.Answer[m.Length..].Trim(), 110) : "";
         _talk.Add((heard, r.Answer));

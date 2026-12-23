@@ -1038,3 +1038,9 @@ The calm conditions stayed the same. It is not in Bolt yet: a longer training is
 **People chatting are harder than people reading.** The exam's 22.7 h without a false wake are audiobooks. In 18.7 h of recorded meetings (AMI, four people around one microphone, CC BY 4.0; `tests/voice/check_test.py`) Bolt woke 9 times by mistake, about once every two hours. In 69 h of other meetings it was 35 times. Those sounds (`tests/voice/mine_talk.py`) are now used to teach the second ear; the 18.7 h stay a test only. The taught speech model can't do the check: it only ever learned from sounds with "Hey Bolt" in them, and hears it everywhere.
 
 **The clock card has no buttons any more**, only the time and the date. Timer, stopwatch, notes, clipboard, system monitor and apps open from the tray menu or by voice.
+
+**The guard needed both doubts.** The first version refused a request when Parakeet alone doubted it, and lost 25 of 1,350 in calm rooms (exam: 98.8 -> 97.1%), mostly fast or quiet ones. Now both must doubt it: calm rooms are back at 98.8%. On a small laptop Whisper's own doubt decides (`UNSURE`): with the taught model wrong words 117 -> 95 of 1,800, right 88.7 -> 88.8%.
+
+**The taught model is half as big** (248 MB, whole numbers, instead of 484 MB) and as fast: 1.80 s against 1.82 s a request on four threads of the development PC.
+
+**"Rename it and then move it."** The rename worked, but Windows Search hadn't noticed the new name yet, so the next step found nothing and Bolt asked the user. Bolt now remembers the last 20 things it made, renamed or moved (`ChangeTools.JustTouched`). And "written by Tui T. Sutherland" was shown as "Tui T": a dot after an initial or "Dr" no longer ends the sentence.
