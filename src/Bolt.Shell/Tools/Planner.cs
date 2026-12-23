@@ -179,6 +179,16 @@ public sealed class Planner(string model)
                 // the user said no to the only thing they asked for: no need to ask the AI how to say so
                 if (calls.Count == 1 && result.Contains("declined: the user said no") && !Regex.IsMatch(request, @"\b(and|then|after)\b|,", RegexOptions.IgnoreCase))
                     return new(true, "OK, I left it alone.", steps);
+                // one simple thing asked and done: Bolt says so itself. A second step costs as much as the first, and with one free key
+                // it often has to wait for the next minute
+                if (calls.Count == 1 && round == 0 && Enough(call, _last, request))
+                {
+                    Log.Information("Planner: done after 1 step(s) in {Ms} ms, no second one needed: {Title}", clock.ElapsedMilliseconds, _last!.Title);
+                    string said = _last.Title.TrimEnd('.', ' ');
+                    if (call.Name == "add_watch")         // "Watching for 5:30 PM"
+                        said = said.Replace("Watching for ", call.Arg("when") == "time" && call.Arg("do").Length == 0 ? "OK, I'll remind you at " : "OK, watching for ");
+                    return new(true, said + ".", steps);
+                }
                 messages.Add(new JsonObject { ["role"] = "tool", ["tool_call_id"] = id, ["name"] = name, ["content"] = result });
             }
         }
@@ -186,6 +196,25 @@ public sealed class Planner(string model)
     }
 
     bool _watchOnly;
+
+    ToolResult? _last;     // what the newest tool said
+
+    /// <summary>
+    /// Whether this one tool call was the whole request, so that its result is the answer. Not for tools that only show the AI something
+    /// or open the way for a next step (opening an app to type in it), and not when more than one thing was asked.
+    /// </summary>
+    public static bool Enough(ToolCall call, ToolResult? r, string request)
+    {
+        if (r is not { Ok: true } || r.Title.Length == 0) return false;
+        string s = request.ToLowerInvariant();
+        if (Regex.IsMatch(s, @"\b(and|then|also|after|afterwards|before|plus|both|all|each|every|everything|two|three|side by side|aur|phir)\b|[,;:]|[.?!]\s+\w")) return false;
+        if (call.Name == "web_answer") return true;
+        if (Regex.IsMatch(s, @"^\W*(how|what|what's|which|who|where|when|why|is|are|do|does|did|was|were|will|should|tell me|explain|read)\b")) return false;   // a question wants an answer
+        return call.Name is "set_brightness" or "set_theme" or "set_radio" or "open_settings" or "open_file" or "show_in_folder" or "recent_files"
+            or "open_latest_download" or "minimize_window" or "maximize_window" or "restore_window" or "snap_window" or "show_desktop" or "restore_windows"
+            or "rename_item" or "move_item" or "copy_item" or "create_folder" or "recycle_item" or "close_app" or "lock_pc" or "undo_last"
+            or "remember" or "forget" or "add_shortcut" or "remove_shortcut" or "add_watch" or "remove_watch";
+    }
 
     async Task<string> RunToolAsync(ToolCall call, string request, ToolContext ctx, Func<string, Task<ToolResult>> quick, CancellationToken ct)
     {
@@ -210,6 +239,7 @@ public sealed class Planner(string model)
                 r = await ToolRegistry.RunAsync(call, ctx, request);
                 break;
         }
+        _last = r;
         return JsonSerializer.Serialize(new { ok = r.Ok, result = r.Title, detail = r.Detail });
     }
 
@@ -281,7 +311,7 @@ public sealed class Planner(string model)
     /// <summary>Posts to chat/completions. On failure: a short title and detail for the island.</summary>
     /// <summary>
     /// One chat call, on the next free key (<see cref="GroqKeys"/>). A key that hits a limit rests and the next key is
-    /// tried; if every key is resting, Bolt waits when the wait is short (at most 20 s), else says so.
+    /// tried; if every key is resting, Bolt waits when the wait is short (at most 45 s), else says so.
     /// </summary>
     static async Task<(JsonNode? Reply, (string Title, string Detail) Problem)> PostAsync(JsonObject body, CancellationToken ct)
     {
@@ -292,7 +322,7 @@ public sealed class Planner(string model)
         {
             if (GroqKeys.Next(model, out var soonest) is not { } pick)
             {
-                if (soonest is { } w && w <= TimeSpan.FromSeconds(20) && waits++ < 2)
+                if (soonest is { } w && w <= TimeSpan.FromSeconds(45) && waits++ < 2)   // with one key, a third step in a minute has to wait
                 {
                     Log.Information("Planner: every key is resting — waiting {S:0.0} s", w.TotalSeconds);
                     await Task.Delay(w + TimeSpan.FromMilliseconds(300), ct);
@@ -386,6 +416,7 @@ public sealed class Planner(string model)
             - Do only what was asked: don't open other files or apps along the way. Don't ask for permission for harmless steps the request implies (clearing Calculator, opening the app it names); just do them. Bolt itself asks before risky ones.
             - If the request is unclear, or several things match and the results don't show which one, ask one short question instead of guessing. The user's answer comes back to you with this conversation, so ask whenever you need something only they know (like their city) and finish the request once they answer. For weather or anything "near me" / "my location" with no place named, use their saved city (weather with an empty place does that); if none is saved, ask "Which city are you in?" instead of searching or saying you can't.
             - For weather and temperature always use the weather tool (it reads the current measurement; web search gave the day's high as "now"). Name the place, say the current temperature as "now" and the range as today's (write ranges as "19 to 32 °C"). If it can't find a place, retry once with the correct spelling (speech to text misspells names: "Hydrabad" is Hyderabad).
+            - {ToolRegistry.Shared}
             - The clock in another place: time_in. Another day's date: work it out from Now below.
             - For facts, news, scores, prices or anything you aren't sure of, use web_answer. Never make up facts. If a name fits several things, take the one best known in the user's country ({RegionInfo.CurrentRegion.EnglishName}); for a book or film, say which one you mean.
             - Reply in one or two short plain sentences: no markdown, lists, links or emoji. {Units} If asked how to spell a word, say its letters one by one: "R, H, Y, T, H, M".

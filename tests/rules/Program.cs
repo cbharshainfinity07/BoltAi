@@ -26,5 +26,9 @@ foreach (var (q, a) in new (string, string?)[] {
     ("what is love", null), ("what's 5 star hotel", null), ("how many people live in India", null), ("will my battery last two hours", null), ("tell me when my battery drops below 15%", null), ("what day is Diwali", null),
     ("open calculator and work out 5 times 6", null), ("what is 5 times 6 in calculator", null), ("how many miles in 5 kilos", null), ("what is the 7 plus", null), ("set the brightness to 45%", null), ("how much space does Chrome use", null),
     ("what time is it in 10 days", null), ("who won 2 minus 1", null), ("how much battery does my phone have", null), ("convert this to pdf", null), ("what's the weather tomorrow", null) }) Says(q, a);
+void Enough(bool want, string tool, params string[] a) { foreach (var x in a) { all++; if (Bolt.Shell.Tools.Planner.Enough(new Bolt.Shell.Tools.ToolCall(tool, new Dictionary<string, string>()), new Bolt.Shell.Tools.ToolResult(true, "Done"), x) != want) { bad++; Console.WriteLine($"ENOUGH want {want}: {tool} for {x}"); } } }
+Enough(true, "set_brightness", "it's too bright in here", "make the screen dimmer"); Enough(true, "open_settings", "my mouse is too fast"); Enough(true, "add_watch", "remind me to drink water at 5"); Enough(true, "web_answer", "who won the cricket match last night");
+Enough(false, "set_brightness", "set the brightness to 40 and open Chrome", "brightness 40, dark mode"); Enough(false, "create_folder", "make a folder called plums then move my photos in it"); Enough(false, "open_file", "what does my resume say");
+Enough(false, "list_controls", "press save"); Enough(false, "quick_command", "type hello in Notepad"); Enough(false, "snap_window", "put Chrome and Word side by side"); Enough(false, "weather", "will it rain"); Enough(false, "web_answer", "compare the two phones"); Enough(false, "minimize_window", "minimize all windows");
 Console.WriteLine($"{all - bad} of {all} right");
 return bad == 0 ? 0 : 1;

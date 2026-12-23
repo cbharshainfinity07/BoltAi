@@ -985,3 +985,10 @@ Run 10 got 119 requests newly right and 77 newly wrong, and had no false wakes i
 - `list_controls` also says what is chosen in drop-downs and ticked in check boxes. What is typed in text boxes is never included.
 
 **Answered without the AI** (`Core/OwnAnswers.cs`): a free Groq key allows 200,000 tokens and 100 steps a day, which is about 34 steps at 5,800 tokens each. Sums, percentages, units, days, battery, free space, spelling, coin, dice, "thank you" and "who are you" no longer use any. Only when the whole sentence fits. `tests/rules` checks 137 sentences in a second, also those that must still go to the AI.
+
+**One key has to be enough.** Groq's free limit is also 8,000 tokens a minute, and a step was 5,800. So with one key, the second step of almost any request had to wait longer than the 20 s Bolt was willing to, and it failed. Nobody noticed on a PC with 8 keys. Now:
+
+- One simple thing asked and done ("my mouse is too fast"): Bolt says the result itself (`Planner.Enough`), 1 step instead of 2. The same for web answers.
+- What many tools share is explained once: 5,830 -> 4,930 tokens a step. That request went from about 11,700 tokens to 4,900.
+- If a further step has to wait for the next minute, Bolt waits up to 45 s.
+- Still to measure: how much Groq caches, and the whole set of requests with a single key.

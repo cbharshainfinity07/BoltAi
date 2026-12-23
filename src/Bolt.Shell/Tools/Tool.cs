@@ -131,6 +131,10 @@ public static class ToolRegistry
     }
 
     /// <summary>The tools in the OpenAI "tools" format, for the AI planner (M2).</summary>
+    /// <remarks>
+    /// A free Groq key allows 8,000 tokens a minute, so this is kept short: what many tools share ("app", "kind", "in", "what") is
+    /// explained once, in <see cref="Shared"/>.
+    /// </remarks>
     public static string Schema() => JsonSerializer.Serialize(Tools.Values.Select(t => new
     {
         type = "function",
@@ -141,13 +145,23 @@ public static class ToolRegistry
             parameters = new
             {
                 type = "object",
-                properties = t.Params.ToDictionary(p => p.Name, p => p.Choices is { } c
+                properties = t.Params.ToDictionary(p => p.Name, p => t.Name != "add_watch" && (p.Name is "app" or "kind" or "in" or "what" || p.Description.StartsWith("Words from the file"))
+                    ? new { type = "string" }
+                    : p.Choices is { } c
                     ? (object)new { type = "string", description = p.Description, @enum = c }
                     : new { type = "string", description = p.Description }),
                 required = t.Params.Where(p => p.Required).Select(p => p.Name).ToArray(),
             },
         },
     }));
+
+    /// <summary>For the AI's instructions: the arguments that mean the same in every tool.</summary>
+    public static string Shared =>
+        "Arguments that mean the same in every tool: app = the app's name (\"Chrome\"), empty for the window in front; " +
+        "in = a folder to look inside, only if the user said where (\"downloads\" or a full path); " +
+        $"kind = the type of file, only if the user said one: {string.Join(", ", FileIndex.Kinds.Keys)}; " +
+        "what = file or folder, only if the user said which; " +
+        "name (of a file or folder) = words from its name (\"tax 2026\") or its full path, one item only, never \"all\".";
 }
 
 /// <summary>
