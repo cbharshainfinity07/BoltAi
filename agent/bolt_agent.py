@@ -32,6 +32,7 @@ RATE = 16000
 FRAME = 1280                      # 80 ms, what openWakeWord expects
 PRE_ROLL = 19                     # frames kept from before the wake (1.5 s): "Hey Bolt" and words said straight after it
 VAD_FRAMES = 12                   # the voice detector looks at the last 0.96 s, so it has some context
+DOUBT = -4.0                      # a wake with ear + strict check below this may not have been "Hey Bolt" at all: see _meant_for_me
 MORE_THAN_WAKE = 0.9              # seconds of talk that are more than "Hey Bolt" alone
 QUIET_S = 0.7                     # this much silence means the user has finished
 NOISY_DB = 28.0                   # "Hey Bolt" less than this much louder than the room: follow the user's voice (follow.py)
@@ -206,7 +207,7 @@ class Agent:
                 return
             was, self.maybe = self.maybe, None
             if was["answer"]["ok"]:
-                self._wake(was["before"], [x for x, _ in was["after"]])
+                self._wake(was["before"], [x for x, _ in was["after"]], was["answer"].get("total", 0) < DOUBT)
                 return
             self.recent = collections.deque(was["recent"], maxlen=self.recent.maxlen)
             for x, t in was["after"]:                  # it wasn't, but it may have been said since
@@ -228,13 +229,13 @@ class Agent:
 
     maybe = None
 
-    def _wake(self, before, after=()):
+    def _wake(self, before, after=(), doubt=False):
         self.oww.reset()
         self.waker.reset()
         if self.speaking.is_set():
             self.cancel.set()                          # "Hey Bolt" while it talks: stop talking
         send(t="wake")
-        self.start_listening(before, after)
+        self.start_listening(before, after, doubt)
         self.recent.clear()
 
     _d_t, _d_rms = 0.0, 0.0
@@ -250,7 +251,9 @@ class Agent:
             self._d_t, self._d_rms = now, 0.0
 
     # ------------------------------------------------------------------ listening
-    def start_listening(self, before=(), after=()):
+    doubt = False                        # the wake that started this was doubtful
+
+    def start_listening(self, before=(), after=(), doubt=False):
         """before: the sound just before the wake word fired, so "Hey Bolt what time is it" in one breath is whole.
         after: what was said since, while a quiet check ran."""
         with self.lock:
@@ -259,7 +262,7 @@ class Agent:
             self._drain()                              # before the mode changes, or the first words are thrown away
             for f in after:
                 self.heard_q.put_nowait(f)
-            self.mode, self.maybe = "listen", None
+            self.mode, self.maybe, self.doubt = "listen", None, doubt
         self.cancel.clear()
         self.used = time.monotonic()
         self.warm_up()
@@ -275,6 +278,13 @@ class Agent:
         x = np.concatenate(frames[-VAD_FRAMES:])
         x = np.pad(x, (max(0, VAD_FRAMES * FRAME - len(x)), 0))
         return float(self.vad(x)[-3:].max()) >= 0.5
+
+    @staticmethod
+    def _meant_for_me(raw: str, text: str) -> bool:
+        """After a doubtful wake: is "Bolt" in what was said, or does it start the way requests do? "Perfect.", said to somebody else in the
+        room, once woke Bolt and got an answer (2026-12-23). Of 3,249 wakes in two exams, 1 right request would be lost to this."""
+        from two_minds import is_command, starts_well
+        return not text.strip() or bool(re.search(r"\bbolt", raw, re.I)) or starts_well(text) or is_command(text)
 
     def _said_already(self, heard) -> str:
         """The request, if it was over before Bolt woke. A slow PC wakes up to 0.6 s late, and a fast "Hey Bolt turn off Bluetooth" was
@@ -299,6 +309,7 @@ class Agent:
                 score = max(score, self.checker.score(sound))
                 if self.waker.passes(ear, score):
                     break
+            answer["total"] = ear + score
             answer["ok"] = self.waker.passes(ear, score)
             log(f"wake check: {score:.1f} with ear {ear:.1f}: {'yes' if answer['ok'] else 'no'}, in {int((time.perf_counter() - t0) * 1000)} ms")
         except Exception as e:  # noqa: BLE001 - a broken check must never make Bolt deaf
@@ -366,7 +377,7 @@ class Agent:
             self._rest()
             return
         if not speech and not early:
-            send(t="heard", text="", ms=0)
+            send(t="notme") if self.doubt else send(t="heard", text="", ms=0)
             self._rest()
             return
         send(t="state", s="understanding")
@@ -375,7 +386,7 @@ class Agent:
             audio = audio[: end + KEEP_AFTER]                   # others may still be talking
         pcm = np.concatenate(audio)
         try:
-            text = early or self.transcribe(pcm)
+            text = raw = early or self.transcribe(pcm)
             if has_wake and not early:
                 text = without_wake(text)
             if follow and SCRAP.fullmatch(text.strip()):
@@ -383,6 +394,11 @@ class Agent:
                 log(f"only {text!r} from {len(audio) * dt:.1f}s in a noisy room: not heard")
                 text = ""
             text = self.known_command(pcm, text)
+            if self.doubt and not early and not self._meant_for_me(raw, text):
+                log(f"a doubtful wake, then {text!r}: that wasn't for me")
+                send(t="notme")
+                self._rest()
+                return
         except Exception as e:  # noqa: BLE001
             send(t="error", msg=f"speech to text failed: {e}")
             self._rest()

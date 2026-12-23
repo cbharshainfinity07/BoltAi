@@ -169,8 +169,9 @@ public static class WatchTools
         {
             var all = Watches.All();
             if (all.Count == 0) return Task.FromResult(new ToolResult(true, "I'm not watching for anything", "Say \"tell me when …\""));
-            string list = string.Join("; ", all.Select(w => w.Short + (w.Repeat ? " (every time)" : "")));
-            return Task.FromResult(new ToolResult(true, all.Count == 1 ? "Watching for 1 thing" : $"Watching for {all.Count} things", list));
+            var each = all.Select(w => w.Short + (w.Repeat && w.When != "time" ? " (every time)" : "") + (w.When == "time" && w.Say.Length > 0 ? $", {Lower(w.Say)}" : "")).ToList();
+            string count = all.Count == 1 ? "Watching for 1 thing" : $"Watching for {all.Count} things";
+            return Task.FromResult(all.Count <= 3 ? new ToolResult(true, $"{count}: {string.Join("; ", each)}") : new ToolResult(true, count, string.Join("; ", each)));
         }
     }
 
@@ -192,7 +193,18 @@ public static class WatchTools
                 UndoStack.Push("stop all watches", () => { foreach (var w in before) Watches.Add(w); return Task.FromResult(new ToolResult(true, "Watching again")); });
                 return Task.FromResult(new ToolResult(true, before.Count == 1 ? "Stopped 1 watch" : $"Stopped all {before.Count} watches"));
             }
-            var hits = Watches.Matching(which);
+            // "cancel my alarm", "delete all my reminders"
+            var kind = Regex.Match(which, @"^(all )?(alarm|reminder)(s)?$", RegexOptions.IgnoreCase);
+            var hits = kind.Success
+                ? Watches.All().Where(w => w.When == "time" && w.Do.Length == 0 && (w.Say is "Your alarm" or "Time to wake up") == kind.Groups[2].Value.StartsWith("a", StringComparison.OrdinalIgnoreCase)).ToList()
+                : Watches.Matching(which);
+            if (kind.Success && hits.Count == 0) return Task.FromResult(ToolResult.Fail($"You have no {kind.Groups[2].Value.ToLowerInvariant()}s"));
+            if (kind.Success && hits.Count > 1 && (kind.Groups[1].Success || kind.Groups[3].Success))
+            {
+                foreach (var w in hits) Watches.Remove(w.Id);
+                UndoStack.Push("cancel them", () => { foreach (var w in hits) Watches.Add(w); return Task.FromResult(new ToolResult(true, "They're back")); });
+                return Task.FromResult(new ToolResult(true, $"Cancelled {hits.Count} {kind.Groups[2].Value.ToLowerInvariant()}s"));
+            }
             if (hits.Count == 0) return Task.FromResult(ToolResult.Fail($"I'm not watching for “{which}”", Watches.All().Count == 0 ? "Nothing is being watched" : "Say \"what are you watching\""));
             if (hits.Count > 1) return Task.FromResult(ToolResult.Fail("Which one?", string.Join("; ", hits.Select(w => w.Short))));
             var gone = Watches.Remove(hits[0].Id)!;

@@ -8,7 +8,8 @@ namespace Bolt.Shell.Core;
 public enum VoiceIntentKind
 {
     Unknown, Cancel, WakeOnly,
-    Timer, StopTimer, Stopwatch, StopStopwatch,
+    Timer, StopTimer, AddTimer, PauseTimer, ResumeTimer, Stopwatch, StopStopwatch,
+    NowPlaying,
     PlayPause, Play, Pause, Next, Previous,
     VolumeUp, VolumeDown, VolumeSet, Mute, Unmute,
     OpenApp, CloseApp, Screenshot, Time, Date, Note,
@@ -33,12 +34,14 @@ public static partial class VoiceCommands
     /// <summary>What Bolt does on a locked PC, where anybody may be asking: nothing that opens, changes, reads out or sends anything.</summary>
     public static bool OkWhenLocked(VoiceIntent i) => i.Kind switch
     {
-        VoiceIntentKind.Cancel or VoiceIntentKind.WakeOnly or VoiceIntentKind.Timer or VoiceIntentKind.StopTimer or VoiceIntentKind.Stopwatch
+        VoiceIntentKind.Cancel or VoiceIntentKind.WakeOnly or VoiceIntentKind.Timer or VoiceIntentKind.StopTimer or VoiceIntentKind.AddTimer
+            or VoiceIntentKind.PauseTimer or VoiceIntentKind.ResumeTimer or VoiceIntentKind.NowPlaying or VoiceIntentKind.Stopwatch
             or VoiceIntentKind.StopStopwatch or VoiceIntentKind.PlayPause or VoiceIntentKind.Pause or VoiceIntentKind.Next or VoiceIntentKind.Previous
             or VoiceIntentKind.VolumeUp or VoiceIntentKind.VolumeDown or VoiceIntentKind.VolumeSet or VoiceIntentKind.Mute or VoiceIntentKind.Unmute
             or VoiceIntentKind.Time or VoiceIntentKind.Date => true,
         VoiceIntentKind.Play => i.Arg.Length == 0,       // go on playing, not "play X", which opens a website or an app
-        VoiceIntentKind.Tool => i.Call?.Name is "time_in" or "weather" or "lock_pc",
+        VoiceIntentKind.Tool => i.Call?.Name is "time_in" or "weather" or "lock_pc"
+            || i.Call is { Name: "add_watch" } w && w.Arg("when") == "time" && w.Arg("do").Length == 0,          // an alarm or a reminder
         _ => false,
     };
 
@@ -109,6 +112,8 @@ public static partial class VoiceCommands
         return null;
     }
 
+    static VoiceIntent Keys(string keys) => new(VoiceIntentKind.Tool, Call: new ToolCall("press_keys", ("keys", keys)));
+
     public static VoiceIntent Parse(string raw)
     {
         string s = Normalise(raw);
@@ -118,10 +123,15 @@ public static partial class VoiceCommands
         if (s is "stop" or "cancel" or "never mind" or "nevermind" or "forget it" or "nothing" or "stop listening")
             return new(VoiceIntentKind.Cancel);
         if (NeedsThought(raw)) return new(VoiceIntentKind.Unknown, Arg: raw.Trim());
+        if (OwnRequests.For(raw, DateTime.Now) is { } own) return new(VoiceIntentKind.Tool, Call: own);   // alarms, reminders, weather, clocks
         if (IsWatchRequest(raw)) return new(VoiceIntentKind.Unknown, Arg: raw.Trim());   // Bolt Watch: the AI sets it up, nothing runs now
 
         // timer / stopwatch
         if (Rx(@"\b(cancel|stop|end|clear) (the )?timer\b").IsMatch(s)) return new(VoiceIntentKind.StopTimer);
+        if (Rx(@"^(pause|hold) (the |my )?timer$").IsMatch(s)) return new(VoiceIntentKind.PauseTimer);
+        if (Rx(@"^(resume|continue|unpause|restart) (the |my )?timer$").IsMatch(s)) return new(VoiceIntentKind.ResumeTimer);
+        if (Rx(@"^(add|give me|put) .*\b(to|on|onto) (the |my )?timer$|^(extend|increase) (the |my )?timer by ").IsMatch(s) && Duration(s) is > 0 and var more)
+            return new(VoiceIntentKind.AddTimer, Seconds: more);
         if (Rx(@"\b(stop|reset|end|cancel) (the )?stop ?watch\b").IsMatch(s)) return new(VoiceIntentKind.StopStopwatch);
         if (Rx(@"\bstop ?watch\b").IsMatch(s)) return new(VoiceIntentKind.Stopwatch);
         if (Rx(@"\btimer\b|\bremind me in\b|\bcount ?down\b").IsMatch(s) || Rx(@"^(\S+ )?(minutes?|seconds?|hours?) timer").IsMatch(s))
@@ -156,9 +166,17 @@ public static partial class VoiceCommands
         if (site.Success && Site(site.Groups[3].Value) is { } known && !site.Groups[1].Value.StartsWith("open"))
             return known;   // "open X" stays OpenApp: an installed app of that name wins, the site is the fallback
 
+        // keys everybody knows, for the window in front
+        if (Rx(@"^(go back|go back a page|back|go to the previous page)$").IsMatch(s)) return Keys("alt+left");
+        if (Rx(@"^(go forward|go forward a page)$").IsMatch(s)) return Keys("alt+right");
+        if (Rx(@"^(scroll|page) (down|up)( a bit| more| the page)?$").Match(s) is { Success: true } sc) return Keys(sc.Groups[2].Value == "up" ? "pageup" : "pagedown");
+        if (Rx(@"^copy (that|this|it)$").IsMatch(s)) return Keys("ctrl+c");
+        if (Rx(@"^paste( (that|this|it)( here)?| here)?$").IsMatch(s)) return Keys("ctrl+v");
+
         // media
+        if (Rx(@"^(what|which) (song|track|music) (is )?(this|that|it|playing)( is it| playing| now)*$|^(what's|what is|whats) (playing|this song|the song|the name of (this|the) song|this track)( called| now| right now)*$|^who (sings|is singing|sang|is) this( song)?$|^name (this|that) (song|track)$").IsMatch(s)) return new(VoiceIntentKind.NowPlaying);
         if (Rx(@"^(next|skip)( (song|track|one))?$|\b(next|skip (this|the)?) ?(song|track)\b|^skip( it)?$").IsMatch(s)) return new(VoiceIntentKind.Next);
-        if (Rx(@"\b(previous|last|go back a) (song|track)\b|^previous$|^go back$").IsMatch(s)) return new(VoiceIntentKind.Previous);
+        if (Rx(@"\b(previous|last|go back a) (song|track)\b|^previous$").IsMatch(s)) return new(VoiceIntentKind.Previous);
         if (Rx(@"^(pause|stop)( (the )?(music|song|track|video|playback|it))?$").IsMatch(s)) return new(VoiceIntentKind.Pause);
         if (Rx(@"^(play|resume|continue)( (the )?(music|song|track|video|playback|it))?$").IsMatch(s)) return new(VoiceIntentKind.Play);
         if (Rx(@"^(play pause|toggle (the )?music)$").IsMatch(s)) return new(VoiceIntentKind.PlayPause);
@@ -168,6 +186,7 @@ public static partial class VoiceCommands
         if (Rx(@"\bmute\b").IsMatch(s)) return new(VoiceIntentKind.Mute);
         var vs = Rx(@"\b(volume|sound)\b.*?\b(to|at)\s+(\S+)( percent| %)?").Match(s);
         if (vs.Success && Number(vs.Groups[3].Value) is int pct and >= 0 and <= 100) return new(VoiceIntentKind.VolumeSet, Number: pct);
+        if (Rx(@"^(?:(?:set |put |turn )?(?:the )?(?:volume|sound) (?:to |at |up to |on )?(?:the )?(?:max|maximum|full|highest)|(?:max|maximum|full|highest) (?:volume|sound))$").IsMatch(s)) return new(VoiceIntentKind.VolumeSet, Number: 100);
         var v0 = Rx(@"^(?:set |put |turn )?(?:the )?(?:volume|sound)(?: level)? (\S+?)(?: ?percent| ?%)?$").Match(s);      // "volume 40"
         if (v0.Success && Number(v0.Groups[1].Value) is int p0 and >= 0 and <= 100) return new(VoiceIntentKind.VolumeSet, Number: p0);
         if (Rx(@"\b(volume|sound) up\b|\b(turn it|turn the volume|turn the sound|make it) (up|louder)\b|^louder$|\bincrease (the )?volume\b").IsMatch(s)) return new(VoiceIntentKind.VolumeUp);

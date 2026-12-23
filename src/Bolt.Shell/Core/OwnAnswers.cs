@@ -29,7 +29,7 @@ public static class OwnAnswers
     static readonly string[] Tens = ["", "", "twenty", "thirty", "forty", "fifty", "sixty", "seventy", "eighty", "ninety"];
 
     /// <summary>"twenty five times four" → "25 times 4". Speech to text mostly writes digits already.</summary>
-    static string Digits(string s)
+    internal static string Digits(string s)
     {
         s = Rx($@"\b({string.Join("|", Tens.Skip(2))})[ -]({string.Join("|", Small.Skip(1).Take(9))})\b").Replace(s, m => $"{Array.IndexOf(Tens, m.Groups[1].Value) * 10 + Array.IndexOf(Small, m.Groups[2].Value)}");
         s = Rx($@"\b({string.Join("|", Tens.Skip(2))})\b").Replace(s, m => $"{Array.IndexOf(Tens, m.Value) * 10}");
@@ -213,6 +213,18 @@ public static class OwnAnswers
 
     // ------------------------------------------------------------------ small things
 
+    /// <summary>Whether Wi-Fi or Bluetooth is on; null if this PC has none.</summary>
+    static bool? RadioOn(bool bluetooth)
+    {
+        try
+        {
+            var kind = bluetooth ? Windows.Devices.Radios.RadioKind.Bluetooth : Windows.Devices.Radios.RadioKind.WiFi;
+            var all = Task.Run(async () => await Windows.Devices.Radios.Radio.GetRadiosAsync());
+            return all.Wait(1500) && all.Result.Where(r => r.Kind == kind).ToList() is { Count: > 0 } mine ? mine.Any(r => r.State == Windows.Devices.Radios.RadioState.On) : null;
+        }
+        catch { return null; }
+    }
+
     static string? Chat(string s)
     {
         if (Rx(@"^(?:(?:how do you|how do i|how to|how would you) )?spell (?:the word )?([a-z']{2,25})$|^how is ([a-z']{2,25}) spelled$").Match(s) is { Success: true } m)
@@ -225,6 +237,15 @@ public static class OwnAnswers
             return Random.Shared.NextInt64(Math.Min(a, b), Math.Max(a, b) + 1).ToString("#,0", CultureInfo.InvariantCulture);
         }
         if (Rx(@"^(thanks|thank you|thank u|thanks a lot|thank you so much|thank you very much|thanks bolt|thank you bolt|many thanks)$").IsMatch(s)) return "You're welcome";
+        if (Rx(@"^(good (morning|afternoon|evening|night))( bolt)?$").Match(s) is { Success: true } g) return char.ToUpperInvariant(g.Groups[1].Value[0]) + g.Groups[1].Value[1..];
+        if (Rx(@"^(how are you|how are you doing|how's it going|how is it going|what's up)( today)?$").IsMatch(s)) return "All good, and ready to help";
+        if (Rx(@"^(what can you do|what do you do|how can you help( me)?|what can i (say|ask)( you)?|help( me)?)$").IsMatch(s))
+            return "I open apps, files and websites, arrange windows, change settings, play music, set timers and reminders, and watch for things. Try: remind me at 5 to call mom";
+        if (Rx(@"^(what is|what's|which|what) (the )?(month|year)( is it| is this)?$").Match(s) is { Success: true } y)
+            return y.Groups[3].Value == "year" ? $"It's {DateTime.Now.Year}" : $"It's {DateTime.Now.ToString("MMMM yyyy", CultureInfo.InvariantCulture)}";
+        if (Rx(@"^(?:what|which|what's the) week(?: number)?(?: is it| is this)?$").IsMatch(s)) return $"It's week {ISOWeek.GetWeekOfYear(DateTime.Now)}";
+        if (Rx(@"^is (?:my |the )?(wi-?fi|bluetooth) (on|off|enabled|disabled|turned on|turned off)$").Match(s) is { Success: true } rq && RadioOn(rq.Groups[1].Value[0] == 'b') is { } on)
+            return $"{(on != (rq.Groups[2].Value.Contains("off") || rq.Groups[2].Value.StartsWith("dis")) ? "Yes" : "No")}, {(rq.Groups[1].Value[0] == 'b' ? "Bluetooth" : "Wi-Fi")} is {(on ? "on" : "off")}";
         if (Rx(@"^(who are you|what are you|what is your name|what's your name|what is bolt|introduce yourself)$").IsMatch(s)) return "I'm Bolt, the voice assistant on this PC";
         return null;
     }

@@ -115,7 +115,7 @@ It can watch notifications, downloads, new files, apps opening and closing, batt
 
 Keys, memory and watches are encrypted for your Windows account. There is no telemetry and no account. While your PC is locked, Bolt only does harmless things (timers, music, volume, the time). Weather requests send only the place to [Open-Meteo](https://open-meteo.com).
 
-**No key?** The wake word, quick commands, files, windows, media and tools all work without any AI.
+**No key?** The wake word, quick commands, alarms and reminders, weather, sums, files, windows, media and tools all work without any AI.
 
 <br>
 

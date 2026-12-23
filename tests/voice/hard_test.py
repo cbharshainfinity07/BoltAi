@@ -193,9 +193,10 @@ def listener():
         print(platform.processor(), "| without the exact switch:", raw.works(), repr(raw.said), "| with it:", bool(ag.parakeet), flush=True)
         assert ag.parakeet, "Parakeet doesn't work on this PC"
 
-    def hear(fr, hit):
-        """What Bolt writes down when the wake word fires at frame `hit`."""
+    def hear(fr, hit, doubt=False):
+        """What Bolt writes down when the wake word fires at frame `hit`; doubt: the wake was a doubtful one."""
         got.clear()
+        ag.doubt = doubt
         ag.mode, ag.cancel, ag.heard_q = "listen", threading.Event(), queue.Queue()
         quiet = [np.random.default_rng(0).normal(0, 12, FRAME).astype(np.int16)] * 100
         for f in fr[hit + 1: hit + 200] + quiet:
@@ -213,6 +214,7 @@ def listener():
 
 def test_wake(cond, out, count=150):
     from run_voice_tests import heard_score
+    import bolt_agent as B
     import soundfile
     out.mkdir(parents=True, exist_ok=True)
     ms, hear, rows = models(), listener(), []
@@ -235,7 +237,8 @@ def test_wake(cond, out, count=150):
                 if hit is None and e["ok"]:
                     hit = k
         # hearing is measured on every clip, from where Bolt woke or, if none did, right after "Hey Bolt"
-        heard = hear(fr, hit if hit is not None else int(2.3 * SR / FRAME))
+        won = next((e for e in events if e["ok"]), None)
+        heard = hear(fr, hit if hit is not None else int(2.3 * SR / FRAME), bool(won) and won["kind"] == "maybe" and won["ear"] + won["check"] < B.DOUBT)
         rows.append({"cond": cond, "speaker": int(sp), "say": text, "peak": round(peak, 4), "events": events, "woke": hit is not None, "heard": heard, "score": heard_score(text, heard) if heard else 0.0})
         if i < 12 or (cond == "normal" and rows[-1]["score"] < 0.85):      # some to listen to, and what was misheard
             soundfile.write(out / f"{cond}-{i:02d}.flac", a, SR)

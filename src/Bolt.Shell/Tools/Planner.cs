@@ -184,10 +184,7 @@ public sealed class Planner(string model)
                 if (calls.Count == 1 && round == 0 && Enough(call, _last, request))
                 {
                     Log.Information("Planner: done after 1 step(s) in {Ms} ms, no second one needed: {Title}", clock.ElapsedMilliseconds, _last!.Title);
-                    string said = _last.Title.TrimEnd('.', ' ');
-                    if (call.Name == "add_watch")         // "Watching for 5:30 PM"
-                        said = said.Replace("Watching for ", call.Arg("when") == "time" && call.Arg("do").Length == 0 ? "OK, I'll remind you at " : "OK, watching for ");
-                    return new(true, said + ".", steps);
+                    return new(true, OwnRequests.Natural(call, _last.Title).TrimEnd('.', ' ') + ".", steps);
                 }
                 messages.Add(new JsonObject { ["role"] = "tool", ["tool_call_id"] = id, ["name"] = name, ["content"] = result });
             }

@@ -1009,3 +1009,9 @@ Run 10 got 119 requests newly right and 77 newly wrong, and had no false wakes i
 **The second small-laptop exam** (54c86ef): woke 92.2%, heard right 83.3%, 0 false wakes in 22.7 h. Fast talkers 94 -> 97%.
 
 Also: Calculator's window was never noticed (22 of 22 times: Windows only takes a "cloak" off it), which cost 6 s after opening it; "volume 40" went to the AI.
+
+**Alarms, reminders and weather without the AI.** 118 everyday sentences, read by the rules alone, showed that "set an alarm for 6 am", "remind me at 5 to call mom", "how's the weather", "do I need an umbrella", "what song is this" and "max volume" all needed the AI: two steps of a free limit of 34 a day, and nothing at all without a key. `OwnRequests` now understands them when the whole sentence fits ("remind me at 5 to call mom and open Chrome" still goes to the AI). A bare "5" is the next 5 o'clock, "wake me up at 7" is the morning, and the answer always says the time it took. Three were wrong: "add 5 minutes to the timer" started a new one, "pause the timer" opened its setup, "go back" went to the previous song.
+
+**Turning steady noise down before the speech models: dropped.** 80 of the exam's fan-noise clips, Parakeet: 48 right as they are, 48 / 46 / 42 with a soft, middle and strong filter.
+
+**The first false wake in a real room.** People talking near the laptop woke Bolt ("Perfect.", it heard), and the AI answered "Glad to hear that!". The strict check had passed it by a hair (-10.5, the mark is -11). After such a doubtful wake (ear + check below -4) the words must now have "Bolt" in them or start the way requests do; if not, the island goes away without a word (`_meant_for_me`). In two exams with 3,249 wakes this would have cost 1 right request. The recorded talk of the exams (22.7 h, 0 false wakes) is people reading books: a room with people chatting is harder, so "0 false wakes" isn't a promise for real life.

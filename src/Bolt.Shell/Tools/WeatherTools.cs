@@ -62,7 +62,7 @@ public static class WeatherTools
             string place = c.Arg("place");
             var saved = Memory.Facts().FirstOrDefault(f => f.Key is "city" or "home city" or "location" or "town");
             if (place.Length == 0) place = saved?.Value ?? "";
-            if (place.Length == 0) return ToolResult.Fail("Which city are you in?", "No place named and no city saved");
+            if (place.Length == 0) return ToolResult.Fail("Which city are you in?", "Say: remember my city is Hyderabad, or: weather in Hyderabad");
             try
             {
                 var spot = await Find(place);
@@ -99,9 +99,27 @@ public static class WeatherTools
                     var temps = hours.Select(h => R(j?["hourly"]?["temperature_2m"]?[h])).ToList();
                     forecast = $"Tonight, 6 PM to midnight: {temps.Min()}–{temps.Max()} {t}, {hours.Max(h => R(j?["hourly"]?["precipitation_probability"]?[h]))}% chance of rain";
                 }
+                // asked without the AI (OwnRequests): one sentence that answers the question itself
+                string? Plain()
+                {
+                    string ask = c.Arg("ask"), where = name.Split(',')[0], when = asked is "tonight" ? "tonight" : d == 0 ? "today" : d == 1 ? "tomorrow" : "on " + first.AddDays(d).DayOfWeek;
+                    if (ask.Length == 0) return null;
+                    int rain = asked == "tonight" ? Enumerable.Range(18, 6).Max(h => R(j?["hourly"]?["precipitation_probability"]?[h])) : R(day?["precipitation_probability_max"]?[d]);
+                    int code = R(cur?["weather_code"]);
+                    if (ask == "raining") return $"{(code is >= 51 and < 70 or >= 80 and < 85 or >= 95 ? "Yes" : "No")}, it's {Sky(code)} in {where} now";
+                    if (ask is "rain" or "umbrella")
+                    {
+                        string yes = ask == "rain" ? "Probably, yes" : "Yes, take one", maybe = ask == "rain" ? "Maybe" : "It could help", no = ask == "rain" ? "Probably not" : "No, you won't need one";
+                        return $"{(rain >= 55 ? yes : rain >= 25 ? maybe : no)}: {rain}% chance of rain in {where} {when}";
+                    }
+                    if (asked.Contains("weekend")) return $"{where}: {forecast}";
+                    if (asked == "tonight") return $"{where} tonight: {forecast[(forecast.IndexOf(": ") + 2)..]}";
+                    return d == 0 ? $"It's {R(cur?["temperature_2m"])} {t} and {Sky(code)} in {where}, with a high of {R(day?["temperature_2m_max"]?[0])} and {rain}% chance of rain today"
+                                  : $"{where} {when}: {Sky(R(day?["weather_code"]?[d]))}, {R(day?["temperature_2m_min"]?[d])} to {R(day?["temperature_2m_max"]?[d])} {t}, {rain}% chance of rain";
+                }
                 string now = $"Now {R(cur?["temperature_2m"])} {t} (feels like {R(cur?["apparent_temperature"])} {t}), {Sky(R(cur?["weather_code"]))}, " +
                              $"humidity {R(cur?["relative_humidity_2m"])}%, wind {R(cur?["wind_speed_10m"])} {w}, measured {cur?["time"]?.GetValue<string>()?[11..]} local time";
-                return new ToolResult(true, $"Weather in {name}", d == 0 ? $"{now}. {forecast}." : $"{forecast}.");
+                return new ToolResult(true, Plain() ?? $"Weather in {name}", d == 0 ? $"{now}. {forecast}." : $"{forecast}.");
             }
             catch (Exception ex)
             {

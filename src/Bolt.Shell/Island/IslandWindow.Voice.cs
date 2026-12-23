@@ -152,6 +152,13 @@ public sealed partial class IslandWindow
             else if (s == "understanding" && _content.Id == IslandStateId.AiListening) ShowAi(IslandStateId.AiUnderstanding, "Understanding…");
         };
         a.Heard += OnHeard;
+        a.NotForMe += () =>      // a doubtful wake, and then words that weren't a request: go away without a word
+        {
+            if (!_ai || _ask is not null) return;
+            Log.Information("Voice: that wasn't meant for Bolt");
+            _session++;
+            EndVoice();
+        };
         a.ReadyChanged += () => { if (a.Running) a.Hints([.. _artists]); };
         a.Wake += () => a.Hints([.. _artists]);   // the saved city may have changed
         a.Spoken += () =>
@@ -712,7 +719,7 @@ public sealed partial class IslandWindow
                 // "switch to spotify" when Spotify isn't open: open it instead
                 if (!r.Ok && call.Name == "switch_to" && r.Detail == "notopen")
                     return await OpenAppAsync(call.Arg("app"), waitForWindow);
-                return (r.Ok, r.Title, r.Detail);
+                return (r.Ok, r.Ok ? OwnRequests.Natural(call, r.Title) : r.Title, r.Detail);
             }
 
             case VoiceIntentKind.PlayPause or VoiceIntentKind.Play or VoiceIntentKind.Pause or VoiceIntentKind.Next or VoiceIntentKind.Previous:
@@ -807,6 +814,22 @@ public sealed partial class IslandWindow
                 Reply("Timer set", Spoken(d), $"Timer set for {Spoken(d)}.");
                 return;
             }
+            case VoiceIntentKind.AddTimer or VoiceIntentKind.PauseTimer or VoiceIntentKind.ResumeTimer:
+            {
+                if (!_timer.Active) { Fail("No timer is running", "Say: set a timer for 5 minutes"); return; }
+                if (i.Kind == VoiceIntentKind.AddTimer) _timer.Add(TimeSpan.FromSeconds(i.Seconds));
+                else if (i.Kind == VoiceIntentKind.PauseTimer) _timer.Pause();
+                else _timer.Resume();
+                _utilFront = UtilKind.Timer; ArmUtil();
+                string left = $"{Spoken(TimeSpan.FromSeconds(Math.Round(_timer.Remaining.TotalSeconds)))} left";
+                string did = i.Kind switch { VoiceIntentKind.AddTimer => "Added", VoiceIntentKind.PauseTimer => "Timer paused", _ => "Timer running" };
+                Reply(did, left, $"{did}. {left}.");
+                return;
+            }
+            case VoiceIntentKind.NowPlaying:
+                if (_media is not { Title.Length: > 0 } np) { Fail("Nothing is playing", "No app is sharing media with Windows"); return; }
+                Reply(np.Title, np.Artist, np.Artist.Length > 0 ? $"{np.Title}, by {np.Artist}." : $"{np.Title}.");
+                return;
             case VoiceIntentKind.StopTimer:
                 if (!_timer.Active && _timer.State != TimerState.Done) { Fail("No timer is running", ""); return; }
                 _timer.Cancel(); ArmUtil();

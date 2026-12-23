@@ -36,7 +36,7 @@ public sealed class VoiceAgent : IDisposable
     /// <summary>Dev only (DevVoiceTests): the agent hears voice-test.wav from the data folder as if it were the microphone.</summary>
     public bool TestMic { get; set; }
 
-    public event Action? ReadyChanged, Wake, Spoken, Exited;
+    public event Action? ReadyChanged, Wake, Spoken, Exited, NotForMe;
     public event Action<string>? StateChanged, Error;
     public event Action<string, int>? Heard;
 
@@ -165,6 +165,7 @@ public sealed class VoiceAgent : IDisposable
             case "level": VoiceLevel.Value = (float?)(double?)m["v"] ?? 0; break;
             case "state": StateChanged?.Invoke((string?)m["s"] ?? ""); break;
             case "wake": Wake?.Invoke(); break;
+            case "notme": NotForMe?.Invoke(); break;
             case "heard": Heard?.Invoke((string?)m["text"] ?? "", (int?)m["ms"] ?? 0); break;
             case "spoken":
                 if ((bool?)m["failed"] == true && _lastText is { } again)

@@ -106,6 +106,10 @@ public static partial class VoiceCommands
     {
         if (Rx(@"^what (are|r) you (watching|waiting)( for| on)?$|^(show|list|tell)( me)?( all)? (my |your |the )?watch(es|ing)?( list)?$|^what('s| is) (bolt )?watching$").IsMatch(s))
             return Call("list_watches");
+        if (Rx(@"^(what|which|show|list|tell me|do i have|are there)( me)?( are)?( my| any| all| the)* (alarms?|reminders?)( do i have| are (set|there)| have i set| set)?$").IsMatch(s)) return Call("list_watches");
+        // "cancel my alarm", "delete all my reminders", "turn off the 6 am alarm"
+        var off = Rx(@"^(?:cancel|delete|remove|stop|clear|turn off|switch off)(?<all> all)?(?: of)?(?: my| the| that| this)*(?: (?<w>[^ ].*?))? (?<k>alarm|reminder)(?<s>s)?$").Match(s);
+        if (off.Success) return Call("remove_watch", ("which", off.Groups["w"].Length > 0 ? off.Groups["w"].Value : $"{(off.Groups["all"].Success ? "all " : "")}{off.Groups["k"].Value}{off.Groups["s"].Value}"));
         var stop = Rx(@"^(stop|cancel|remove|delete|end|forget)( the| my)? (watching|watch(es)?|waiting)( for| on| about)? ?(?<w>.*)$").Match(s);
         if (stop.Success)
         {
