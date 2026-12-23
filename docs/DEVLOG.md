@@ -936,3 +936,18 @@ Whisper and Parakeet miss different clips, so `two_minds.py` tries both models' 
 - Only with 12 GB of memory or more: about 700 MB of memory and 650 MB of disk. Smaller PCs use Whisper alone, as before.
 - On an i5-13450HX: 0.2 s when Parakeet is sure, 1.6 to 3 s otherwise (Whisper alone: 1.5 s).
 - **Crash found:** ctranslate2's `align` with 12 texts and 8 threads ends the program with a stack overflow. The older second look could send up to 9. Both now send 2 at a time.
+- **Older processors:** without VNNI, int8 Parakeet adds up wrongly: "Yeah." for every request on some of GitHub's PCs, a wrong test sentence on 3 of the first 8 checked. `session.x64quantprecision` fixes it (0.14 s slower), and Parakeet is only used if it writes `agent/parakeet_check.wav` down correctly.
+- **"Hey Bolt" taken for a name:** in fast speech Parakeet wrote "Habold paused the music". Its spelling of "Hey Bolt" no longer counts, and versions that start like a request get a bonus (chosen on 382 practice clips).
+
+Hard test, same 1,800 requests (run 7 Whisper alone, run 9 first version, run 10 as shipped):
+
+| Heard right | Run 7 | Run 9 | Run 10 |
+|---|---|---|---|
+| All conditions | 82.1% | 82.1% | 84.4% |
+| Normal voice | 96% | 97% | 97% |
+| Very fast | 94% | 83% | 96% |
+| Loud fan or traffic | 63% | 71% | 70% |
+| Other people talking | 30% | 34% | 33% |
+| Wakes, all conditions | 94.9% | 94.6% | 94.0% |
+
+Run 10 got 119 requests newly right and 77 newly wrong, and had no false wakes in 22.7 hours. "What time is it" ("But I miss it") and Hyderabad ("Hyder about") are the clearest new mistakes: Whisper alone got them right more often.
