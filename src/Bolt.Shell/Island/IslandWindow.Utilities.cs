@@ -40,16 +40,6 @@ public sealed partial class IslandWindow
         return null;
     }
 
-    /// <summary>The clock card, with a button per utility that's on.</summary>
-    IslandContent Home(IslandContent c)
-    {
-        if (c.Id != IslandStateId.Clock) return c;
-        var st = _settings.Current;
-        int mask = (st.UtilTimer ? 1 : 0) | (st.UtilStopwatch ? 2 : 0) | (st.UtilNotes ? 4 : 0) | (st.UtilClipboard ? 8 : 0)
-            | (st.UtilMonitor ? 16 : 0) | (st.UtilLauncher ? 32 : 0);
-        return mask == 0 ? c : c with { Variant = mask, ExpandedH = 124 };
-    }
-
     (float X, float Y, float W, float H) CardBox(double h)
     {
         var d = IslandSpec.Dims(ShapeKind.Expanded, h, _settings.Current.Placement, false, false);
@@ -109,8 +99,7 @@ public sealed partial class IslandWindow
         if (!s.UtilNotes) _editor?.Close();
         ArmUtil();
         if (first) return;
-        if (_content.Id == IslandStateId.Clock) { _content = Home(IslandContent.For(IslandStateId.Clock, DateTime.Now)); Push(); }
-        else if (_content.Id is >= IslandStateId.TimerSetup and <= IslandStateId.ShelfCompact or IslandStateId.Shelf || _content.Util is not null) ShowRest();
+        if (_content.Id is >= IslandStateId.TimerSetup and <= IslandStateId.ShelfCompact or IslandStateId.Shelf || _content.Util is not null) ShowRest();
     }
 
     // ------------------------------------------------------------------ system monitor
@@ -360,30 +349,6 @@ public sealed partial class IslandWindow
         int step = delta / 120; if (step == 0) step = Math.Sign(delta);   // one minute per notch
         _setupMin = Math.Clamp(_setupMin + step, 1, 180);
         _content = IslandContent.ForTimerSetup(_setupMin); Push();
-    }
-
-    /// <summary>Clock card: its utility buttons. False = not on a button.</summary>
-    bool ClickHome(float x, float y)
-    {
-        var tools = ContentPainter.HomeTools(_content.Variant);
-        if (tools.Count == 0) return false;
-        var (bx, by, bw, bh) = CardBox(_content.ExpandedH);
-        var btn = UtilRects.HomeButtons(bx, by, bw, bh, tools.Count);
-        for (int i = 0; i < tools.Count; i++)
-        {
-            if (!Hit(btn[i], x, y)) continue;
-            switch (tools[i].Item1)
-            {
-                case IconId.Timer: OpenTimerSetup(); break;
-                case IconId.Stopwatch: OpenStopwatch(); break;
-                case IconId.Note: ShowNotes(); break;
-                case IconId.Gauge: ShowMonitor(); break;
-                case IconId.Grid: ShowLauncher(); break;
-                default: ShowClipboard(); break;
-            }
-            return true;
-        }
-        return false;
     }
 
     void ClickUtil(float x, float y)

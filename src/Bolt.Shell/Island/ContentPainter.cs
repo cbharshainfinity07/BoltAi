@@ -92,18 +92,6 @@ internal readonly record struct UtilRects(Box Ring, Box Time, Box Label, Box Chi
         for (int i = 0; i < n; i++) r[i] = new Box(x0 + i * (sw + gap), y + pad + 36, sw, 60);
         return r;
     }
-
-    /// <summary>Buttons along the bottom of the clock card (one per utility that's on).</summary>
-    public static Box[] HomeButtons(float x, float y, float w, float h, int n)
-    {
-        const float pad = (float)IslandSpec.Padding;
-        float gap = n <= 2 ? 10 : n <= 4 ? 14 : 10;
-        float bw = n <= 2 ? 112 : Math.Min(64, (w - 2 * (pad + 6) - (n - 1) * gap) / n);   // three or more: icon-only buttons
-        float total = n * bw + (n - 1) * gap, x0 = x + (w - total) / 2;
-        var r = new Box[n];
-        for (int i = 0; i < n; i++) r[i] = new Box(x0 + i * (bw + gap), y + h - pad - 32, bw, 32);
-        return r;
-    }
 }
 
 /// <summary>Where the expanded media player's parts sit. Shared by layout (drawing) and the window (clicks).</summary>
@@ -231,22 +219,10 @@ internal sealed class ContentPainter : IDisposable
         {
             case IslandStateId.Clock:
             {
-                // with utilities on, the clock sits in the top 84 pt and their buttons along the bottom
-                var tools = HomeTools(c.Variant);
-                float th = tools.Count > 0 ? 84 : h;
+                const float th = 84;
                 list.Add(Text("time", c.Line1, TextStyle.Time, Tone.White, x + pad + 6, y, w / 2, th, TextAlignment.Leading, 0));
                 list.Add(Text("weekday", c.Line2, TextStyle.Body, Tone.Grey, x + w / 2, y + th / 2 - 22, w / 2 - pad - 6, 20, TextAlignment.Trailing, 1));
                 list.Add(Text("date", c.Line3, TextStyle.Title, Tone.White, x + w / 2, y + th / 2 - 2, w / 2 - pad - 6, 22, TextAlignment.Trailing, 2));
-                var btn = UtilRects.HomeButtons(x, y, w, h, tools.Count);
-                for (int i = 0; i < tools.Count; i++)
-                {
-                    var (icon, name) = tools[i]; var b = btn[i];
-                    list.Add(new Elem($"home{i}", ElemKind.ChipBg, b, 3 + i, Enter.Bounce, Tone: Tone.Track));
-                    bool label = tools.Count <= 2;
-                    var ib = label ? new Box(b.X + 12, b.Y + 6, 20, 20) : new Box(b.Center.X - 10, b.Y + 6, 20, 20);
-                    list.Add(new Elem($"homei{i}", ElemKind.Icon, ib, 3 + i, Enter.Bounce, Tone: Tone.Amber, Icon: icon));
-                    if (label) list.Add(Text($"homet{i}", name, TextStyle.Body, Tone.White, b.X + 38, b.Y, b.W - 44, b.H, TextAlignment.Leading, 3 + i));
-                }
                 break;
             }
             case IslandStateId.TimerSetup:
@@ -508,19 +484,6 @@ internal sealed class ContentPainter : IDisposable
             if (o.IsDefault)
                 list.Add(new Elem($"ocheck{i}", ElemKind.Icon, new Box(b.X + b.W - 28, b.Y + 5, 18, 18), 1 + i, Enter.Bounce, Tone: Tone.Blue, Icon: IconId.Check));
         }
-    }
-
-    /// <summary>Utilities shown on the clock card, from its Variant bit mask (1 = timer, 2 = stopwatch).</summary>
-    internal static List<(IconId, string)> HomeTools(int mask)
-    {
-        var t = new List<(IconId, string)>();
-        if ((mask & 1) != 0) t.Add((IconId.Timer, "Timer"));
-        if ((mask & 2) != 0) t.Add((IconId.Stopwatch, "Stopwatch"));
-        if ((mask & 4) != 0) t.Add((IconId.Note, "Notes"));
-        if ((mask & 8) != 0) t.Add((IconId.Clipboard, "Clipboard"));
-        if ((mask & 16) != 0) t.Add((IconId.Gauge, "System"));
-        if ((mask & 32) != 0) t.Add((IconId.Grid, "Apps"));
-        return t;
     }
 
     /// <summary>Compact timer: progress ring on the left, time left on the right (orange, like Apple's).</summary>

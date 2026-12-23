@@ -120,7 +120,7 @@ public sealed partial class IslandWindow : IDisposable
             else ShowRest();
         };
         _clockTimer = new DispatcherTimer();
-        _clockTimer.Tick += (_, _) => { if (_content.Id == IslandStateId.Clock) { _content = Home(IslandContent.For(IslandStateId.Clock, DateTime.Now)); Push(); ArmClock(); } };
+        _clockTimer.Tick += (_, _) => { if (_content.Id == IslandStateId.Clock) { _content = IslandContent.For(IslandStateId.Clock, DateTime.Now); Push(); ArmClock(); } };
 
         settings.Changed += _ => { _collapseTimer.Interval = TimeSpan.FromSeconds(settings.Current.CollapseDelaySeconds); UpdateAppBar(); Push(); };
         UpdateAppBar();
@@ -134,7 +134,7 @@ public sealed partial class IslandWindow : IDisposable
     public void Show(IslandStateId id)
     {
         _eventTs = 0; _expireOnLeave = false; _activityTimer.Stop();
-        _content = Home(IslandContent.For(id, DateTime.Now));
+        _content = IslandContent.For(id, DateTime.Now);
         if (id == IslandStateId.Clock) ArmClock(); else _clockTimer.Stop();
         Push();
         StateChanged?.Invoke(id);
@@ -580,7 +580,7 @@ public sealed partial class IslandWindow : IDisposable
                                 else MediaRequested?.Invoke(MediaAction.SwapSecond, 0);   // the bubble: swap the two players
                                 break;
                             case IslandStateId.Clock:
-                                if (!ClickHome(mx, my)) ShowRest();
+                                ShowRest();
                                 break;
                             case IslandStateId.TimerCompact or IslandStateId.StopwatchCompact:
                                 OpenUtil();
