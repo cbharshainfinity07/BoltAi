@@ -186,7 +186,7 @@ public static class OwnAnswers
     static string? Battery(string s)
     {
         bool charging = Rx(@"^is (my |the |this )?(laptop|pc|computer|battery|it) (charging|plugged in)$").IsMatch(s);
-        if (!charging && !Rx(@"^(how much|how many percent|what's|what is|what|check|show)( is| of)?( me)?( the| my)?( laptop's| laptop| pc's)? ?(battery|charge)( level| percentage| percent| status)?( is| do i have| have i got)?( left| remaining| at)?$|^battery( level| percentage| status| left)?$").IsMatch(s)) return null;
+        if (!charging && !Rx(@"^(how much|how many percent|how's|how is|what's|what is|what|check|show)( is| of)?( me)?( the| my)?( laptop's| laptop| pc's)? ?(battery|charge)( level| percentage| percent| status)?( is| do i have| have i got)?( left| remaining| at)?$|^battery( level| percentage| status| left)?$").IsMatch(s)) return null;
         try
         {
             if (PowerManager.BatteryStatus == BatteryStatus.NotPresent) return "This PC has no battery";
@@ -238,6 +238,7 @@ public static class OwnAnswers
         }
         if (Rx(@"^(thanks|thank you|thank u|thanks a lot|thank you so much|thank you very much|thanks bolt|thank you bolt|many thanks)$").IsMatch(s)) return "You're welcome";
         if (Rx(@"^(good (morning|afternoon|evening|night))( bolt)?$").Match(s) is { Success: true } g) return char.ToUpperInvariant(g.Groups[1].Value[0]) + g.Groups[1].Value[1..];
+        if (Rx(@"^(hello|hi|hey|hi there|hello there|are you there|you there|can you hear me|do you hear me|test|testing)( bolt)?$").IsMatch(s)) return "I'm here";
         if (Rx(@"^(how are you|how are you doing|how's it going|how is it going|what's up)( today)?$").IsMatch(s)) return "All good, and ready to help";
         if (Rx(@"^(what can you do|what do you do|how can you help( me)?|what can i (say|ask)( you)?|help( me)?)$").IsMatch(s))
             return "I open apps, files and websites, arrange windows, change settings, play music, set timers and reminders, and watch for things. Try: remind me at 5 to call mom";

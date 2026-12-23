@@ -93,7 +93,8 @@ public static partial class VoiceCommands
 
         // open a file: "open my resume pdf", "open the budget excel sheet", "open the file called notes"
         var of = Rx(@"^open( up)?( (my|the|that|a))? (?<rest>.+)$").Match(s);
-        if (of.Success && FileWords(of.Groups["rest"].Value) is { Cue: true } fo && fo.Name.Length > 0)
+        if (of.Success && FileWords(of.Groups["rest"].Value) is { Cue: true } fo && fo.Name.Length > 0
+            && !Rx(@"\b(and|then) (take|open|close|play|write|type|search|find|show|send|read|make|print|tell|delete|move|copy|save|start|turn|click)\b").IsMatch(s))
             return Call("open_file", ("name", fo.Name), ("kind", fo.Kind));
 
         // switch to an open app ("switch to chrome", "go back to word"); "go to X" for sites was handled before

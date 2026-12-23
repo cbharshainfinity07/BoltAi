@@ -126,6 +126,9 @@ public static partial class VoiceCommands
         if (OwnRequests.For(raw, DateTime.Now) is { } own) return new(VoiceIntentKind.Tool, Call: own);   // alarms, reminders, weather, clocks
         if (IsWatchRequest(raw)) return new(VoiceIntentKind.Unknown, Arg: raw.Trim());   // Bolt Watch: the AI sets it up, nothing runs now
 
+        if (Everyday(s) is { } plain) return plain;
+        if (SeveralApps(s)) return new(VoiceIntentKind.Unknown, Arg: raw.Trim());   // "open word and excel": two steps, not one file
+
         // timer / stopwatch
         if (Rx(@"\b(cancel|stop|end|clear) (the )?timer\b").IsMatch(s)) return new(VoiceIntentKind.StopTimer);
         if (Rx(@"^(pause|hold) (the |my )?timer$").IsMatch(s)) return new(VoiceIntentKind.PauseTimer);
@@ -203,7 +206,7 @@ public static partial class VoiceCommands
         if (Rx(@"\b(show|open)( me)? (my |the )?(shelf|file shelf)\b").IsMatch(s)) return new(VoiceIntentKind.ShowShelf);
 
         // notes
-        var note = Rx(@"^(take a note|make a note|note|write down|remember)( that| to)?[,:]?\s+(.+)$").Match(s);
+        var note = Rx(@"^(take a note|make a note|note|write down|remember)( to (?:self|myself))?(?: that| to)?[,:]?\s+(.+)$").Match(s);
         if (note.Success) return new(VoiceIntentKind.Note, Arg: Tidy(raw, note.Groups[3].Value));
 
         if (Rx(@"\b(take|grab) a screenshot\b|^screenshot$|\bscreen ?shot\b|\bsnip\b").IsMatch(s)) return new(VoiceIntentKind.Screenshot);
@@ -410,7 +413,7 @@ public static partial class VoiceCommands
         var parts = Rx(@"\s*(?:,\s*)?\b(?:and then|and after that|after that|then|and also|and)\b\s*")
             .Split(raw.Trim().TrimEnd('.', '!', '?'))
             .Select(p => p.Trim(' ', ',', '.')).Where(p => p.Length > 0).ToList();
-        return parts.Count is >= 2 and <= 5 ? parts : [raw];
+        return parts.Count is >= 2 and <= 5 ? SameVerb(parts) : [raw];
     }
 
     static string Squash(string s) => Rx(@"[^a-z0-9]").Replace(s.ToLowerInvariant(), "");
