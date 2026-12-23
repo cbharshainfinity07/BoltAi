@@ -28,6 +28,7 @@ public sealed partial class IslandWindow
     public string VoiceHotkeyText => _hotkey ? _hotkeyText : "";
     DispatcherTimer? _aiEnd;
     string _doneTitle = "", _doneDetail = "";
+    long _askedAt;                      // when the question appeared: a click in the first moment isn't an answer
     TaskCompletionSource<bool>? _ask;   // a risky action waiting for "yes" / "no" (M3): the amber card is up
     int _askTries;                      // unclear answers heard so far (one more listen, then it counts as no)
     bool _devSession;                   // this session's words came from voice-test.txt, not the microphone
@@ -860,6 +861,7 @@ public sealed partial class IslandWindow
         if (!_ai) return Task.FromResult(false);
         var tcs = _ask = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
         _askTries = 0;
+        _askedAt = Environment.TickCount64;
         // Bolt Watch: the user already said yes to this shut down / restart / sleep when making the watch. Now it
         // counts down instead: it goes ahead after 30 s unless they say stop or click Cancel.
         bool countdown = _askCountdown = _watchPowerOk && PowerQuestion.IsMatch(question);
@@ -948,6 +950,11 @@ public sealed partial class IslandWindow
                 var r = AiRects.For(cx, cy, cw, ch);
                 if (Hit(r.Allow, x, y) && _ask is { } yes)
                 {
+                    if (Environment.TickCount64 - _askedAt < 800)   // the card just appeared under the mouse: that click was for something else
+                    {
+                        Log.Information("Voice: a click right as the question appeared, not taken as yes");
+                        return;
+                    }
                     _ask = null;
                     Log.Information("Voice: answered with a click → yes");
                     _agent?.Cancel();   // stop listening for the spoken answer

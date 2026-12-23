@@ -55,7 +55,8 @@ def encode(model, mel):
     x = nn.functional.gelu(e.conv2(nn.functional.gelu(e.conv1(mel)))).permute(0, 2, 1)
     x = x + e.embed_positions.weight[: x.shape[1]]
     for layer in e.layers:
-        x = layer(x, None, None)[0]
+        x = layer(x, attention_mask=None, layer_head_mask=None)
+        x = x[0] if isinstance(x, tuple) else x
     return e.layer_norm(x)
 
 
