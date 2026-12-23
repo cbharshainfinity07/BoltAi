@@ -42,11 +42,13 @@ jobs:
       - env:
           WAY: ${{ matrix.way }}
           MINUTES: ${{ inputs.minutes }}
+          LOCALAPPDATA: /tmp
         run: |
           read -r seed rate <<< "$WAY"
           python -I -u tests/voice/teach.py learn sounds results "$seed" "$MINUTES" "$rate"
           rm -rf results/before
-      - uses: actions/upload-artifact@v7
+      - if: always()
+        uses: actions/upload-artifact@v7
         with:
           name: learned-${{ strategy.job-index }}
           path: results
