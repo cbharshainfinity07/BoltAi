@@ -1019,3 +1019,22 @@ Also: Calculator's window was never noticed (22 of 22 times: Windows only takes 
 **262 everyday sentences, looking for wrong actions.** "Exit full screen" tried to close an app, "open word and excel" and "open the camera and take a photo" looked for a file, "delete the last screenshot" looked for one called "last", "make the text bigger" maximised a window. Fixed in `VoiceCommands.Everyday.cs`, together with sentences that needed the AI for nothing ("turn up the volume", "stop playing", "half volume", "select all"). 82 of the 262 still go to the AI; none does something else than what was asked.
 
 **Exam 15** (the same recordings as exam 14, with both moments checked and the first listener's mark at 0.2). Ordinary laptop: 7 requests more right, 5 fewer (could be chance, p=0.77), 0 false wakes in 22.7 h. The closest any talk came was -13.5; the mark is -11. Small laptop: also 0 in 22.7 h, woke 93.2% and right 82.9% over all 12 conditions. Ordinary laptop over all 12: woke 93.9%, right 87.3%; in the 9 conditions without other people or loud noise, 99% right.
+
+**Exam 16** (1055bb5, with `_meant_for_me`): the same as exam 15, and 0 false wakes in 22.7 h of reading aloud.
+
+**Teaching the speech model** (`tests/voice/teach.py`, `.github/workflows/teach.yml`, on GitHub's free PCs). Whisper small.en learned from requests read by other voices, in rooms, noise and crowds. Four of the six models that differ only in chance and speed were joined or tried alone; the best is "way 4". The same exam, right answers before -> after, all 12 conditions:
+
+| | before | taught |
+|---|---|---|
+| ordinary laptop (two models) | 87.3% | 90.3% |
+| small laptop (Whisper alone) | 82.9% | 88.7% |
+| small, noise | 55% | 72% |
+| small, people talking | 35% | 61% |
+
+The calm conditions stayed the same. It is not in Bolt yet: a longer training is still running, and its speed on a slow laptop isn't measured.
+
+**It makes things up.** On 50 sentences that aren't in the exam, with other voices (`tests/voice/pick_test.py`, 1,600 clips), the taught model wrote a request it knows ("pause the video") for words it couldn't hear, 10 times out of 10 wrongly, and Bolt would have done it. Now Parakeet must have heard something like it, or Bolt says that it didn't catch it. The two models are also weighed anew: 1,174 -> 1,220 right on these clips, 1,212 if each condition is judged by a rule chosen on the others.
+
+**People chatting are harder than people reading.** The exam's 22.7 h without a false wake are audiobooks. In 18.7 h of recorded meetings (AMI, four people around one microphone, CC BY 4.0; `tests/voice/check_test.py`) Bolt woke 9 times by mistake, about once every two hours. In 69 h of other meetings it was 35 times. Those sounds (`tests/voice/mine_talk.py`) are now used to teach the second ear; the 18.7 h stay a test only. The taught speech model can't do the check: it only ever learned from sounds with "Hey Bolt" in them, and hears it everywhere.
+
+**The clock card has no buttons any more**, only the time and the date. Timer, stopwatch, notes, clipboard, system monitor and apps open from the tray menu or by voice.
