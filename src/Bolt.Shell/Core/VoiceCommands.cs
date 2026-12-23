@@ -224,7 +224,7 @@ public static partial class VoiceCommands
         if (open.Success && Rx(@"\b(and|then|after that|work out|calculate|tell me|type|press|click|search|play|write|find)\b").IsMatch(open.Groups[3].Value))
             return new(VoiceIntentKind.Unknown, Arg: raw.Trim());
         if (open.Success) return new(VoiceIntentKind.OpenApp, Arg: open.Groups[3].Value);
-        var close = Rx(@"^(close|quit|exit)\s+(the )?(.+?)( app)?$").Match(s);
+        var close = Rx(@"^(close|quit|exit)\s+(the |my |your )?(.+?)( app)?$").Match(s);
         if (close.Success) return Call("close_app", ("app", close.Groups[3].Value));   // asks first (M3)
 
         return new(VoiceIntentKind.Unknown, Arg: raw.Trim());

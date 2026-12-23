@@ -116,6 +116,8 @@ SMALL_SLIPS = [(re.compile(a, re.I), b) for a, b in (
     (r"\b(?:no|note|not) pad\b", "Notepad"),
     (r"\b(?:twitch|stitch|pitch|which) to (dark|light) mode\b", r"switch to \1 mode"),
     (r"\bopen (?:i|i |eye |the i )downloads\b", "open my downloads"),
+    (r"^\W*(?:we|re|he|she) ?named (the|my) (.+? to )", r"rename \1 \2"),            # "We named the report file to final report"
+    (r"^\W*(?:watch|was|what|once|wants) the (weather|forecast|temperature)\b", r"what's the \1"),
 )]
 
 
