@@ -13,12 +13,17 @@ on:
         description: A JSON list of "seed learning-rate"
         default: '["1 3e-4", "2 3e-4", "3 3e-4", "4 1e-3"]'
 
+      join:
+        description: Instead of learning, average what this run learned, as "run-id 0 1 2"
+        default: ""
+
 permissions:
   contents: read
   actions: read
 
 jobs:
   learn:
+    if: inputs.join == ''
     name: ${{ matrix.way }}
     runs-on: ubuntu-latest
     timeout-minutes: 330
@@ -51,4 +56,37 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: learned-${{ strategy.job-index }}
+          path: results
+
+  join:
+    if: inputs.join != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - run: |
+          pip install torch==2.5.1 --index-url https://download.pytorch.org/whl/cpu
+          sudo apt-get update -q && sudo apt-get install -yq libportaudio2
+          pip install faster-whisper==1.2.1 transformers==4.56.2 "huggingface_hub<1" "numpy<2.3" scipy soundfile sounddevice onnxruntime
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          SOUNDS: ${{ inputs.sounds }}
+        run: gh run download "$SOUNDS" -R "$GITHUB_REPOSITORY" -D sounds -p "teach-*"
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          JOIN: ${{ inputs.join }}
+          LOCALAPPDATA: /tmp
+        run: |
+          read -r run parts <<< "$JOIN"
+          files=()
+          for p in $parts; do gh run download "$run" -R "$GITHUB_REPOSITORY" -D "learned/$p" -n "learned-$p"; files+=("learned/$p/learned.pt"); done
+          python -I -u tests/voice/teach.py join sounds results "${files[@]}"
+          rm -rf results/before
+      - if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: joined
           path: results

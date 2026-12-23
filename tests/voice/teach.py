@@ -149,6 +149,8 @@ def to_bolt(model, layers, out):
 
 
 def check(sounds, models):
+    import types
+    sys.modules["sounddevice"] = types.ModuleType("sounddevice")               # GitHub's PCs have no sound card, and nothing is played
     from faster_whisper import WhisperModel
     from run_voice_tests import heard_score
     from bolt_agent import without_wake
