@@ -35,6 +35,10 @@ VAD_FRAMES = 12                   # the voice detector looks at the last 0.96 s,
 QUIET_S = 0.7                     # this much silence means the user has finished
 NOISY_DB = 28.0                   # "Hey Bolt" less than this much louder than the room: follow the user's voice (follow.py)
 NOISY_QUIET_S = 0.65              # the same in a noisy room, where only the user's own voice counts
+SAME_VOICE = 0.25                 # how sure the follower must be that it's still the user (0.3 cut off 11% of sentences early, this 7%)
+KEEP_AFTER = 3                    # frames kept after the user's last word
+# what the speech models write for a scrap of sound; nobody says "Hey Bolt" and then only this
+SCRAP = re.compile(r"(yeah|yes|okay|ok|thank you|thanks|hm+|m|oh|no|you|bye|so|and|uh|um|right|well|hello|hey|hi|i|a|the)?[ .!?,]*", re.I)
 
 
 def _make_chime() -> np.ndarray:
@@ -315,7 +319,7 @@ class Agent:
             talking = self._is_speech(heard)
             if follow and talking:
                 if len(heard) % (self.waker.every if self.waker else 1) == 0:             # on a slow PC, not for every frame
-                    same = follow.talking(np.concatenate(heard[-25:])) >= 0.3
+                    same = follow.talking(np.concatenate(heard[-25:])) >= SAME_VOICE
                 talking = same
             send(t="level", v=round(min(1.0, rms * 12), 3) if talking else 0.0)
             if talking:
@@ -346,12 +350,16 @@ class Agent:
         send(t="state", s="understanding")
         t0 = time.perf_counter()
         if follow and speech:
-            audio = audio[: end + 3]                   # others may still be talking
+            audio = audio[: end + KEEP_AFTER]                   # others may still be talking
         pcm = np.concatenate(audio)
         try:
             text = self.transcribe(pcm)
             if has_wake:
                 text = without_wake(text)
+            if follow and SCRAP.fullmatch(text.strip()):
+                # it lost the user's voice. Not a second try with the whole recording: that wrote down what somebody else said (2026-12-23)
+                log(f"only {text!r} from {len(audio) * dt:.1f}s in a noisy room: not heard")
+                text = ""
             text = self.known_command(pcm, text)
         except Exception as e:  # noqa: BLE001
             send(t="error", msg=f"speech to text failed: {e}")

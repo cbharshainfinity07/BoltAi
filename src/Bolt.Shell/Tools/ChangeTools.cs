@@ -129,6 +129,10 @@ public static class ChangeTools
         if (hits.Count == 0 && what != "file" && kind.Length == 0) hits = await FileIndex.SearchAsync(words, folders: true, top: 5, under: under);
         hits = hits.Where(h => File.Exists(h.Path) || Directory.Exists(h.Path)).ToList();   // the index can lag behind a change
         hits = Plausible(hits, words);
+        // the AI had to guess "file" or "folder" and guessed wrong ("rename tough mango to tough guava", 2026-12-23)
+        if (hits.Count == 0 && what.Length > 0 && kind.Length == 0)
+            hits = Plausible((await FileIndex.SearchAsync(words, folders: what == "file", top: 5, under: under))
+                .Where(h => File.Exists(h.Path) || Directory.Exists(h.Path)).ToList(), words);
         if (hits.Count == 0) return (null, ToolResult.Fail($"Nothing called “{words}”", "Not found in your folders (Windows Search)"));
         if (hits.Count > 1 && hits[0].Score <= hits[1].Score)
         {
@@ -352,6 +356,8 @@ public static class ChangeTools
                 var w = WindowTools.Find(c.Arg("app"));
                 return w is null ? [] : WindowTools.Windows().Where(x => x.Exe.Equals(w.Exe, StringComparison.OrdinalIgnoreCase)).ToList();
             });
+            if (wins.Count == 0 && Regex.IsMatch(c.Arg("app"), @"^(all|every)\b|\b(apps|windows|everything)$", RegexOptions.IgnoreCase))
+                return (ToolResult.Fail("I close one app at a time", "Say its name, like “close Notepad”"), null);
             if (wins.Count == 0) return (ToolResult.Fail($"{Cap(c.Arg("app"))} isn't open", "No window with that name"), null);
             string app = wins[0].App;
             return (null, new Prepared($"Close {app}?", wins.Count == 1 ? "It may ask you to save first" : $"{wins.Count} windows — they may ask you to save first", async () =>

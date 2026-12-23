@@ -256,6 +256,27 @@ public sealed partial class IslandWindow
     bool _followUp;   // Bolt's answer was a question: the next thing heard is the reply to it
 
     FileSystemWatcher? _devWatch;
+    // The last few finished requests, for "and tomorrow?" or "close it" said soon after. Kept in memory only, for three minutes, and
+    // only sent along when the new request sounds like a follow-up. Notes, typed text and things to remember are never kept here.
+    readonly List<(DateTime At, string User, string Bolt)> _recent = [];
+    static readonly Regex KeepOut = new(@"\b(note|notes|type|write|remember|password|clipboard|copied)\b", RegexOptions.IgnoreCase);
+    string _said = "";    // the whole answer, for _recent
+
+    List<(string User, string Bolt)> Recent()
+    {
+        _recent.RemoveAll(r => DateTime.UtcNow - r.At > TimeSpan.FromMinutes(3));
+        return [.. _recent.Select(r => (r.User, r.Bolt))];
+    }
+
+    void KeepRecent(string title, string detail)
+    {
+        var turns = _talk.Count > 0 ? [.. _talk] : new List<(string User, string Bolt)> { (_heard, _said.Length > 0 ? _said : $"{title}. {detail}".Trim()) };
+        foreach (var (user, bolt) in turns)
+            if (user.Length > 0 && !KeepOut.IsMatch(user) && !Private.IsMatch(user)) _recent.Add((DateTime.UtcNow, user, Clip(bolt, 300)));
+        while (_recent.Count > 3) _recent.RemoveAt(0);
+        _said = "";
+    }
+
     string _heard = "";   // what was heard, for the action log
     int _session;     // bumped per session: an awaited step checks it so a cancelled session does nothing more
 
@@ -292,12 +313,14 @@ public sealed partial class IslandWindow
 
         // "open chrome and go to my youtube profile": run as steps, but only if every part is understood
         // (so "search rock and roll" is not cut in two). Parts the patterns don't know go to the meaning matcher.
-        var whole = VoiceCommands.Parse(text);
+        if (VoiceCommands.OwnAnswer(text) is { } own) { Reply(own, "", own + "."); return; }
+        bool back = VoiceCommands.PointsBack(text) && Recent().Count > 0;   // "close it", right after "open calculator"
+        var whole = back ? new VoiceIntent(VoiceIntentKind.Unknown, Arg: text) : VoiceCommands.Parse(text);
         // "search rock and roll on youtube" is one search; "when I say lights down, set brightness to 30 and switch to dark
         // mode" is one shortcut (split, it saved half and ran the other half, 2026-12-09); so is "remember …"
         var parts = (whole is { Kind: VoiceIntentKind.OpenUrl, Arg: var u } && Regex.IsMatch(u, "search"))
                     || whole.Call?.Name is "add_shortcut" or "remember" or "type_text"
-                    || VoiceCommands.NeedsThought(text)
+                    || back || VoiceCommands.NeedsThought(text)
                     || VoiceCommands.IsWatchRequest(text)   // "when X opens, restart the PC" must never run as two steps
             ? [text] : VoiceCommands.SplitChain(text);
         var texts = parts.Count > 1 ? [.. parts, text] : new List<string> { text };
@@ -314,7 +337,7 @@ public sealed partial class IslandWindow
                 Run(intents[^1], text);
         }
         // a watch sentence goes straight to the AI: the meaning matcher could read "when X opens, restart the PC" as "restart the PC"
-        if (ask.Count == 0 || _agent is not { Ready: true } || VoiceCommands.IsWatchRequest(text) || VoiceCommands.NeedsThought(text) || VoiceCommands.OtherTime(text)) { Go(); return; }
+        if (ask.Count == 0 || _agent is not { Ready: true } || VoiceCommands.IsWatchRequest(text) || VoiceCommands.NeedsThought(text) || VoiceCommands.OtherTime(text) || back) { Go(); return; }
         _agent.Match([.. ask.Select(k => texts[k])], found =>
         {
             for (int j = 0; j < ask.Count; j++)
@@ -400,7 +423,7 @@ public sealed partial class IslandWindow
         {
             r = await new Planner(_settings.Current.AiModel).RunAsync(heard, ctx, QuickAsync,
                 (n, call) => _ui.Invoke(() => { if (live()) ShowAi(IslandStateId.AiExecuting, n > 1 ? $"Step {n} · {DescribeCall(call)}" : DescribeCall(call)); }),
-                cts.Token, [.. _talk]);
+                cts.Token, [.. _talk], VoiceCommands.IsFollowUp(heard) ? Recent() : null);
         }
         catch (OperationCanceledException) { return; }
         catch (Exception ex)
@@ -978,7 +1001,7 @@ public sealed partial class IslandWindow
                 EndVoice();
                 return;
             default:
-                CancelVoice("click");
+                CancelVoice($"click, {Environment.TickCount64 - _hoverAt} ms after the pointer came");
                 return;
         }
     }
@@ -995,7 +1018,7 @@ public sealed partial class IslandWindow
     /// <summary>Speak the answer (if replies are on), then the green tick.</summary>
     void Reply(string title, string detail, string speech)
     {
-        _doneTitle = title; _doneDetail = detail;
+        _doneTitle = title; _doneDetail = detail; _said = speech;
         if (_settings.Current.VoiceReplies && _agent?.Ready == true)
         {
             ShowAi(IslandStateId.AiSpeaking, title, detail);
@@ -1008,6 +1031,7 @@ public sealed partial class IslandWindow
     void Done(string title, string detail = "")
     {
         Log.Information("Voice: done — {Title} ({Ms} ms from start)", title, _aiClock.ElapsedMilliseconds);
+        KeepRecent(title, detail);
         ShowAi(IslandStateId.AiDone, title, detail);
         EndAfter(1.8);
     }

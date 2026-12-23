@@ -38,6 +38,19 @@ public static partial class VoiceCommands
         ["half"] = -1,
     };
 
+    /// <summary>"Close it", "delete that one": what "it" is, only the request before can tell.</summary>
+    public static bool PointsBack(string raw) =>
+        Rx(@"^(now |then |and |please |ok )*(close|open|minimi[sz]e|maximi[sz]e|restore|delete|rename|move|copy|put|restart|find|show me)\s+(it|that|them|those|that one|the other one|the same)\b").IsMatch(Normalise(raw));
+
+    /// <summary>A request that leans on the one before: "and tomorrow?", "what about Mumbai", "make it 40", or just a word or two.</summary>
+    public static bool IsFollowUp(string raw)
+    {
+        string s = Normalise(raw);
+        return PointsBack(raw) || s.Split(' ').Length <= 3
+            || Rx(@"^(and|also|what about|how about|now|then|but|no|nope|yes|same|again|why|really|are you sure|what else|the other)\b").IsMatch(s)
+            || s.Split(' ').Length <= 8 && Rx(@"\b(it|that|them|there|those|these|he|she|they|his|her|its|their|instead|again|too|as well|the same)\b").IsMatch(s);
+    }
+
     /// <summary>The time or date somewhere else or on another day: "what time is it in New York", "what's the date tomorrow".</summary>
     public static bool OtherTime(string raw)
     {
@@ -61,6 +74,27 @@ public static partial class VoiceCommands
             || Rx(@"(,|\.|\band|\bbut)\s+(please )?(don't|do not|dont)\b").IsMatch(s)
             || Rx(@"\w[,.;?!]+\s*(actually|no|nope|wait|sorry|never ?mind|forget it|scratch that)\b").IsMatch(s)
             || Rx(@"\w\W+(no wait|wait no|actually no|actually never ?mind|i mean|i meant|scratch that|on second thoughts?)\b").IsMatch(s);
+    }
+
+    /// <summary>
+    /// What Bolt answers by itself, with nothing done and nothing sent to the AI: a plain "don't mute my laptop" (the AI once tried to
+    /// set the volume, 2026-12-23), and how long the timer has left. Null for anything else.
+    /// </summary>
+    public static string? OwnAnswer(string raw)
+    {
+        string s = Rx(@"^\W*((hey|hi|okay|ok) )?(bolt\W+)?((please|no|whatever you do)\W+)*").Replace(raw.ToLowerInvariant().Replace('’', '\''), "").TrimEnd('.', '!', '?', ' ');
+        if (Rx(@"^(don't|do not|dont|never) (you )?(dare )?(ever )?(open|close|delete|remove|shut|restart|reboot|cancel|stop|mute|unmute|play|pause|send|change|set|move|rename|turn|switch|log|lock|empty|start|touch|do)\b").IsMatch(s)
+            && !Rx(@"[,.;]|\b(but|and|instead|until|till|unless|if|when|after|before|just|only|let)\b").IsMatch(s))
+            return "OK, I won't";
+        if (Rx(@"\btimer\b").IsMatch(s) && Rx(@"^(how (much|long|many)\b.*\b(left|remaining|remain|to go|more|longer|until|till)\b|how long (is|does|until|till)\b|(what's|is there|what is) .*\b(left|remaining)\b|when (does|will|is) )").IsMatch(s))
+        {
+            if (CountdownTimer.Latest is not { Active: true } t) return "No timer is running";
+            var left = t.Remaining;
+            var parts = new[] { (left.Days * 24 + left.Hours, "hour"), (left.Minutes, "minute"), (left.TotalHours >= 1 ? 0 : left.Seconds, "second") }
+                .Where(x => x.Item1 > 0).Select(x => $"{x.Item1} {x.Item2}{(x.Item1 == 1 ? "" : "s")}").ToList();
+            return parts.Count == 0 ? "The timer is just finishing" : $"{string.Join(" ", parts)} left{(t.State == TimerState.Paused ? ", and it's paused" : "")}";
+        }
+        return null;
     }
 
     public static VoiceIntent Parse(string raw)

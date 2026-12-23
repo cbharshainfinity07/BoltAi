@@ -1,0 +1,17 @@
+[
+ {"id":"f-weather","group":"Follow-up","say":"what's the weather in Delhi","expect":{"status":"done","tools_any":["weather"]}},
+ {"id":"f-tomorrow","group":"Follow-up","say":"and tomorrow?","expect":{"status":"done","tools_any":["weather"],"answer_rx":"Delhi|omorrow"}},
+ {"id":"f-mumbai","group":"Follow-up","say":"what about Mumbai","expect":{"status":"done","tools_any":["weather"],"answer_rx":"Mumbai|\\d+"}},
+ {"id":"f-open","group":"Follow-up","say":"open calculator","expect":{"status":"done"}},
+ {"id":"f-close","group":"Follow-up","say":"close it","answer":"yes","expect":{"tools_any":["close_app"],"answer_rx":"[Cc]los"}},
+ {"id":"f-bright","group":"Follow-up","say":"set the brightness to 90","expect":{"status":"done","brightness":90}},
+ {"id":"f-make","group":"Follow-up","say":"now make it 70","expect":{"status":"done","brightness":70}},
+ {"id":"f-who","group":"Follow-up","say":"who wrote the book Wings of Fire","expect":{"status":"done","answer_rx":"Kalam"}},
+ {"id":"f-born","group":"Follow-up","say":"where was he born","expect":{"status":"done","answer_rx":"Rameswaram|Tamil Nadu"}},
+ {"id":"f-alone","group":"Follow-up","say":"what is 12 times 12","expect":{"status":"done","answer_rx":"144"}},
+ {"id":"f-more","group":"Follow-up","say":"add 6 to that","expect":{"status":"done","answer_rx":"150"}},
+ {"id":"f-folder","group":"Follow-up","say":"make a folder called follow up plums in documents","expect":{"status":"done","files_exist":["~/Documents/follow up plums"]}},
+ {"id":"f-rename","group":"Follow-up","say":"rename it to follow up pears","expect":{"status":"done","files_exist":["~/Documents/follow up pears"],"files_gone":["~/Documents/follow up plums"]}},
+ {"id":"f-delete","group":"Follow-up","say":"delete it","answer":"yes","expect":{"asked":true,"files_gone":["~/Documents/follow up pears"]}},
+ {"id":"f-back","group":"Follow-up","say":"set the brightness to 100","expect":{"brightness":100}}
+]

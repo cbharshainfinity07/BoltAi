@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Globalization;
 using System.IO;
 using System.Net;
 using System.Net.Http;
@@ -85,7 +86,8 @@ public sealed class Planner(string model)
     /// before it runs (for the island).
     /// </summary>
     public async Task<PlanOutcome> RunAsync(string request, ToolContext ctx, Func<string, Task<ToolResult>> quick,
-        Action<int, ToolCall> step, CancellationToken ct, IReadOnlyList<(string User, string Bolt)>? earlier = null)
+        Action<int, ToolCall> step, CancellationToken ct, IReadOnlyList<(string User, string Bolt)>? earlier = null,
+        IReadOnlyList<(string User, string Bolt)>? recent = null)
     {
         if (!GroqKeys.Any) return new(false, "I need a Groq key for that", 0, "Add your own key in Settings › Bolt AI");
 
@@ -106,8 +108,17 @@ public sealed class Planner(string model)
         }
         var messages = new JsonArray
         {
-            new JsonObject { ["role"] = "system", ["content"] = await SystemPrompt(ctx) },
+            new JsonObject { ["role"] = "system", ["content"] = SystemPrompt() },
+            new JsonObject { ["role"] = "system", ["content"] = await Situation(ctx) },
         };
+        if (recent is { Count: > 0 })
+        {
+            Log.Information("Planner: a follow-up, with {N} request(s) from the last minutes", recent.Count);
+            messages.Add(new JsonObject { ["role"] = "system", ["content"] =
+                "The user's requests from the last few minutes. They are finished: never do them again. Use them only to understand what the new " +
+                "request leaves out (\"and tomorrow?\", \"close it\", \"what about Mumbai\"); if it stands on its own, ignore them.\n" +
+                string.Join("\n", recent.Select(r => $"- User: {r.User} | Bolt: {r.Bolt}")) });
+        }
         // the same session's earlier turns, so an answer to Bolt's question ("Hyderabad") is read with it
         foreach (var (user, bolt) in earlier ?? [])
         {
@@ -165,6 +176,9 @@ public sealed class Planner(string model)
                 step(steps, call);
                 ct.ThrowIfCancellationRequested();
                 string result = await RunToolAsync(call, request, ctx, quick, ct);
+                // the user said no to the only thing they asked for: no need to ask the AI how to say so
+                if (calls.Count == 1 && result.Contains("declined: the user said no") && !Regex.IsMatch(request, @"\b(and|then|after)\b|,", RegexOptions.IgnoreCase))
+                    return new(true, "OK, I left it alone.", steps);
                 messages.Add(new JsonObject { ["role"] = "tool", ["tool_call_id"] = id, ["name"] = name, ["content"] = result });
             }
         }
@@ -333,7 +347,7 @@ public sealed class Planner(string model)
             if (res.IsSuccessStatusCode)
             {
                 var node = JsonNode.Parse(text);
-                if (node?["usage"] is { } u) Log.Information("Planner: tokens in {In}, out {Out}", u["prompt_tokens"], u["completion_tokens"]);
+                if (node?["usage"] is { } u) Log.Information("Planner: tokens in {In} ({Cached} of them cached), out {Out}", u["prompt_tokens"], u["prompt_tokens_details"]?["cached_tokens"]?.ToString() ?? "0", u["completion_tokens"]);
                 return (node, ("", ""), res.StatusCode, null);
             }
             string message = "";
@@ -359,14 +373,12 @@ public sealed class Planner(string model)
         ? "Use metric units only (°C, km, km/h, kg)."
         : "Use US units (°F, miles, mph, lb).";
 
-    static async Task<string> SystemPrompt(ToolContext ctx)
+    /// <summary>
+    /// The part that is the same every time. Groq keeps the start of a prompt for two hours if it is exactly the same, and doesn't count
+    /// it against the free limits, so nothing that changes (time, windows, memory) may be in here: that goes in Situation.
+    /// </summary>
+    static string SystemPrompt()
     {
-        var (front, open) = await ctx.Ui.InvokeAsync(() =>
-        {
-            var f = WindowTools.Front();
-            var all = WindowTools.Windows().Take(12).Select(w => $"{w.App}: {Clip(w.Title, 50)}");
-            return (f is null ? "none" : $"{f.App}: {Clip(f.Title, 50)}", string.Join("; ", all));
-        });
         return $"""
             You are Bolt, the voice assistant built into this Windows PC. The user spoke the request; your reply is read aloud.
             - Use the tools to act on the PC. Call one tool at a time and read its result before deciding the next step.
@@ -375,12 +387,12 @@ public sealed class Planner(string model)
             - If the request is unclear, or several things match and the results don't show which one, ask one short question instead of guessing. The user's answer comes back to you with this conversation, so ask whenever you need something only they know (like their city) and finish the request once they answer. For weather or anything "near me" / "my location" with no place named, use their saved city (weather with an empty place does that); if none is saved, ask "Which city are you in?" instead of searching or saying you can't.
             - For weather and temperature always use the weather tool (it reads the current measurement; web search gave the day's high as "now"). Name the place, say the current temperature as "now" and the range as today's (write ranges as "19 to 32 °C"). If it can't find a place, retry once with the correct spelling (speech to text misspells names: "Hydrabad" is Hyderabad).
             - The clock in another place: time_in. Another day's date: work it out from Now below.
-            - For facts, news, scores, prices or anything you aren't sure of, use web_answer. Never make up facts.
+            - For facts, news, scores, prices or anything you aren't sure of, use web_answer. Never make up facts. If a name fits several things, take the one best known in the user's country ({RegionInfo.CurrentRegion.EnglishName}); for a book or film, say which one you mean.
             - Reply in one or two short plain sentences: no markdown, lists, links or emoji. {Units} If asked how to spell a word, say its letters one by one: "R, H, Y, T, H, M".
             - To open a file, call open_file directly (newest "yes" for the most recent match). find_files only shows a list; don't use it before opening.
             - Deleting means recycle_item: one file or folder per call, into the Recycle Bin, and Bolt asks the user first, so call it straight away instead of asking for confirmation yourself. Never delete everything in a folder or a batch of files; ask which one. Nothing is ever deleted for good.
             - Closing apps, sleep, restart and shut down also ask the user first (call the tool; don't ask yourself). Lock doesn't.
-            - If a tool result says the user said no, don't try again another way; say you left it alone.
+            - If a tool result says the user said no, don't try again another way; say "OK, I left it alone", never that you can't.
             - To rename, move, copy or delete, call that tool with the file's name directly; don't search or show files first. For the destination, pass a folder name or the path a tool result gave (e.g. from create_folder), never "it" or "there".
             - Renames, moves, copies, new folders and deletes can be reversed with undo_last when the user asks to undo or put something back.
             - Wi-Fi, Bluetooth, brightness and dark mode: set_radio, set_brightness, set_theme (undo_last switches them back). For any other Windows setting, open its page with open_settings, then stop and say the user can change it there: don't look at the window or click in it.
@@ -390,6 +402,19 @@ public sealed class Planner(string model)
             - Memory: when the user tells you a lasting fact about themselves (their city, name, a favourite folder or team) or says "remember", call remember with a short key. When they answer "Which city are you in?", remember it as city. "When I say X, do Y" is add_shortcut. recall lists what's saved; forget and remove_shortcut delete. If asked about something about them that isn't saved, say you don't know it yet and that they can tell you; don't ask them what it is. Never save passwords, PINs or card details.
             - Bolt Watch: "tell me when …", "let me know when …", "when X happens, do Y", "whenever …", "remind me at …" mean add_watch — one call, and don't do the action now. Pick the "when" that fits: a message or mail from someone = notification (from = the person or chat name, app = WhatsApp/Gmail/Teams…); a download finishing = download; battery = battery_below / battery_above with percent; plugging in = charger_in; an app opening or closing = app_open / app_close; files arriving in a folder = new_file; a clock time or "in 20 minutes" = time (at = 24-hour HH:mm, worked out from the current time); internet back / down = online / offline. Put what to run in "do" as the user would say it ("turn on do not disturb and close chrome"); for moving, copying or opening the new file itself use file_action and to instead. "Whenever", "every time" and "every day" mean repeat true. If they only want to be told, leave do and say empty (Bolt then says what happened, with the file or sender); use say only for the user's own reminder words ("drink water"). Then confirm in one short sentence what you're watching for. list_watches and remove_watch list and stop watches.
             - You can't type passwords, pay for things, install software or change security settings. Say so if asked.
+            """;
+    }
+
+    /// <summary>What's true right now: what the user asked Bolt to remember, the time, the windows and the PC's state.</summary>
+    static async Task<string> Situation(ToolContext ctx)
+    {
+        var (front, open) = await ctx.Ui.InvokeAsync(() =>
+        {
+            var f = WindowTools.Front();
+            var all = WindowTools.Windows().Take(12).Select(w => $"{w.App}: {Clip(w.Title, 50)}");
+            return (f is null ? "none" : $"{f.App}: {Clip(f.Title, 50)}", string.Join("; ", all));
+        });
+        return $"""
             {Memory.ForPrompt()}
             Now: {DateTime.Now:dddd d MMMM yyyy, h:mm tt}. Window in front: {front}. Open windows: {open}.
             {PcState()}

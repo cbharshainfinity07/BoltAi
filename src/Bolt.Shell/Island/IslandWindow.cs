@@ -40,6 +40,7 @@ public sealed partial class IslandWindow : IDisposable
 
     IslandContent _content = IslandContent.For(IslandStateId.Idle, DateTime.Now);
     bool _hover, _pressed, _tracking, _fullscreenHidden, _appBar, _clickArmed;
+    long _hoverAt;   // since when the pointer is over the island: a stray click on a browser tab under it is quick
     float _dpi = 96;
     int _pxW, _pxH;
     (double L, double T, double R, double B)? _regionBox;
@@ -500,7 +501,7 @@ public sealed partial class IslandWindow : IDisposable
                         var tme = new TRACKMOUSEEVENT { cbSize = Marshal.SizeOf<TRACKMOUSEEVENT>(), dwFlags = TME_LEAVE, hwndTrack = hwnd };
                         _tracking = TrackMouseEvent(ref tme);
                     }
-                    if (!_hover) { _hover = true; _collapseTimer.Stop(); Push(); }
+                    if (!_hover) { _hover = true; _hoverAt = Environment.TickCount64; _collapseTimer.Stop(); Push(); }
                     if (_volDrag) DragVolume((short)((long)l & 0xFFFF) / (_dpi / 96f));
                     else if (_dragPath is not null && ((long)w & 1) != 0) MaybeStartDrag((short)((long)l & 0xFFFF), (short)(((long)l >> 16) & 0xFFFF));
                     return IntPtr.Zero;

@@ -951,3 +951,35 @@ Hard test, same 1,800 requests (run 7 Whisper alone, run 9 first version, run 10
 | Wakes, all conditions | 94.9% | 94.6% | 94.0% |
 
 Run 10 got 119 requests newly right and 77 newly wrong, and had no false wakes in 22.7 hours. "What time is it" ("But I miss it") and Hyderabad ("Hyder about") are the clearest new mistakes: Whisper alone got them right more often.
+
+### A day of hard tests (2026-12-23)
+
+**In the real app, spoken by computer voices:** 20 of 21 requests. The one failure was a "no" to "Delete spoken test?": the log shows a mouse click on the card's Delete button before the spoken answer. Repeated three times, "no" was kept every time. Clicks on the card are now logged, and one in the first 0.8 s after the question appears isn't a yes: it was meant for whatever was there before.
+
+**Tougher requests** (`tough_cases.json`, `daily_cases.json`, `followup_cases.json`, typed into the real app) found bugs that easier ones hadn't:
+
+| Said | What Bolt did | Now |
+|---|---|---|
+| "open calculator, actually never mind, don't open anything" | Opened it | Sentences that start with "don't" or take something back are read whole by the AI (`NeedsThought`) |
+| "what time is it in New York" | Said the time here | `time_in` tool, from the place's own time zone |
+| "what's the date tomorrow" | Said today's | Left to the AI |
+| "how much time do I have left on that timer" | Opened the timer's setup and stayed there | The AI is told the running timer |
+| "will my laptop survive a two hour class" | "I don't have enough information" | The AI is told battery, charger and drives |
+| "how cold will it get tonight" | The whole day's range | The hours from 6 PM to midnight; forecasts up to 7 days ahead |
+| "my mouse is too fast" | Opened the touchpad page, then wanted a picture of the front window to click in it | The mouse page, and it stops there |
+| "and tomorrow?", "close it", "add 6 to that" | No idea what was meant | The last 3 requests are kept in memory for 3 minutes and sent along only with a request that sounds like a follow-up. Notes, typed text and things to remember are never kept |
+
+**Places.** "What's the weather in Hyder about tomorrow?" is now put right in three ways: real cities join the vote between the two speech models (+20 for a city that beats every other by 8), a place that is spelled or sounds almost like one city becomes that city, and the list has 703 places. If both models write the same single word it has to match by 85%, so that a small town that isn't on the list stays as it is. On 706 clips with voices outside the hard test: cities 164 -> 198 of 357, known commands 129 -> 139 of 202, other sentences 79 -> 86 of 147. The marks were chosen on the same clips.
+
+**Slips that change the meaning.** "Hey Bolt, open the calculator" came back as "We won't open the calculator". Such spellings of "Hey Bolt" are dropped before a word that gives an order. "Who's the calculator" is "close the calculator" (closing asks first), and "but I miss it" as a whole request is "what time is it".
+
+**Waking, 54 Kokoro voices in 9 accents** with real household noise, music and rooms (ESC-50, FMA, MIT; not in the hard test): 319 of 324. The 8 voices kept out of training: 48 of 48.
+
+**Hard test, run 12** (after the city fixes): requests heard right 85.7% -> 87.1%, other people talking 33% -> 43%, loud noise 74% -> 78%, wakes 94%, no false wakes in 22.7 hours.
+
+- **Small slips:** "Will I miss it?" and "the name is it" (what time is it), "College Notes and Occuments", "no pad", "in Highland about tomorrow" (Hyderabad). On the answers of all earlier runs, 508 of 20,400 get better and none worse. The rules were made from those same runs, so the next run is the fair check.
+- **Crowds:** 32 of the 56 wrong answers were cut short or were only "Yeah.". The follower now needs to be 25% sure instead of 30% (on 120 practice scenes: cut early 11% -> 7%, stopped late 12% -> 14%). A lone "Yeah." after "Hey Bolt" in a noisy room counts as not heard.
+- **Tried and dropped:** listening again to the whole recording (it wrote down somebody else's sentence); Whisper small.en as a last opinion on doubtful wakes (nothing won back at the same number of false wakes); looser wake marks (false wakes 2 -> 6 in 95 hours).
+- **"Please don't mute my laptop"** made the AI try to set the volume. A plain "don't ..." is now answered by Bolt itself: "OK, I won't". So is "how much time is left on the timer".
+- **Free AI limit:** a day of tests used it up. Every step sends about 5,800 tokens. Groq doesn't count the start of a prompt it has seen in the last 2 hours if it is exactly the same, so the time, windows and memory moved from the start to the end. The log shows how much was cached; not measured yet.
+- `list_controls` also says what is chosen in drop-downs and ticked in check boxes. What is typed in text boxes is never included.

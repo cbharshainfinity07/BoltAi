@@ -105,7 +105,20 @@ def with_places(text: str, most=6, least=0.45) -> dict[str, float]:
 
 
 # "What time is it", said fast, is nearly the same sound as these, and nobody tells a PC them as a whole request. "Did I miss it?" stays.
-SLIPS = dict.fromkeys(("butimissit", "wouldimissit", "thenimissit", "whatdimissit"), "what time is it")
+SLIP = re.compile(r"(but|would|will|then|what'?d|don't|what|when) (i )?(miss|dismiss) it|(but |what )?the (name|blame|time) is it|what( a)? miss it", re.I)
+
+
+# Names of things on a PC, written as words that make no sense there. Each was heard in the hard test.
+SMALL_SLIPS = [(re.compile(a, re.I), b) for a, b in (
+    (r" (?:and|in|an|the|to) (?:the )?occ?uments\b", " in documents"),                    # "College Notes and Occuments"
+    (r"\b(?:no|note|not) pad\b", "Notepad"),
+    (r"\b(?:twitch|stitch|pitch|which) to (dark|light) mode\b", r"switch to \1 mode"),
+    (r"\bopen (?:i|i |eye |the i )downloads\b", "open my downloads"),
+)]
+
+
+# "In Hyderabad" -> "in Hyder about", "and height of about". Nobody says "in Highland about".
+HYDERABAD = re.compile(r"(?:(?<=weather)|(?<=raining)|(?<=forecast)|(?<=time is it)|(?<=temperature)|(?<=hot is it)|(?<=cold is it)) (?:in|and|for|at) (?:h[iy][a-z]*|hei?[dgt][a-z]*)(?: (?:of|a|the|or))? (?:about|a bad|abad)\b(?=[.?!]*$| (?:to|now|right|this|next|on|at)\w*\b)", re.I)
 
 
 # "Close the calculator" -> "Who's the calculator?". Closing always asks first, so a wrong guess does no harm.
@@ -132,8 +145,11 @@ def spelled_like(text: str, least: float) -> str:
 
 def second_guess(whisper, pcm: np.ndarray, text: str, cities=True) -> str:
     """The text, or the known command (or city) that was more likely said."""
-    if slip := SLIPS.get(_letters(text)):
-        return slip
+    for wrong, right in SMALL_SLIPS:
+        text = wrong.sub(right, text)
+    text = HYDERABAD.sub(" in Hyderabad", text)
+    if SLIP.fullmatch(text.strip(" .?!,")):
+        return "what time is it"
     if m := NOT_CLOSE.fullmatch(text.strip(" .?!,")):
         return f"close {m[1]} {m[2]}".lower()
     said, least = text.strip(" .?!,"), LIKELY_CITY

@@ -153,7 +153,12 @@ public static class UiTools
         public async Task<ToolResult> RunAsync(ToolCall c, ToolContext ctx)
         {
             if (await Target(c, ctx) is not { } w) return NoWindow(c);
-            var items = await Within(() => Elements(w.Hwnd, [.. Pressable, .. Typable, ControlType.Text], 260));
+            var read = await Within(() =>
+            {
+                var all = Elements(w.Hwnd, [.. Pressable, .. Typable, ControlType.Text], 260);
+                return new Tuple<List<(AutomationElement El, string Name, ControlType Type)>, List<string>>(all, Chosen(all));
+            });
+            var items = read?.Item1;
             if (items is null) return ToolResult.Fail($"{AppName(w)} didn't answer", "It may be busy");
             var buttons = items.Where(i => !Typable.Contains(i.Type) && i.Name.Length > 0).Select(i => i.Name).Distinct().Take(40).ToList();
             var fields = items.Where(i => Typable.Contains(i.Type)).Select(i => i.Name.Length > 0 ? i.Name : "(unnamed field)").Distinct().Take(10).ToList();
@@ -162,7 +167,29 @@ public static class UiTools
             if (buttons.Count == 0 && fields.Count == 0) return ToolResult.Fail($"I can't see inside {AppName(w)}", "This app doesn't share its buttons with Windows");
             return new ToolResult(true, $"{buttons.Count} buttons, {fields.Count} fields in {AppName(w)}",
                 $"Buttons: {string.Join(" · ", buttons)}" + (fields.Count > 0 ? $"  Fields: {string.Join(" · ", fields)}" : "")
+                + (read!.Item2.Count > 0 ? $"  Chosen now: {string.Join(" · ", read.Item2)}" : "")
                 + (texts.Count > 0 ? $"  Shows: {string.Join(" · ", texts)}" : ""));
+        }
+
+        /// <summary>What's picked in drop-downs and ticked in check boxes. Never what's typed in a text box: that is the user's own.</summary>
+        static List<string> Chosen(List<(AutomationElement El, string Name, ControlType Type)> all)
+        {
+            var list = new List<string>();
+            foreach (var (el, name, type) in all)
+            {
+                if (list.Count >= 12) break;
+                try
+                {
+                    string label = name.TrimEnd(':', ' ');
+                    if (type == ControlType.ComboBox && el.TryGetCurrentPattern(ValuePattern.Pattern, out var v)
+                        && ((ValuePattern)v).Current is { IsReadOnly: true, Value: { Length: > 0 and < 80 } value })
+                        list.Add($"{(label.Length > 0 ? label : "(unnamed list)")} = {value}");
+                    else if (type == ControlType.CheckBox && label.Length > 0 && el.TryGetCurrentPattern(TogglePattern.Pattern, out var t))
+                        list.Add($"{label} = {(((TogglePattern)t).Current.ToggleState == ToggleState.On ? "on" : "off")}");
+                }
+                catch (Exception ex) when (ex is ElementNotAvailableException or InvalidOperationException or System.Runtime.InteropServices.COMException) { }
+            }
+            return list;
         }
     }
 
