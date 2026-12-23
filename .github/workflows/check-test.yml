@@ -1,0 +1,75 @@
+# Which model should check "Hey Bolt"? (tests/voice/check_test.py). Started by hand.
+name: Check the checker
+
+on:
+  workflow_dispatch:
+    inputs:
+      taught:
+        description: The taught speech model, as "run-id artifact"
+        default: "51295448919 joined"
+      what:
+        description: A JSON list of "wake condition" and "talk part"
+        default: '["wake normal", "wake fast", "wake quiet", "wake far", "wake noise", "wake people", "wake music", "wake badmic", "wake worst", "talk train-00000-of-00019", "talk train-00002-of-00019", "talk train-00004-of-00019", "talk train-00006-of-00019", "talk train-00008-of-00019", "talk train-00010-of-00019", "talk train-00012-of-00019", "talk train-00014-of-00019", "talk train-00016-of-00019", "talk validation-00000-of-00003", "talk validation-00002-of-00003", "talk test-00000-of-00003", "talk test-00002-of-00003"]'
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  check:
+    name: ${{ matrix.what }}
+    runs-on: windows-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        what: ${{ fromJSON(inputs.what) }}
+    defaults:
+      run:
+        shell: bash
+    env:
+      WHAT: ${{ matrix.what }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: agent/requirements.txt
+      - uses: actions/cache/restore@v6
+        with:
+          path: |
+            agent/models
+            training/piper
+          key: hard-${{ hashFiles('agent/setup_models.py', '.github/workflows/hard-tests.yml', 'agent/models/hey_bolt*.onnx') }}
+          fail-on-cache-miss: true
+      - run: |
+          pip install -r agent/requirements.txt soundfile pyarrow
+          echo "PART=${WHAT#* }" >> "$GITHUB_ENV"
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          TAUGHT: ${{ inputs.taught }}
+        run: |
+          read -r run name <<< "$TAUGHT"
+          gh run download "$run" -R "$GITHUB_REPOSITORY" -D taught -n "$name"
+          ls -l taught/after agent/models/whisper-small.en | cat
+          cp -n agent/models/whisper-small.en/*.json taught/after/ || true
+      - if: startsWith(matrix.what, 'wake')
+        uses: actions/cache/restore@v6
+        with:
+          path: clips
+          key: clips-1-${{ env.PART }}
+          fail-on-cache-miss: true
+      - run: |
+          read -r kind part <<< "$WHAT"
+          if [ "$kind" = talk ]; then
+            curl -fL --retry 4 -o "$part.parquet" "https://huggingface.co/datasets/diarizers-community/ami/resolve/main/sdm/$part.parquet"
+            part="$part.parquet"
+          fi
+          python -I tests/voice/check_test.py "$kind" "$part" results taught/after
+      - if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: check-${{ strategy.job-index }}
+          path: results
+          retention-days: 30
