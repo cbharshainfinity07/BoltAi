@@ -949,6 +949,7 @@ public sealed partial class IslandWindow
                 if (Hit(r.Allow, x, y) && _ask is { } yes)
                 {
                     _ask = null;
+                    Log.Information("Voice: answered with a click → yes");
                     _agent?.Cancel();   // stop listening for the spoken answer
                     ShowAi(IslandStateId.AiExecuting, "Working…");
                     yes.TrySetResult(true);
@@ -956,6 +957,7 @@ public sealed partial class IslandWindow
                 else if (Hit(r.Cancel, x, y) && _ask is { } no)
                 {
                     _ask = null;
+                    Log.Information("Voice: answered with a click → no");
                     _agent?.Cancel();
                     no.TrySetResult(false);
                 }

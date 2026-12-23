@@ -412,7 +412,7 @@ class Agent:
         """The known command that was more likely said, if the text is a near miss of one ("But I miss it" for "What time is it")."""
         try:
             from second_guess import second_guess
-            better = second_guess(self.whisper, pcm, text)
+            better = second_guess(self.whisper, pcm, text, cities=self.parakeet is None)      # with two models, understand() did the cities
             if better != text:
                 log(f"second look: {text!r} was more likely {better!r}")
             return better

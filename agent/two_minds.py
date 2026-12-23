@@ -11,6 +11,7 @@ import numpy as np
 SURE = -0.5        # Parakeet's log chance for its own text: above this, Whisper isn't asked
 MOST = 5           # versions that Whisper is asked about (0.15 s each), none of them
 STARTS = 6.0       # added for a version that starts the way requests do
+CITY, CLEAR = 20.0, 8.0   # added for a real city ("Koeya Mator" -> Coimbatore), if it beats every other city by the second number
 WORSE = 8.0        # this much less likely than the best one for Parakeet
 
 
@@ -40,7 +41,7 @@ def digits(text: str) -> str:
         hour, tens, unit, teen = (x and x.lower() for x in m.groups())
         n = 10 + TEENS.index(teen) if teen else 20 + 10 * TENS.index(tens) + (SMALL.index(unit) + 1 if unit else 0)
         return str(n) if not hour else f"{(SMALL + TEENS).index(hour) + 1}:{n}" if n < 60 else m[0]
-    return re.sub(r"\bper cent\b", "percent", NUMBER.sub(one, text))
+    return re.sub(r"\bto morrow\b", "tomorrow", re.sub(r"\bper cent\b", "percent", NUMBER.sub(one, text)))
 
 
 def mix(a: str, b: str) -> list[str]:
@@ -111,14 +112,35 @@ def fair(parakeet, e, texts: list[str], most=14) -> list[tuple[float, str]]:
     return sorted(out, reverse=True)
 
 
+def is_command(text: str) -> bool:
+    """Word for word one of the commands in command_match.py."""
+    from bolt_agent import without_wake
+    from second_guess import _letters, known
+    return _letters(without_wake(digits(text))) in {_letters(p) for p in known()}
+
+
+def where(text: str) -> str:
+    """The end of the sentence after "in", letters only."""
+    return same(digits(text)).rpartition(" in ")[2]
+
+
+def other_cities(text: str) -> list[str]:
+    """ "What's the weather in Hyder about?" with the real cities that look like it; nothing if it names one already."""
+    from bolt_agent import without_wake
+    from second_guess import with_places
+    return ["Hey Bolt, " + t for t in with_places(without_wake(digits(text)).strip(" .?!,"))]
+
+
 def understand(whisper, parakeet, pcm: np.ndarray, prompt: str) -> tuple[str, str]:
     """The request as text, and how it was decided (for the log)."""
+    from second_guess import spelled_like
     x = speech_only(pcm)
     if not len(x):
         return "", "no speech"
     e = parakeet.listen(pcm)
     fast = parakeet.write(e, 5)
-    if fast and starts_well(fast[0][0]) and parakeet.likely(e, [fast[0][0]])[0] >= SURE:
+    cities = other_cities(fast[0][0]) if fast else []
+    if fast and not cities and starts_well(fast[0][0]) and parakeet.likely(e, [fast[0][0]])[0] >= SURE:
         return digits(fast[0][0]), "Parakeet was sure"
     w = Whisper(whisper)
     w.listen(x, prompt)
@@ -127,8 +149,11 @@ def understand(whisper, parakeet, pcm: np.ndarray, prompt: str) -> tuple[str, st
         return "", "Whisper heard no words"
     if not fast:
         return slow[0], "only Whisper heard words"
-    if same(digits(slow[0])) == same(digits(fast[0][0])):
-        return slow[0], "both the same"
+    if is_command(slow[0]):          # right 129 of 147 times, and Parakeet's "He bought up a main box" used to win against "Open my inbox"
+        return digits(slow[0]), "Whisper wrote a command Bolt knows"
+    cities = list(dict.fromkeys(cities + other_cities(slow[0])))
+    if not cities and same(digits(slow[0])) == same(digits(fast[0][0])):
+        return digits(slow[0]), "both the same"
     texts = [t for t in dict.fromkeys([slow[0], fast[0][0], *slow, *(t for t, _ in fast), *mix(slow[0], fast[0][0])]) if t]
     unique = {}
     for p, t in fair(parakeet, e, texts):
@@ -138,5 +163,15 @@ def understand(whisper, parakeet, pcm: np.ndarray, prompt: str) -> tuple[str, st
     first = [(p, t) for p, t in list(unique.values())[:MOST] if p >= next(iter(unique.values()))[0] - WORSE]
     if (mine := unique[same(slow[0])]) not in first:
         first.append(mine)
-    both = [(p + q + 0.25 * len(t.split()) + STARTS * starts_well(t), t) for (p, t), q in zip(first, w.likely([t for _, t in first]))]
-    return digits(max(both)[1]), f"Whisper {slow[0]!r}, Parakeet {fast[0][0]!r}"
+    if cities:
+        best, *others = fair(parakeet, e, cities)              # Bagalkot and Bagalkote are one place, not rivals
+        cities = [best] + [c for c in others if difflib.SequenceMatcher(None, best[1].split(" in ")[-1], c[1].split(" in ")[-1]).ratio() < 0.85][:1]
+    asked = first + cities
+    both = [(p + q + 0.25 * len(t.split()) + STARTS * starts_well(t), t) for (p, t), q in zip(asked, w.likely([t for _, t in asked]))]
+    both, named = both[: len(first)], sorted(both[len(first):], reverse=True)
+    if named and (len(named) == 1 or named[0][0] - named[1][0] >= CLEAR):
+        both.append((named[0][0] + CITY, named[0][1]))
+    text = digits(max(both)[1])
+    if cities:                       # nearly a city's name: looser if the models disagree, or a real town that isn't on the list would be swapped
+        text = spelled_like(text, 0.85 if where(slow[0]) == where(fast[0][0]) else 0.7)
+    return text, f"Whisper {slow[0]!r}, Parakeet {fast[0][0]!r}"

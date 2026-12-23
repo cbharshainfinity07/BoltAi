@@ -89,10 +89,25 @@ def with_places(text: str, most=6, least=0.45) -> dict[str, float]:
     return {f"{m[1]}in {c}{rest}": room * len(_letters(c)) for r, c in near[:most] if r >= least}
 
 
-def second_guess(whisper, pcm: np.ndarray, text: str) -> str:
+def spelled_like(text: str, least: float) -> str:
+    """ "Is it raining in Bagelkot now?" -> Bagalkot, when the place is written almost like one city and clearly less like any other."""
+    m = ABOUT.fullmatch(text.strip(" .?!,"))
+    if not m or m[2].lower() != "in" or re.match(r"(my|the|a|an|this|here|general)\b", m[3], re.I):
+        return text
+    when = WHEN.search(m[3])
+    place = (m[3][: when.start()] if when else m[3]).strip(" .?!,")
+    alike = lambda a, b: difflib.SequenceMatcher(None, _letters(a), _letters(b)).ratio()
+    (score, city), *others = sorted(((alike(place, c), c) for c in places()), reverse=True)
+    if _letters(city) == _letters(place) or score < least:
+        return text
+    rival = next((r for r, c in others if alike(c, city) < 0.85), 0.0)            # Bagalkote isn't a rival of Bagalkot
+    return text if score - rival < 0.1 else text.replace(place, city)
+
+
+def second_guess(whisper, pcm: np.ndarray, text: str, cities=True) -> str:
     """The text, or the known command (or city) that was more likely said."""
     said, least = text.strip(" .?!,"), LIKELY_CITY
-    if not (near := with_places(said)):
+    if not (near := with_places(said) if cities else {}):
         near, least = dict.fromkeys(similar(said, known()), CLOSE), LIKELY
     if not near:
         return text
