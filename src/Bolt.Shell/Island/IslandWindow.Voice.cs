@@ -314,7 +314,7 @@ public sealed partial class IslandWindow
 
         // "open chrome and go to my youtube profile": run as steps, but only if every part is understood
         // (so "search rock and roll" is not cut in two). Parts the patterns don't know go to the meaning matcher.
-        if (VoiceCommands.OwnAnswer(text) is { } own) { Reply(own, "", own + "."); return; }
+        if ((VoiceCommands.OwnAnswer(text) ?? OwnAnswers.For(text)) is { } own) { Reply(own, "", own + "."); return; }
         bool back = VoiceCommands.PointsBack(text) && Recent().Count > 0;   // "close it", right after "open calculator"
         var whole = back ? new VoiceIntent(VoiceIntentKind.Unknown, Arg: text) : VoiceCommands.Parse(text);
         // "search rock and roll on youtube" is one search; "when I say lights down, set brightness to 30 and switch to dark

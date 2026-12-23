@@ -1,0 +1,156 @@
+using System.Globalization;
+using System.IO;
+using System.Text.RegularExpressions;
+using Windows.System.Power;
+
+namespace Bolt.Shell.Core;
+
+/// <summary>
+/// Everyday questions Bolt answers by itself: at once, without internet or a key, and without using up the free AI limit (about 34 AI
+/// steps a day per key, 2026-12-23). Only when the whole sentence fits; anything else goes on to the AI.
+/// </summary>
+public static class OwnAnswers
+{
+    const string Num = @"-?\d+(?:\.\d+)?";
+    static Regex Rx(string p) => new(p, RegexOptions.CultureInvariant);
+
+    public static string? For(string raw)
+    {
+        string s = Rx(@"^\W*((hey|hi|okay|ok) )?(bolt\W+)?((please|so|and|can you tell me|could you tell me|tell me|do you know)\W+)*").Replace(raw.ToLowerInvariant().Replace('’', '\''), "");
+        s = Digits(Rx(@"(?<=\d),(?=\d{2,3}\b)").Replace(s, "").TrimEnd('.', '!', '?', ' '));
+        s = Rx(@"(?<!from) (please|for me|right now|now|at the moment|currently)$").Replace(s, "");
+        return Sum(s) ?? Convert(s) ?? Day(s) ?? Battery(s) ?? Space(s);
+    }
+
+    // ------------------------------------------------------------------ numbers in words
+
+    static readonly string[] Small = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve", "thirteen",
+        "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen"];
+    static readonly string[] Tens = ["", "", "twenty", "thirty", "forty", "fifty", "sixty", "seventy", "eighty", "ninety"];
+
+    /// <summary>"twenty five times four" → "25 times 4". Speech to text mostly writes digits already.</summary>
+    static string Digits(string s)
+    {
+        s = Rx($@"\b({string.Join("|", Tens.Skip(2))})[ -]({string.Join("|", Small.Skip(1).Take(9))})\b").Replace(s, m => $"{Array.IndexOf(Tens, m.Groups[1].Value) * 10 + Array.IndexOf(Small, m.Groups[2].Value)}");
+        s = Rx($@"\b({string.Join("|", Tens.Skip(2))})\b").Replace(s, m => $"{Array.IndexOf(Tens, m.Value) * 10}");
+        return Rx($@"\b({string.Join("|", Small)})\b").Replace(s, m => $"{Array.IndexOf(Small, m.Value)}");
+    }
+
+    static double N(string s) => double.Parse(s, CultureInfo.InvariantCulture);
+    static string Say(double v, int digits = 2) => Math.Round(v, digits).ToString("#,0.######", CultureInfo.InvariantCulture);
+
+    // ------------------------------------------------------------------ sums
+
+    static string? Sum(string s)
+    {
+        s = Rx(@"^(what is|what's|whats|how much is|calculate|work out|solve) ").Replace(s, "");
+        if (Rx($@"^({Num}) ?(%|percent|per cent) of ({Num})$").Match(s) is { Success: true } p)
+            return $"{p.Groups[1].Value}% of {Say(N(p.Groups[3].Value))} is {Say(N(p.Groups[1].Value) / 100 * N(p.Groups[3].Value))}";
+        if (Rx($@"^(?:the )?square root of ({Num})$").Match(s) is { Success: true } r && N(r.Groups[1].Value) >= 0)
+            return $"The square root of {Say(N(r.Groups[1].Value))} is {Say(Math.Sqrt(N(r.Groups[1].Value)), 4)}";
+        if (Rx($@"^({Num}) squared$").Match(s) is { Success: true } q)
+            return $"{Say(N(q.Groups[1].Value))} squared is {Say(N(q.Groups[1].Value) * N(q.Groups[1].Value), 6)}";
+        // "12 times 12", "2400 plus 40 divided by 2": multiplying and dividing first
+        s = Rx(@"\b(multiplied by|times|into)\b|(?<=\d ?)[x×*](?= ?\d)").Replace(s, "*");
+        s = Rx(@"\b(divided by|over)\b|÷").Replace(s, "/");
+        s = Rx(@"\bplus\b").Replace(s, "+");
+        s = Rx(@"\bminus\b|(?<=\d) ?[-−] ?(?=\d)").Replace(s, " - ");
+        if (!Rx($@"^{Num}( ?[*/+] ?{Num}| +- +{Num})+$").IsMatch(s)) return null;
+        var parts = Rx($@"(?<=\d) *([*/+]|- (?=.)) *").Split(s);
+        var terms = new List<double> { N(parts[0]) };
+        for (int i = 1; i + 1 < parts.Length; i += 2)
+        {
+            double v = N(parts[i + 1]);
+            switch (parts[i].Trim())
+            {
+                case "*": terms[^1] *= v; break;
+                case "/": if (v == 0) return "You can't divide by zero"; terms[^1] /= v; break;
+                case "+": terms.Add(v); break;
+                default: terms.Add(-v); break;
+            }
+        }
+        double sum = terms.Sum();
+        return double.IsFinite(sum) && Math.Abs(sum) < 1e15 ? $"That's {Say(sum, 4)}" : null;
+    }
+
+    // ------------------------------------------------------------------ units
+
+    /// <summary>Name, how it's written, what one is in the group's base unit.</summary>
+    static readonly (string Rx, string One, string Many, string Group, double Base)[] Units =
+    [
+        ("kilomet(?:er|re)s?|kms?", "kilometre", "kilometres", "length", 1000), ("met(?:er|re)s?", "metre", "metres", "length", 1),
+        ("centimet(?:er|re)s?|cms?", "centimetre", "centimetres", "length", 0.01), ("millimet(?:er|re)s?|mms?", "millimetre", "millimetres", "length", 0.001),
+        ("miles?", "mile", "miles", "length", 1609.344), ("yards?", "yard", "yards", "length", 0.9144),
+        ("feet|foot|ft", "foot", "feet", "length", 0.3048), ("inch(?:es)?", "inch", "inches", "length", 0.0254),
+        ("kilograms?|kilos?|kgs?", "kilogram", "kilograms", "weight", 1000), ("grams?", "gram", "grams", "weight", 1),
+        ("pounds?|lbs?", "pound", "pounds", "weight", 453.59237), ("ounces?", "ounce", "ounces", "weight", 28.349523125),
+        ("hours?", "hour", "hours", "time", 3600), ("minutes?", "minute", "minutes", "time", 60), ("seconds?", "second", "seconds", "time", 1),
+        ("days?", "day", "days", "time", 86400), ("weeks?", "week", "weeks", "time", 604800),
+    ];
+
+    static string? Convert(string s)
+    {
+        s = Rx(@"\s+").Replace(Rx("°").Replace(s, " degrees "), " ");
+        const string C = @"(?:degrees? )?(?:celsius|centigrade|c)", F = @"(?:degrees? )?(?:fahrenheit|f)";
+        foreach (var (from, to, f, name) in new (string, string, Func<double, double>, string)[] { (C, F, c => c * 9 / 5 + 32, "°F"), (F, C, x => (x - 32) * 5 / 9, "°C") })
+            if (Rx($@"^(?:convert |what is |what's |how much is )?({Num}) *{from} (?:in|to|into) {to}$").Match(s) is { Success: true } t)
+                return $"{t.Groups[1].Value} {(name == "°F" ? "°C" : "°F")} is {Say(f(N(t.Groups[1].Value)), 1)} {name}";
+        string any = string.Join("|", Units.Select(u => u.Rx));
+        var m = Rx($@"^(?:convert |what is |what's |how much is )?({Num}|a|an) ?({any}) (?:in|to|into) ({any})$").Match(s);
+        string amount, a, b;
+        if (m.Success) (amount, a, b) = (m.Groups[1].Value, m.Groups[2].Value, m.Groups[3].Value);
+        else if (Rx($@"^how many ({any}) (?:are |is )?(?:there )?in ({Num}|a|an) ?({any})$").Match(s) is { Success: true } h)
+            (amount, a, b) = (h.Groups[2].Value, h.Groups[3].Value, h.Groups[1].Value);
+        else return null;
+        var x = Units.First(u => Rx($"^(?:{u.Rx})$").IsMatch(a)); var y = Units.First(u => Rx($"^(?:{u.Rx})$").IsMatch(b));
+        if (x.Group != y.Group) return null;
+        double n = amount is "a" or "an" ? 1 : N(amount), v = n * x.Base / y.Base;
+        string Unit((string, string One, string Many, string, double) u, double k) => k == 1 ? u.One : u.Many;
+        return $"{Say(n, 4)} {Unit(x, n)} is {Say(v, Math.Abs(v) < 1 ? 4 : 2)} {Unit(y, Math.Round(v, 2))}";
+    }
+
+    // ------------------------------------------------------------------ days
+
+    static string? Day(string s)
+    {
+        var m = Rx(@"^(?:what is|what's|whats|what|which) (?:(?:the )?(date|day)(?: is it| will it be| is| was it| was)?|(day)) (tomorrow|yesterday|the day after tomorrow|day after tomorrow|the day before yesterday|(?:in|after) (\d{1,4}) (day|week)s?|(\d{1,4}) (day|week)s? (?:from now|from today|ago))$").Match(s);
+        if (!m.Success) return null;
+        string w = m.Groups[3].Value;
+        int far = m.Groups[4].Success ? int.Parse(m.Groups[4].Value) * (m.Groups[5].Value == "week" ? 7 : 1)
+            : m.Groups[6].Success ? int.Parse(m.Groups[6].Value) * (m.Groups[7].Value == "week" ? 7 : 1) * (w.EndsWith("ago") ? -1 : 1)
+            : w switch { "tomorrow" => 1, "yesterday" => -1, "the day before yesterday" => -2, _ => 2 };
+        var d = DateTime.Now.Date.AddDays(far);
+        string date = d.ToString(d.Year == DateTime.Now.Year ? "dddd, d MMMM" : "dddd, d MMMM yyyy");
+        return w is "tomorrow" ? $"Tomorrow is {date}" : w is "yesterday" ? $"Yesterday was {date}" : far > 0 ? $"That will be {date}" : $"That was {date}";
+    }
+
+    // ------------------------------------------------------------------ this PC
+
+    static string? Battery(string s)
+    {
+        bool charging = Rx(@"^is (my |the |this )?(laptop|pc|computer|battery|it) (charging|plugged in)$").IsMatch(s);
+        if (!charging && !Rx(@"^(how much|how many percent|what's|what is|what|check|show)( is| of)?( me)?( the| my)?( laptop's| laptop| pc's)? ?(battery|charge)( level| percentage| percent| status)?( is| do i have| have i got)?( left| remaining| at)?$|^battery( level| percentage| status| left)?$").IsMatch(s)) return null;
+        try
+        {
+            if (PowerManager.BatteryStatus == BatteryStatus.NotPresent) return "This PC has no battery";
+            int p = PowerManager.RemainingChargePercent;
+            bool plugged = PowerManager.PowerSupplyStatus != PowerSupplyStatus.NotPresent, filling = PowerManager.BatteryStatus == BatteryStatus.Charging;
+            if (charging) return filling ? $"Yes, it's charging, at {p}%" : plugged ? $"It's plugged in but not charging, at {p}%" : $"No, it's running on battery, at {p}%";
+            return $"{p}% battery" + (filling ? ", and it's charging" : plugged ? ", plugged in" : "");
+        }
+        catch (Exception e) when (e is InvalidOperationException or System.Runtime.InteropServices.COMException) { return null; }
+    }
+
+    static string? Space(string s)
+    {
+        if (!Rx(@"^how much (free |empty )?(disk |hard disk |drive |storage )?(space|storage|room)( is| do i have| have i got)?( left| free| available| remaining)?( on)?( my| the| this)?( laptop| pc| computer| disk| drive| c drive)?$").IsMatch(s)) return null;
+        try
+        {
+            var all = DriveInfo.GetDrives().Where(d => d.DriveType == DriveType.Fixed && d.IsReady).ToList();
+            if (all.Count == 0) return null;
+            string One(DriveInfo d) => $"{d.AvailableFreeSpace / 1_073_741_824} GB of {d.TotalSize / 1_073_741_824}";
+            return all.Count == 1 ? $"{One(all[0])} GB is free" : string.Join(", ", all.Take(3).Select(d => $"{One(d)} GB is free on {d.Name[..1]}"));
+        }
+        catch (IOException) { return null; }
+    }
+}
