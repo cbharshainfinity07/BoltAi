@@ -1,0 +1,41 @@
+# Makes speech to teach Bolt's speech model with (tests/voice/teach_speech.py). Started by hand.
+name: Make teaching speech
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  make:
+    name: ${{ matrix.job }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        job: [say 0, say 1, say 2, say 3, say 4, say 5, say 6, say 7, read clean.100/0000, read clean.100/0005, read clean.100/0010, read other.500/0002]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - run: pip install numpy scipy soundfile pyarrow piper-tts==1.9.2
+      - shell: bash
+        env:
+          JOB: ${{ matrix.job }}
+        run: |
+          read -r kind part <<< "$JOB"
+          if [ "$kind" = say ]; then
+            mkdir -p training/piper
+            for f in onnx onnx.json; do curl -fL --retry 4 -o "training/piper/en_US-libritts_r-medium.$f" "https://huggingface.co/rhasspy/piper-voices/resolve/main/en/en_US/libritts_r/medium/en_US-libritts_r-medium.$f"; done
+            python -I tests/voice/teach_speech.py say "$part" results 1300
+          else
+            curl -fL --retry 4 -o talk.parquet "https://huggingface.co/datasets/openslr/librispeech_asr/resolve/main/all/train.$part.parquet"
+            python -I tests/voice/teach_speech.py read talk.parquet results "$(echo $part | tr ./ --)"
+          fi
+      - uses: actions/upload-artifact@v7
+        with:
+          name: teach-${{ strategy.job-index }}
+          path: results
