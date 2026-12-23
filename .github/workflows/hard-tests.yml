@@ -11,14 +11,22 @@ on:
       taught:
         description: Test a taught speech model instead, as "run-id artifact" ("Teach the speech model"). Waking stays the same, so ordinary talk is skipped.
         default: ""
+      small:
+        description: As on a small, slow laptop (under 12 GB of memory, one speech model, the second ear looks at every third frame)
+        type: boolean
+        default: false
 
 permissions:
   contents: read
   actions: read
 
 concurrency:
-  group: hard-${{ github.ref }}-${{ inputs.taught }}
+  group: hard-${{ github.ref }}-${{ inputs.taught }}-${{ inputs.small }}
   cancel-in-progress: true
+
+env:
+  PARAKEET: ${{ inputs.small && '0' || '1' }}
+  EVERY: ${{ inputs.small && '3' || '1' }}
 
 jobs:
   models:
