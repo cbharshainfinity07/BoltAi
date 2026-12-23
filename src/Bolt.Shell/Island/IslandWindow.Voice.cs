@@ -314,7 +314,7 @@ public sealed partial class IslandWindow
                 Run(intents[^1], text);
         }
         // a watch sentence goes straight to the AI: the meaning matcher could read "when X opens, restart the PC" as "restart the PC"
-        if (ask.Count == 0 || _agent is not { Ready: true } || VoiceCommands.IsWatchRequest(text) || VoiceCommands.NeedsThought(text)) { Go(); return; }
+        if (ask.Count == 0 || _agent is not { Ready: true } || VoiceCommands.IsWatchRequest(text) || VoiceCommands.NeedsThought(text) || VoiceCommands.OtherTime(text)) { Go(); return; }
         _agent.Match([.. ask.Select(k => texts[k])], found =>
         {
             for (int j = 0; j < ask.Count; j++)

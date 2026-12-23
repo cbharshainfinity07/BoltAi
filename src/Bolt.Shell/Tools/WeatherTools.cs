@@ -13,18 +13,47 @@ namespace Bolt.Shell.Tools;
 /// </summary>
 public static class WeatherTools
 {
-    public static IEnumerable<ITool> All() => [new Weather()];
+    public static IEnumerable<ITool> All() => [new Weather(), new TimeIn()];
 
     static readonly HttpClient Http = new() { Timeout = TimeSpan.FromSeconds(10) };
+
+    /// <summary>The clock somewhere else. "What time is it in New York" used to say the time here (2026-12-23).</summary>
+    sealed class TimeIn : ITool
+    {
+        public string Name => "time_in";
+        public string Description => "The current time and date in another city or country (use this for \"what time is it in ...\"; never work it out yourself). For a country with several time zones, pass its best known city.";
+        public IReadOnlyList<ToolParam> Params => [new("place", "City, optionally with country, e.g. \"New York\"", Required: true)];
+        public Risk RiskOf(ToolCall c) => Risk.Safe;
+
+        public async Task<ToolResult> RunAsync(ToolCall c, ToolContext ctx)
+        {
+            string place = c.Arg("place");
+            try
+            {
+                if (await Weather.Find(place) is not { } spot) return ToolResult.Fail($"I couldn't find “{place}”", "Check the spelling");
+                var zone = TimeZoneInfo.FindSystemTimeZoneById(spot.Zone);
+                var there = TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, zone);
+                var gap = zone.GetUtcOffset(DateTime.UtcNow) - TimeZoneInfo.Local.GetUtcOffset(DateTime.UtcNow);
+                string apart = gap == TimeSpan.Zero ? "the same as here"
+                    : $"{(int)Math.Abs(gap.TotalHours)} h{(gap.Minutes == 0 ? "" : $" {Math.Abs(gap.Minutes)} min")} {(gap > TimeSpan.Zero ? "ahead of" : "behind")} here";
+                return new ToolResult(true, $"It's {there.ToString("h:mm tt", CultureInfo.InvariantCulture)} in {spot.Name}", $"{there.ToString("dddd d MMMM", CultureInfo.InvariantCulture)}, {apart}");
+            }
+            catch (Exception ex)
+            {
+                Log.Warning("Time in a place: failed ({Err})", ex.Message);
+                return ToolResult.Fail("I couldn't look up the time there", "The place service didn't answer");
+            }
+        }
+    }
 
     sealed class Weather : ITool
     {
         public string Name => "weather";
-        public string Description => "Current weather and today's / tomorrow's forecast for a place, from a weather service (use this, not web_answer, for weather and temperature). Empty place = the user's saved city.";
+        public string Description => "Current weather and the forecast up to 7 days ahead for a place, from a weather service (use this, not web_answer, for weather and temperature). Empty place = the user's saved city.";
         public IReadOnlyList<ToolParam> Params =>
         [
             new("place", "City, optionally with state or country, e.g. \"Mysuru, Karnataka\"; empty for the saved city"),
-            new("day", "Which day", Choices: ["today", "tomorrow"]),
+            new("day", "today, tonight, tomorrow, weekend, or a date like 2026-12-26 (at most 7 days ahead)"),
         ];
         public Risk RiskOf(ToolCall c) => Risk.Safe;
 
@@ -39,20 +68,37 @@ public static class WeatherTools
                 var spot = await Find(place);
                 if (spot is null)
                     return ToolResult.Fail($"I couldn't find “{place}”", "Not in the weather service's place list — check the spelling");
-                var (name, lat, lon) = spot.Value;
+                var (name, lat, lon, _) = spot.Value;
                 FixSaved(saved, name);
                 bool metric = RegionInfo.CurrentRegion.IsMetric;
                 string url = $"https://api.open-meteo.com/v1/forecast?latitude={lat.ToString(CultureInfo.InvariantCulture)}&longitude={lon.ToString(CultureInfo.InvariantCulture)}" +
                     "&current=temperature_2m,apparent_temperature,relative_humidity_2m,wind_speed_10m,weather_code" +
-                    "&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max,weather_code&forecast_days=2&timezone=auto" +
+                    "&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max,weather_code&hourly=temperature_2m,precipitation_probability&forecast_days=8&timezone=auto" +
                     (metric ? "" : "&temperature_unit=fahrenheit&wind_speed_unit=mph");
                 var j = JsonNode.Parse(await Http.GetStringAsync(url));
                 string t = metric ? "°C" : "°F", w = metric ? "km/h" : "mph";
                 int R(JsonNode? n) => (int)Math.Round(n?.GetValue<double>() ?? 0);
                 var cur = j?["current"]; var day = j?["daily"];
-                int d = c.Arg("day") == "tomorrow" ? 1 : 0;
-                string forecast = $"{(d == 0 ? "Today" : "Tomorrow")} {R(day?["temperature_2m_min"]?[d])}–{R(day?["temperature_2m_max"]?[d])} {t}, " +
+                string asked = c.Arg("day").Trim().ToLowerInvariant();
+                var first = DateTime.Parse(day!["time"]![0]!.GetValue<string>(), CultureInfo.InvariantCulture);      // today, there
+                int d = asked switch
+                {
+                    "tomorrow" => 1,
+                    "weekend" or "this weekend" => first.DayOfWeek == DayOfWeek.Sunday ? 0 : DayOfWeek.Saturday - first.DayOfWeek,
+                    _ => DateTime.TryParse(asked, CultureInfo.InvariantCulture, out var on) ? (on.Date - first).Days : 0,
+                };
+                if (d is < 0 or > 7) return ToolResult.Fail("I can only see 7 days ahead", "Pick a day in the coming week");
+                string Day(int d) => $"{(d == 0 ? "Today" : d == 1 ? "Tomorrow" : first.AddDays(d).ToString("dddd d MMMM", CultureInfo.InvariantCulture))} {R(day?["temperature_2m_min"]?[d])}–{R(day?["temperature_2m_max"]?[d])} {t}, " +
                                   $"{Sky(R(day?["weather_code"]?[d]))}, {R(day?["precipitation_probability_max"]?[d])}% chance of rain";
+                string forecast = Day(d);
+                if (asked.Contains("weekend") && first.AddDays(d).DayOfWeek == DayOfWeek.Saturday && d < 7) forecast += ". " + Day(d + 1);
+                if (asked == "tonight")
+                {
+                    // the evening's own hours: the whole day's range said "21 to 31 °C tonight" (2026-12-23)
+                    var hours = Enumerable.Range(18, 6).ToList();
+                    var temps = hours.Select(h => R(j?["hourly"]?["temperature_2m"]?[h])).ToList();
+                    forecast = $"Tonight, 6 PM to midnight: {temps.Min()}–{temps.Max()} {t}, {hours.Max(h => R(j?["hourly"]?["precipitation_probability"]?[h]))}% chance of rain";
+                }
                 string now = $"Now {R(cur?["temperature_2m"])} {t} (feels like {R(cur?["apparent_temperature"])} {t}), {Sky(R(cur?["weather_code"]))}, " +
                              $"humidity {R(cur?["relative_humidity_2m"])}%, wind {R(cur?["wind_speed_10m"])} {w}, measured {cur?["time"]?.GetValue<string>()?[11..]} local time";
                 return new ToolResult(true, $"Weather in {name}", d == 0 ? $"{now}. {forecast}." : $"{forecast}.");
@@ -89,7 +135,7 @@ public static class WeatherTools
         }
 
         /// <summary>"Mysuru, Karnataka" → the best match, preferring one whose state or country has the extra words.</summary>
-        static async Task<(string Name, double Lat, double Lon)?> Find(string place)
+        internal static async Task<(string Name, double Lat, double Lon, string Zone)?> Find(string place)
         {
             var parts = place.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
             string name = parts[0], hint = string.Join(" ", parts.Skip(1)).ToLowerInvariant();
@@ -101,7 +147,7 @@ public static class WeatherTools
                 .ThenByDescending(r => r?["population"]?.GetValue<double>() ?? 0)
                 .First();
             string label = string.Join(", ", new[] { best?["name"]?.ToString(), best?["admin1"]?.ToString() }.Where(s => !string.IsNullOrEmpty(s)).Distinct());
-            return (label, best!["latitude"]!.GetValue<double>(), best["longitude"]!.GetValue<double>());
+            return (label, best!["latitude"]!.GetValue<double>(), best["longitude"]!.GetValue<double>(), best["timezone"]?.ToString() ?? "");
         }
 
         /// <summary>WMO weather codes as words.</summary>

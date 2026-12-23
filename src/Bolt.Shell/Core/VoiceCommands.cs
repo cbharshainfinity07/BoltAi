@@ -38,6 +38,15 @@ public static partial class VoiceCommands
         ["half"] = -1,
     };
 
+    /// <summary>The time or date somewhere else or on another day: "what time is it in New York", "what's the date tomorrow".</summary>
+    public static bool OtherTime(string raw)
+    {
+        string s = raw.ToLowerInvariant();
+        return Rx(@"\b(time|date|day)\b").IsMatch(s)
+            && Rx(@"\b(time|date|day|it|now)\b.*\b(in|at|for|of|on|when|if|after|before|from|tomorrow|yesterday|next|last|this|until)\b(?! (the )?(moment|minute|morning|afternoon|evening|here)\b)(?! (it|today)\b)").IsMatch(s)
+            && Rx(@"^\W*((hey|hi|okay|ok) )?(bolt\W+)?(what|what's|whats|tell me|do you know|can you tell me|when)\b").IsMatch(s);
+    }
+
     /// <summary>
     /// "Don't cancel the timer", "open calculator, actually never mind", "make a folder called apples, sorry, I mean oranges": the
     /// patterns below only see "cancel the timer" and "open calculator" (they really did open it, 2026-12-23), so such a
@@ -131,6 +140,7 @@ public static partial class VoiceCommands
         if (note.Success) return new(VoiceIntentKind.Note, Arg: Tidy(raw, note.Groups[3].Value));
 
         if (Rx(@"\b(take|grab) a screenshot\b|^screenshot$|\bscreen ?shot\b|\bsnip\b").IsMatch(s)) return new(VoiceIntentKind.Screenshot);
+        if (OtherTime(raw)) return new(VoiceIntentKind.Unknown, Arg: raw.Trim());
         if (Rx(@"\bwhat( is|'s) the time\b|\bwhat time is it\b|^time$").IsMatch(s)) return new(VoiceIntentKind.Time);
         if (Rx(@"\bwhat( is|'s) (the |today's )?date\b|\bwhat day is (it|today)\b").IsMatch(s)) return new(VoiceIntentKind.Date);
 
