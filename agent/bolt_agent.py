@@ -32,6 +32,7 @@ RATE = 16000
 FRAME = 1280                      # 80 ms, what openWakeWord expects
 PRE_ROLL = 19                     # frames kept from before the wake (1.5 s): "Hey Bolt" and words said straight after it
 VAD_FRAMES = 12                   # the voice detector looks at the last 0.96 s, so it has some context
+UNSURE = -0.5                     # Whisper alone, less sure of its words than this: stops 311 wrong ones and 17 right ones of about 1,400 requests (pick_test.py, 2026-12-23)
 DOUBT = -4.0                      # a wake with ear + strict check below this may not have been "Hey Bolt" at all: see _meant_for_me
 MORE_THAN_WAKE = 0.9              # seconds of talk that are more than "Hey Bolt" alone
 QUIET_S = 0.7                     # this much silence means the user has finished
@@ -393,7 +394,10 @@ class Agent:
                 # it lost the user's voice. Not a second try with the whole recording: that wrote down what somebody else said (2026-12-23)
                 log(f"only {text!r} from {len(audio) * dt:.1f}s in a noisy room: not heard")
                 text = ""
-            text = self.known_command(pcm, text)
+            guess, text = text, self.known_command(pcm, text) if text.strip() else ""
+            if self.unsure and text == guess and text:               # better "I didn't catch that" than doing something nobody asked for
+                log(f"too unsure of {text!r}: not heard")
+                text = ""
             if self.doubt and not early and not self._meant_for_me(raw, text):
                 log(f"a doubtful wake, then {text!r}: that wasn't for me")
                 send(t="notme")
@@ -440,6 +444,7 @@ class Agent:
 
     def transcribe(self, pcm: np.ndarray) -> str:
         """What was said: by both speech models together if there are two, else by Whisper."""
+        self.unsure = False
         if self.parakeet:
             try:
                 from two_minds import understand
@@ -450,6 +455,8 @@ class Agent:
                 log("second speech model failed:", e)
         return self.whisper_alone(pcm)
 
+    unsure = False                       # whisper_alone's words were a guess
+
     def whisper_alone(self, pcm: np.ndarray) -> str:
         """One greedy-ish pass (no temperature retries), capped length, and Silero VAD so room noise gives "" instead
         of a hallucinated "Bye. Bye." (measured: noise took 21 s and produced exactly that without these)."""
@@ -459,7 +466,9 @@ class Agent:
             vad_parameters={"min_silence_duration_ms": 300, "speech_pad_ms": 200},
             no_speech_threshold=0.6, log_prob_threshold=-1.0,
             initial_prompt=self.prompt())
-        parts = [s.text.strip() for s in segs if s.no_speech_prob < 0.6]
+        segs = [s for s in segs if s.no_speech_prob < 0.6]
+        self.unsure = bool(segs) and min(s.avg_logprob for s in segs) < UNSURE
+        parts = [s.text.strip() for s in segs]
         return " ".join(parts).strip()
 
     def known_command(self, pcm: np.ndarray, text: str) -> str:
