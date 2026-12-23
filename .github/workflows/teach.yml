@@ -1,0 +1,52 @@
+# Teaches Bolt's speech model to follow one voice while others talk (tests/voice/teach.py). Started by hand.
+name: Teach the speech model
+
+on:
+  workflow_dispatch:
+    inputs:
+      sounds:
+        description: The "Make teaching speech" run to learn from
+        default: "51244431729"
+      minutes:
+        default: "150"
+      ways:
+        description: A JSON list of "seed learning-rate"
+        default: '["1 3e-4", "2 3e-4", "3 3e-4", "4 1e-3"]'
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  learn:
+    name: ${{ matrix.way }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 330
+    strategy:
+      fail-fast: false
+      matrix:
+        way: ${{ fromJSON(inputs.ways) }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - run: |
+          pip install torch==2.5.1 --index-url https://download.pytorch.org/whl/cpu
+          sudo apt-get update -q && sudo apt-get install -yq libportaudio2
+          pip install faster-whisper==1.2.1 transformers==4.46.3 "huggingface_hub<1" "numpy<2.3" scipy soundfile sounddevice onnxruntime
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          SOUNDS: ${{ inputs.sounds }}
+        run: gh run download "$SOUNDS" -R "$GITHUB_REPOSITORY" -D sounds -p "teach-*"
+      - env:
+          WAY: ${{ matrix.way }}
+          MINUTES: ${{ inputs.minutes }}
+        run: |
+          read -r seed rate <<< "$WAY"
+          python -I -u tests/voice/teach.py learn sounds results "$seed" "$MINUTES" "$rate"
+          rm -rf results/before
+      - uses: actions/upload-artifact@v7
+        with:
+          name: learned-${{ strategy.job-index }}
+          path: results
