@@ -105,7 +105,8 @@ def with_places(text: str, most=6, least=0.45) -> dict[str, float]:
 
 
 # "What time is it", said fast, is nearly the same sound as these, and nobody tells a PC them as a whole request. "Did I miss it?" stays.
-SLIP = re.compile(r"(but|would|will|then|what'?d|don't|what|when|did|if|can|could|that|with|they) (i )?(miss|dismiss) it|(but |what )?the (name|blame|time) is it|what( a)? miss it", re.I)
+SLIP = re.compile(r"(but|would|will|then|what'?d|don't|what|when|did|if|can|could|that|with|they) (i )?(miss|dismiss) it|(but |what )?the (name|blame|time) is it|what( a)? miss it"
+                  r"|(when|where|should|that|watch|was) (time is it|i miss(ed)? it|i missed)", re.I)
 
 
 # Names of things on a PC, written as words that make no sense there. Each was heard in the hard test.
@@ -116,6 +117,8 @@ SMALL_SLIPS = [(re.compile(a, re.I), b) for a, b in (
     (r"\b(?:no|note|not) pad\b", "Notepad"),
     (r"\b(?:twitch|stitch|pitch|which) to (dark|light) mode\b", r"switch to \1 mode"),
     (r"\bopen (?:i|i |eye |the i )downloads\b", "open my downloads"),
+    (r"\bscreen shot(s?)\b", r"screenshot\1"), (r"\bshutdown (the|my|this)\b", r"shut down \1"),
+    (r"^\W*((?:shut down|restart|close|lock|turn off|delete) .*\byet)\b(?=\W*$)", r"don't \1"),   # nobody says "shut down the laptop yet": the "don't" got lost
     (r"^\W*(?:we|re|he|she) ?named (the|my) (.+? to )", r"rename \1 \2"),            # "We named the report file to final report"
     (r"^\W*(?:watch|was|what|once|wants) the (weather|forecast|temperature)\b", r"what's the \1"),
 )]

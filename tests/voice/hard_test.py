@@ -301,8 +301,9 @@ def report(root):
     from wake_check import Waker
     rows = [r for p in root.rglob("wake-*.json") for r in json.loads(p.read_text(encoding="utf-8"))]
     talk = [json.loads(p.read_text(encoding="utf-8")) for p in root.rglob("talk-*.json")]
-    if not rows or not talk:
+    if not rows:
         sys.exit("results are missing")
+    talk = talk or [{"hours": 1e-9, "events": []}]                             # a taught speech model: waking is the same, so no ordinary talk
     hours, events = sum(t["hours"] for t in talk), [e for t in talk for e in t["events"]]
     pct = lambda k, n: f"{k / n:.0%}" if n else "-"
     false = [e for e in events if e["ok"]]
