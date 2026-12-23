@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
     inputs:
       taught:
-        description: The taught speech model, as "run-id artifact"
+        description: The taught speech model, as "run-id artifact", or "-" for the one Bolt has
         default: "51295448919 joined"
       what:
         description: A JSON list of conditions
@@ -51,6 +51,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           TAUGHT: ${{ inputs.taught }}
         run: |
+          [ "$TAUGHT" = - ] && exit 0
           read -r run name <<< "$TAUGHT"
           gh run download "$run" -R "$GITHUB_REPOSITORY" -D taught -n "$name"
           cp taught/after/* agent/models/whisper-small.en/
