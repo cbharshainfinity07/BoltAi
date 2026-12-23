@@ -132,8 +132,18 @@ jobs:
           key: hard-${{ hashFiles('agent/setup_models.py', '.github/workflows/hard-tests.yml', 'agent/models/hey_bolt*.onnx') }}
           fail-on-cache-miss: true
       - run: pip install -r agent/requirements.txt soundfile
-      - run: curl.exe -fL --retry 4 -o talk.tar.gz https://www.openslr.org/resources/12/${{ matrix.set }}.tar.gz
-      - run: Move-Item talk.tar.gz ${{ matrix.set }}.tar.gz; python -I tests/voice/hard_test.py talk ${{ matrix.set }}.tar.gz results
+      - uses: actions/cache@v6           # the site is down now and then
+        with:
+          path: ${{ matrix.set }}.tar.gz
+          key: talk-${{ matrix.set }}
+      - shell: bash
+        run: |
+          f=${{ matrix.set }}.tar.gz
+          for site in https://www.openslr.org https://us.openslr.org https://openslr.elda.org https://openslr.magicdatatech.com; do
+            [ -s "$f" ] || curl -fL --retry 2 --connect-timeout 20 -o "$f" "$site/resources/12/$f" || rm -f "$f"
+          done
+          ls -l "$f"
+      - run: python -I tests/voice/hard_test.py talk ${{ matrix.set }}.tar.gz results
       - if: always()
         uses: actions/upload-artifact@v7
         with:
