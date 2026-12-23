@@ -1,0 +1,43 @@
+# When "Teach the speech model" is done, the model with the best quick check takes both full exams (hard-tests.yml).
+name: Examine what was taught
+
+on:
+  workflow_run:
+    workflows: ["Teach the speech model"]
+    types: [completed]
+  workflow_dispatch:
+    inputs:
+      run:
+        description: A run of "Teach the speech model"; only says which model is best, starts nothing
+        required: true
+
+permissions:
+  contents: read
+  actions: write
+
+jobs:
+  best:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      RUN: ${{ inputs.run || github.event.workflow_run.id }}
+    steps:
+      - run: |
+          gh run download "$RUN" -D all
+          cat > best.py <<'PY'
+          import json, glob
+          from pathlib import Path
+          best = []
+          for f in glob.glob("all/*/check.json"):
+              x = json.load(open(f)); now = {k: v[0] for k, v in x.items() if not k.startswith("before")}
+              print(Path(f).parent.name, sum(now.values()), now); best.append((sum(now.values()), Path(f).parent.name))
+          open("best.txt", "w").write(max(best)[1])
+          PY
+          python -I best.py | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "best: $(cat best.txt)" | tee -a "$GITHUB_STEP_SUMMARY"
+      - if: github.event_name == 'workflow_run'
+        run: |
+          gh workflow run hard-tests.yml -f taught="$RUN $(cat best.txt)"
+          gh workflow run hard-tests.yml -f taught="$RUN $(cat best.txt)" -f small=true
