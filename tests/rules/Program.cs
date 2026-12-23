@@ -19,6 +19,10 @@ foreach (var (q, a) in new (string, string?)[] {
     ("30°C in °F", "86"), ("how many minutes in a day", "1,440"), ("how many seconds are in an hour", "3,600"),
     ("what's the date tomorrow", "Tomorrow is"), ("what day is it tomorrow", "Tomorrow is"), ("what day was it yesterday", "Yesterday was"), ("what day is it in 10 days", "That will be"), ("what day is tomorrow", "Tomorrow is"), ("what is the date 2 weeks from now", "That will be"),
     ("how much battery do I have left", ""), ("is my laptop charging", ""), ("what's my battery percentage", ""), ("battery level", ""), ("how much battery is left?", ""), ("how much storage do I have left", "GB"), ("how much space is left on my laptop", "GB"),
+    ("how do you spell rhythm", "R, H, Y, T, H, M"), ("how is colour spelled", "C, O, L"), ("spell necessary", "N, E, C, E, S, S, A, R, Y"), ("flip a coin", "s"), ("roll a dice", "You rolled"), ("pick a number between 5 and 5", "5"),
+    ("how many days until Christmas", "25 December"), ("how many days till January 1st", "1 January"), ("how long until 15 August", "15 August"), ("how many days left until new year", "1 January"), ("how many days until february 29", "29 February"),
+    ("Thank you!", "welcome"), ("who are you?", "Bolt"),
+    ("how long until the meeting", null), ("how do you spell", null), ("how many days until my birthday", null), ("thank you card ideas", null), ("who are you talking to", null), ("how do you cook rice", null), ("how is john", null),
     ("what is love", null), ("what's 5 star hotel", null), ("how many people live in India", null), ("will my battery last two hours", null), ("tell me when my battery drops below 15%", null), ("what day is Diwali", null),
     ("open calculator and work out 5 times 6", null), ("what is 5 times 6 in calculator", null), ("how many miles in 5 kilos", null), ("what is the 7 plus", null), ("set the brightness to 45%", null), ("how much space does Chrome use", null),
     ("what time is it in 10 days", null), ("who won 2 minus 1", null), ("how much battery does my phone have", null), ("convert this to pdf", null), ("what's the weather tomorrow", null) }) Says(q, a);

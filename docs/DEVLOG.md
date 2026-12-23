@@ -983,3 +983,5 @@ Run 10 got 119 requests newly right and 77 newly wrong, and had no false wakes i
 - **"Please don't mute my laptop"** made the AI try to set the volume. A plain "don't ..." is now answered by Bolt itself: "OK, I won't". So is "how much time is left on the timer".
 - **Free AI limit:** a day of tests used it up. Every step sends about 5,800 tokens. Groq doesn't count the start of a prompt it has seen in the last 2 hours if it is exactly the same, so the time, windows and memory moved from the start to the end. The log shows how much was cached; not measured yet.
 - `list_controls` also says what is chosen in drop-downs and ticked in check boxes. What is typed in text boxes is never included.
+
+**Answered without the AI** (`Core/OwnAnswers.cs`): a free Groq key allows 200,000 tokens and 100 steps a day, which is about 34 steps at 5,800 tokens each. Sums, percentages, units, days, battery, free space, spelling, coin, dice, "thank you" and "who are you" no longer use any. Only when the whole sentence fits. `tests/rules` checks 137 sentences in a second, also those that must still go to the AI.

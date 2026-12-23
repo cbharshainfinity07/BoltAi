@@ -19,7 +19,7 @@ public static class OwnAnswers
         string s = Rx(@"^\W*((hey|hi|okay|ok) )?(bolt\W+)?((please|so|and|can you tell me|could you tell me|tell me|do you know)\W+)*").Replace(raw.ToLowerInvariant().Replace('’', '\''), "");
         s = Digits(Rx(@"(?<=\d),(?=\d{2,3}\b)").Replace(s, "").TrimEnd('.', '!', '?', ' '));
         s = Rx(@"(?<!from) (please|for me|right now|now|at the moment|currently)$").Replace(s, "");
-        return Sum(s) ?? Convert(s) ?? Day(s) ?? Battery(s) ?? Space(s);
+        return Sum(s) ?? Convert(s) ?? Day(s) ?? Until(s) ?? Battery(s) ?? Space(s) ?? Chat(s);
     }
 
     // ------------------------------------------------------------------ numbers in words
@@ -124,6 +124,31 @@ public static class OwnAnswers
         return w is "tomorrow" ? $"Tomorrow is {date}" : w is "yesterday" ? $"Yesterday was {date}" : far > 0 ? $"That will be {date}" : $"That was {date}";
     }
 
+    static readonly string[] Months = ["january", "february", "march", "april", "may", "june", "july", "august", "september", "october", "november", "december"];
+
+    /// <summary>"How many days until Christmas", "how long till 15 August".</summary>
+    static string? Until(string s)
+    {
+        string months = string.Join("|", Months);
+        var m = Rx($@"^(?:how many days|how long) (?:is it |are there |are left |left )?(?:until|till|to|before) (?:(christmas|xmas|new year'?s?(?: day)?|valentine'?s?(?: day)?|halloween)|(?:the )?(\d{{1,2}})(?:st|nd|rd|th)?(?: of)? ({months})|({months}) (?:the )?(\d{{1,2}})(?:st|nd|rd|th)?)$").Match(s);
+        if (!m.Success) return null;
+        string named = m.Groups[1].Value;
+        var (day, month) = named switch
+        {
+            "christmas" or "xmas" => (25, 12), "halloween" => (31, 10),
+            _ when named.StartsWith("new year") => (1, 1), _ when named.StartsWith("valentine") => (14, 2),
+            _ => m.Groups[2].Success ? (int.Parse(m.Groups[2].Value), Array.IndexOf(Months, m.Groups[3].Value) + 1) : (int.Parse(m.Groups[5].Value), Array.IndexOf(Months, m.Groups[4].Value) + 1),
+        };
+        var today = DateTime.Now.Date;
+        for (int y = today.Year; y <= today.Year + 8; y++)      // 29 February comes every four (or eight) years
+            if (day >= 1 && day <= DateTime.DaysInMonth(y, month) && new DateTime(y, month, day) is var d && d >= today)
+            {
+                int n = (d - today).Days;
+                return n == 0 ? $"That's today, {d:d MMMM}" : n == 1 ? $"That's tomorrow, {d:d MMMM}" : $"{n} days, it's on {d:dddd, d MMMM}";
+            }
+        return null;
+    }
+
     // ------------------------------------------------------------------ this PC
 
     static string? Battery(string s)
@@ -152,5 +177,23 @@ public static class OwnAnswers
             return all.Count == 1 ? $"{One(all[0])} GB is free" : string.Join(", ", all.Take(3).Select(d => $"{One(d)} GB is free on {d.Name[..1]}"));
         }
         catch (IOException) { return null; }
+    }
+
+    // ------------------------------------------------------------------ small things
+
+    static string? Chat(string s)
+    {
+        if (Rx(@"^(?:(?:how do you|how do i|how to|how would you) )?spell (?:the word )?([a-z']{2,25})$|^how is ([a-z']{2,25}) spelled$").Match(s) is { Success: true } m)
+            return string.Join(", ", (m.Groups[1].Value + m.Groups[2].Value).Where(char.IsLetter).Select(char.ToUpperInvariant));
+        if (Rx(@"^(flip|toss) (a|the) coin$|^heads or tails$").IsMatch(s)) return Random.Shared.Next(2) == 0 ? "Heads" : "Tails";
+        if (Rx(@"^(roll|throw) (a|the|1) (dice|die)$").IsMatch(s)) return $"You rolled a {Random.Shared.Next(1, 7)}";
+        if (Rx(@"^(?:pick|choose|give me|say) (?:a |any )?(?:random )?number (?:between|from) (\d{1,9}) (?:and|to) (\d{1,9})$").Match(s) is { Success: true } n)
+        {
+            var (a, b) = (long.Parse(n.Groups[1].Value), long.Parse(n.Groups[2].Value));
+            return Random.Shared.NextInt64(Math.Min(a, b), Math.Max(a, b) + 1).ToString("#,0", CultureInfo.InvariantCulture);
+        }
+        if (Rx(@"^(thanks|thank you|thank u|thanks a lot|thank you so much|thank you very much|thanks bolt|thank you bolt|many thanks)$").IsMatch(s)) return "You're welcome";
+        if (Rx(@"^(who are you|what are you|what is your name|what's your name|what is bolt|introduce yourself)$").IsMatch(s)) return "I'm Bolt, the voice assistant on this PC";
+        return null;
     }
 }
