@@ -37,9 +37,9 @@ public static partial class VoiceCommands
 
         // Settings pages
         var set = Rx(@"^(open|show|go to|take me to|bring up)( me)?( the| my)? (?<p>.+?) settings$|^(?<p>.+?) settings$").Match(s);
+        if (Rx(@"^(open|show|go to)( the)? (my |windows |pc |computer |laptop )?settings( app| page| menu)?$|^settings$").IsMatch(s)) return Call("open_settings");   // first: the rule below took "open" for the page
         if (set.Success && !Rx(@"\b(chrome|browser|spotify|whatsapp|discord|steam|zoom|teams|vs code|word|excel|game)\b").IsMatch(set.Groups["p"].Value))
             return Call("open_settings", ("page", set.Groups["p"].Value));
-        if (Rx(@"^(open|show|go to)( the)? (windows )?settings( app)?$|^settings$").IsMatch(s)) return Call("open_settings");
         return null;
     }
 
