@@ -1,0 +1,147 @@
+// A pretend phone against Bolt's real phone code: the page's own link.js, a relay, and tests/phone/host. It also tries to break in.
+//   node tests/phone/phone_test.mjs [relay]      without a relay: starts tests/phone/local_relay.py (needs Python with aiohttp)
+import { spawn } from "node:child_process";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import { createInterface } from "node:readline";
+import { fileURLToPath } from "node:url";
+import { Link, fromCode, lockKey, unb64 } from "../../phone/page/link.js";
+
+const here = dirname(fileURLToPath(import.meta.url)), data = mkdtempSync(join(tmpdir(), "bolt-phone-"));
+const local = !process.argv[2], web = process.argv[2] ?? "http://127.0.0.1:8791", relay = web.replace(/^http/, "ws");
+const nap = (ms) => new Promise((r) => setTimeout(r, ms));
+let good = 0, bad = 0, host, waiting = [];
+function check(what, ok, more = "") { ok ? good++ : bad++; console.log(`${ok ? "  ok  " : "FAILED"} ${what}${ok ? "" : "  " + JSON.stringify(more)}`); }
+
+const py = local ? spawn("python", [join(here, "local_relay.py"), "8791"], { stdio: "ignore" }) : null;
+async function startHost() {
+  host = spawn(join(here, "host/bin/Release/net10.0-windows10.0.22621.0/host.exe"), [web, data]);
+  createInterface({ input: host.stdout }).on("line", (l) => waiting.shift()?.(JSON.parse(l)));
+  host.stderr.on("data", (d) => console.log("host:", String(d)));
+  await new Promise((r) => waiting.push(r));
+}
+const tell = (command) => new Promise((r) => { waiting.push(r); host.stdin.write(command + "\n"); });
+async function until(what, ms = 8000) { const end = Date.now() + ms; for (;;) { const v = await what(); if (v || Date.now() > end) return v; await nap(60); } }
+
+/** A phone that writes down everything that happens to it. */
+function phone({ room, device, key }) {
+  const p = { states: [], got: [], why: 0 };
+  p.link = new Link({ relay, room, device, key, on: { state: (s, w) => { p.states.push(s); if (s === "closed") p.why = w; }, message: (m) => p.got.push(m) } });
+  p.is = (s) => until(() => p.states.at(-1) === s);
+  p.next = async (t, ms) => { const i = await until(() => p.got.findIndex((m) => m.t === t) + 1, ms); return i ? p.got.splice(i - 1, 1)[0] : null; };
+  p.link.connect();
+  return p;
+}
+async function pair(pin = "2580") {
+  const { code } = await tell("pair"), p = phone({ ...(await fromCode(code)), device: "pair" });
+  await p.is("open");
+  await p.link.send({ t: "pair", name: "Test phone", pin });
+  const m = await p.next("paired");
+  p.link.close();
+  return m && { room: m.room, device: m.id, key: await lockKey(unb64(m.key)), raw: m.key, pc: m.pc, code };
+}
+
+await until(() => fetch(web).then((r) => r.ok, () => false), 20000);
+await startHost();
+console.log("\nUsing it");
+const me = await pair();
+check("a phone connects with the code on the screen", me?.room?.length === 32 && me.pc.length > 0, me);
+let p = phone(me);
+await p.is("open"); await p.link.send({ t: "in" });
+check("straight after pairing it's in", await p.next("in"));
+await p.link.send({ t: "ask", id: 1, text: "what time is it, ನಮಸ್ಕಾರ 👋" });
+let r = await p.next("reply");
+check("a question gets its answer", r?.id === 1 && r.text === "You said: what time is it, ನಮಸ್ಕಾರ 👋", r);
+await p.link.send({ t: "ask", id: 2, text: "delete test.txt" });
+let q = await p.next("question");
+check("something risky asks first", q?.text.includes("Delete"), q);
+await p.link.send({ t: "answer", q: q.q - 1, yes: true });
+check("a yes to an older question does nothing", (await p.next("reply", 700)) === null);
+await p.link.send({ t: "answer", q: q.q, yes: true });
+r = await p.next("reply");
+check("yes goes ahead", r?.text === "Deleted", r);
+await p.link.send({ t: "ask", id: 3, text: "delete test.txt" });
+q = await p.next("question"); await p.link.send({ t: "answer", q: q.q, yes: false });
+r = await p.next("reply");
+check("no leaves it alone", r?.text.includes("left it alone"), r);
+let slow = [];
+for (let i = 0; i < 12; i++) { const a = performance.now(); await p.link.send({ t: "ask", id: 10 + i, text: "hi" }); await until(() => p.got.some((m) => m.t === "reply" && m.id === 10 + i)); slow.push(performance.now() - a); }
+console.log(`       there and back: ${Math.round(slow.sort((a, b) => a - b)[6])} ms`);
+p.got.length = 0;
+for (let i = 0; i < 12; i++) await p.link.send({ t: "ask", id: 30 + i, text: "hi" });
+await until(() => p.got.filter((m) => m.t === "reply").length === 12);
+check("more than 20 requests in a minute are held back", p.got.some((m) => m.ok === false && m.text.includes("Wait a minute")));
+
+console.log("\nComing back");
+p.link.close(); host.stdin.write("quit\n"); await nap(800); await startHost();
+p = phone(me);
+await p.is("open"); await p.link.send({ t: "in" });
+check("it asks for the PIN", (await p.next("pin?"))?.left === 5);
+const before = (await tell("status")).Asked.length;
+await p.link.send({ t: "ask", id: 4, text: "open my mail" });
+check("without the PIN nothing reaches Bolt", (await p.next("pin?"))?.left === 5 && (await tell("status")).Asked.length === before);
+await p.link.send({ t: "pin", pin: "1111" });
+check("a wrong PIN is refused and counted", (await p.next("pin?"))?.left === 4);
+await p.link.send({ t: "pin", pin: "2580" });
+check("the right PIN lets it in", await p.next("in"));
+check("and the count starts again", (await tell("status")).wrong[0] === 0);
+
+console.log("\nTrying to break in");
+/** The relay itself as the attacker: raw messages, no key. */
+async function raw(room, first) { const ws = new WebSocket(`${relay}/ws?room=${room}&side=phone`), got = []; let closed = 0; ws.onmessage = (e) => got.push(e.data); ws.onclose = (e) => { closed = e.code || 1; }; await until(() => got.length); if (first) ws.send(first); return { ws, got, closed: () => closed }; }
+const spy = []; const send = WebSocket.prototype.send;
+WebSocket.prototype.send = function (d) { spy.push(d); return send.call(this, d); };
+p.link.close(); p = phone(me); await p.is("open"); await p.link.send({ t: "in" }); await p.next("in"); await p.link.send({ t: "ask", id: 5, text: "echo secret-word" }); await p.next("reply");
+WebSocket.prototype.send = send;
+const mine = spy.filter((d) => d !== "ping");
+let count = (await tell("status")).Asked.length;
+p.link.ws.send(mine.at(-1));
+check("a message sent twice closes the connection", await p.is("closed") && (await tell("status")).Asked.length === count);
+let x = await raw(me.room, mine[0]);
+await until(() => x.got.length > 1); for (const d of mine.slice(1)) if (x.ws.readyState === 1) x.ws.send(d);
+check("a whole recorded visit played again does nothing", (await until(x.closed)) && (await tell("status")).Asked.length === count);
+p = phone(me); await p.is("open");
+const lock = p.link.keys; p.link.keys = { ...lock, sent: 3 }; await p.link.send({ t: "in" });
+check("a message out of order closes the connection", await p.is("closed"));
+p = phone(me); await p.is("open"); spy.length = 0; WebSocket.prototype.send = function (d) { const m = JSON.parse(d); const b = unb64(m.x); b[3] ^= 1; m.x = btoa(String.fromCharCode(...b)); return send.call(this, JSON.stringify(m)); };
+await p.link.send({ t: "in" }); WebSocket.prototype.send = send;
+check("a changed message closes the connection", await p.is("closed"));
+p = phone({ ...me, key: await lockKey(crypto.getRandomValues(new Uint8Array(32))) });
+await p.is("open"); await p.link.send({ t: "in" });
+check("the right room and name with a wrong key get nothing", await p.is("closed") && p.got.length === 0);
+x = await raw(me.room, JSON.stringify({ t: "hi", d: "0123456789abcdef", e: "AAAA", n: "AAAA" }));
+check("an unknown phone is sent away", await until(x.closed));
+x = await raw(me.room, "{not json");
+check("rubbish is sent away", await until(x.closed));
+x = new WebSocket(`${relay}/ws?room=${me.room}&side=pc`); let in_ = null; x.onopen = () => { in_ = true; }; x.onerror = () => { in_ = false; };
+await until(() => in_ !== null);
+check("a phone can't pretend to be the PC", in_ === false);
+p = phone(me); await p.is("open"); await p.link.send({ t: "in" });
+check("after all that the real phone still works", await p.next("in"));
+
+const used = phone({ ...(await fromCode(me.code)), device: "pair" });
+check("a used code is dead", await used.is("pc-off")); used.link.close();
+const { code } = await tell("pair"), pr = await fromCode(code);
+for (let i = 0; i < 5; i++) { const g = phone({ room: pr.room, device: "pair", key: await lockKey(new Uint8Array(32).fill(i)) }); await g.is("open"); await g.link.send({ t: "pair", name: "x", pin: "0000" }); await g.is("closed"); g.link.close(); }
+check("five wrong tries cancel a code", (await until(async () => (await tell("status")).code === null)) && (await tell("status")).phones === 1);
+
+p.link.close(); host.stdin.write("quit\n"); await nap(800); await startHost();
+for (let i = 0; i < 5; i++) { p = phone(me); await p.is("open"); await p.link.send({ t: "in" }); await p.next("pin?", 3000); await p.link.send({ t: "pin", pin: "000" + i }); r = i < 4 ? await p.next("pin?") : await p.next("removed"); if (i < 4) p.link.close(); }
+check("five wrong PINs remove the phone, even with new connections in between", r?.t === "removed" && (await tell("status")).phones === 0, r);
+p = phone(me);
+check("then it can't come back", !(await until(() => p.states.includes("open"), 1500))); p.link.close();
+const two = await pair("44444444"); p = phone(two); await p.is("open"); await p.link.send({ t: "in" }); await p.next("in");
+await tell("remove");
+check("“Remove” on the PC tells the phone and cuts it off", (await p.next("removed")) && await p.is("closed")); p.link.close();
+
+if (local) {
+  // short words turn up in scrambled text by chance, so: every message is only a greeting or a locked box, and long secrets are nowhere
+  const seen = (await (await fetch(web + "/test/seen")).json()).map((m) => m.replace(/^[0-9a-f]{12}\|/, "")).filter((m) => m && m !== "{not json");
+  const shapes = new Set(seen.map((m) => Object.keys(JSON.parse(m)).sort().join()));
+  check(`the relay saw only greetings and locked messages (${seen.length})`, seen.length > 100 && [...shapes].every((k) => ["c,x", "d,e,n,t", "e,n,t"].includes(k)) && !/secret-word|Test phone|You said/.test(seen) && !seen.join().includes(me.raw), [...shapes]);
+}
+console.log(`\n${good} of ${good + bad} right`);
+host.stdin.write("quit\n"); py?.kill(); await nap(500);
+rmSync(data, { recursive: true, force: true });
+process.exit(bad ? 1 : 0);

@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Bolt's real phone code with a pretend Bolt behind it (tests/phone/phone_test.mjs talks to it) -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0-windows10.0.22621.0</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="..\..\..\src\Bolt.Shell\Remote\*.cs" LinkBase="Remote" />
+    <Compile Include="..\..\..\src\Bolt.Shell\Core\Secrets.cs" />
+    <Compile Include="..\..\..\src\Bolt.Shell\Sense\LockedPc.cs" />
+    <PackageReference Include="Serilog" Version="4.*" />
+    <PackageReference Include="Serilog.Sinks.File" Version="6.*" />
+    <PackageReference Include="System.Security.Cryptography.ProtectedData" Version="10.*" />
+  </ItemGroup>
+</Project>

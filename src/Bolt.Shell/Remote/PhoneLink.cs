@@ -1,0 +1,371 @@
+using System.Collections.Concurrent;
+using System.Net.WebSockets;
+using System.Runtime.InteropServices;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
+using System.Text.RegularExpressions;
+using Bolt.Shell.Core;
+using Bolt.Shell.Sense;
+using Serilog;
+
+namespace Bolt.Shell.Remote;
+
+/// <summary>One request from a phone: what Bolt does and answers goes back through this.</summary>
+public sealed class PhoneTurn(long id, Action<object> send)
+{
+    static int _questions;
+    public bool Answered { get; private set; }
+    /// <summary>The yes/no question that is waiting on the phone, 0 if none. A "yes" counts only for this one.</summary>
+    public int Question { get; private set; }
+
+    public void Doing(string text) { if (!Answered && text.Length > 0) send(new { t = "doing", id, text }); }
+    public void Ask(string text, string detail) { Question = Interlocked.Increment(ref _questions); send(new { t = "question", q = Question, text, detail }); }
+    public void AskOver() { if (Question == 0) return; send(new { t = "over", q = Question }); Question = 0; }
+    public void Reply(string text, bool ok) { if (Answered) return; Answered = true; AskOver(); send(new { t = "reply", id, text, ok }); }
+}
+
+/// <summary>What Bolt does with a phone's messages (the island window).</summary>
+public interface IPhoneHost
+{
+    void AskFromPhone(string text, PhoneTurn turn);
+    void AnswerFromPhone(int question, bool yes);
+}
+
+/// <summary>
+/// Phone control. Bolt calls out to the relay and waits there; nothing can connect to this PC. A phone gets in with its own key, made when
+/// it was paired with the code on this screen, and with its PIN. See docs/phone.md.
+/// </summary>
+public sealed class PhoneLink : IDisposable
+{
+    static readonly TimeSpan PairFor = TimeSpan.FromMinutes(5), PinRest = TimeSpan.FromMinutes(5);
+
+    readonly IPhoneHost _host;
+    Uri? _relay;
+    Room? _home, _pairing;
+    readonly ConcurrentDictionary<string, DateTime> _pinOk = new();      // when each phone last showed that its owner has it
+
+    public PhoneLink(IPhoneHost host) { _host = host; Phones.Changed += OnPhones; }
+
+    public string Status { get; private set; } = "Off";
+    public event Action? Changed;
+    void Say(string status) { if (Status == status) return; Status = status; Log.Information("Phone: {Status}", status); Changed?.Invoke(); }
+
+    /// <summary>https (or http on this PC, for tests) → the relay's address, or null if it isn't one.</summary>
+    public static Uri? Relay(string text) =>
+        Uri.TryCreate(text.Trim(), UriKind.Absolute, out var u) && (u.Scheme == "https" || (u.Scheme == "http" && u.IsLoopback)) && u.AbsolutePath == "/" ? u : null;
+
+    /// <summary>On, with this relay; or off (null).</summary>
+    public void Use(Uri? relay)
+    {
+        if (relay == _relay) return;
+        _relay = relay;
+        _home?.Dispose(); _home = null;
+        StopPairing();
+        OnPhones();
+    }
+
+    void OnPhones()
+    {
+        if (_relay is null) { _home?.Dispose(); _home = null; Awake(false); Say("Off"); return; }
+        if (Phones.All().Count == 0) { _home?.Dispose(); _home = null; Awake(false); Say("No phone is connected yet"); return; }
+        _home ??= new Room(this, _relay, Phones.RoomSecret(), null);
+        Awake(true);
+        Changed?.Invoke();
+    }
+
+    // ---- pairing
+
+    public string? PairCode { get; private set; }
+    public DateTime PairUntil { get; private set; }
+
+    /// <summary>A new code for one phone, good for five minutes. The address (for the QR code) has it after #, which browsers never send.</summary>
+    public string? StartPairing()
+    {
+        if (_relay is null || Phones.All().Count >= Phones.Max) return null;
+        StopPairing();
+        PairCode = PhoneCrypto.NewCode();
+        PairUntil = DateTime.Now + PairFor;
+        var (room, key) = PhoneCrypto.FromCode(PairCode);
+        var mine = _pairing = new Room(this, _relay, room, key);
+        _ = Task.Delay(PairFor).ContinueWith(_ => { if (_pairing == mine) StopPairing(); });
+        Log.Information("Phone: waiting for a new phone, 5 minutes");
+        Changed?.Invoke();
+        return $"{_relay.GetLeftPart(UriPartial.Authority)}/#{PairCode}";
+    }
+
+    public void StopPairing()
+    {
+        if (_pairing is null) return;
+        _pairing.Dispose(); _pairing = null; PairCode = null;
+        Changed?.Invoke();
+    }
+
+    public void Remove(string id)
+    {
+        _home?.SendAway(id);
+        _pinOk.TryRemove(id, out _);
+        Phones.Remove(id);
+        Log.Information("Phone: removed");
+    }
+
+    // ---- staying awake: a sleeping PC can't hear a phone
+
+    /// <summary>Settings › Phone: keep the PC from falling asleep by itself, only while it's plugged in.</summary>
+    public bool KeepAwake { get => _keepAwake; set { _keepAwake = value; Awake(_home is not null); } }
+    bool _keepAwake = true;
+    System.Threading.Timer? _awake;
+
+    void Awake(bool on)
+    {
+        _awake?.Dispose(); _awake = null;
+        // each call restarts Windows' own sleep countdown once, so nothing stays switched on if Bolt closes
+        if (on && _keepAwake)
+            _awake = new System.Threading.Timer(_ => { if (System.Windows.Forms.SystemInformation.PowerStatus.PowerLineStatus == System.Windows.Forms.PowerLineStatus.Online) SetThreadExecutionState(1); }, null, 0, 50_000);
+    }
+
+    [DllImport("kernel32.dll")] static extern uint SetThreadExecutionState(uint flags);     // 1 = ES_SYSTEM_REQUIRED: the screen may still turn off
+
+    // ---- one phone's connection
+
+    sealed class Talk(Room room, string cid)
+    {
+        PhoneCrypto? _keys;
+        public Phone? Phone;
+        public bool In;
+        int _asks; DateTime _since;
+
+        public void Send(object message)
+        {
+            lock (this)
+            {
+                if (_keys is null) return;
+                var (c, x) = _keys.Lock(JsonSerializer.Serialize(message));
+                room.Send($"{cid}|{JsonSerializer.Serialize(new { c, x })}");
+            }
+        }
+
+        public void Close() { lock (this) { _keys?.Dispose(); _keys = null; In = false; } room.Send(cid + "|"); }
+
+        public void Got(string text)
+        {
+            using var doc = JsonDocument.Parse(text);
+            var m = doc.RootElement;
+            if (m.TryGetProperty("t", out var t) && t.GetString() == "hi") { Hello(m); return; }
+            string plain;
+            lock (this) { if (_keys is null) return; plain = _keys.Open(m.GetProperty("c").GetUInt32(), m.GetProperty("x").GetString()!); }
+            using var inner = JsonDocument.Parse(plain);
+            if (room.PairKey is not null) Pair(inner.RootElement); else Message(inner.RootElement);
+        }
+
+        void Hello(JsonElement m)
+        {
+            string device = m.GetProperty("d").GetString() ?? "";
+            byte[]? key = room.PairKey is { } pair && device == "pair" ? pair
+                : room.PairKey is null && (Phone = Phones.Find(device)) is { } p ? Convert.FromBase64String(p.Key) : null;
+            if (key is null) { Log.Information("Phone: an unknown phone tried to connect"); room.Send(cid + "|"); return; }
+            In = false;
+            var (keys, e, n) = PhoneCrypto.Agree(device, key, m.GetProperty("e").GetString()!, m.GetProperty("n").GetString()!);
+            lock (this)
+            {
+                _keys?.Dispose();
+                _keys = keys;
+                room.Send($"{cid}|{JsonSerializer.Serialize(new { t = "hi", e, n })}");      // before anything locked with the new keys
+            }
+        }
+
+        void Pair(JsonElement m)
+        {
+            string pin = Text(m, "pin", 8), name = Regex.Replace(Text(m, "name", 30), @"[^\w .'-]", "").Trim();
+            if (Text(m, "t", 10) != "pair" || !Regex.IsMatch(pin, @"^\d{4,8}$")) { Close(); return; }
+            var (salt, hash) = PhoneCrypto.HashPin(pin);
+            byte[] key = RandomNumberGenerator.GetBytes(32);
+            var phone = new Phone(Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(8)), name.Length > 0 ? name : "Phone", Convert.ToBase64String(key), salt, hash, DateTime.Now);
+            var link = room.Link;
+            Phones.Put(phone);
+            link._pinOk[phone.Id] = DateTime.UtcNow;      // the PIN was chosen a second ago
+            Log.Information("Phone: {Name} is connected now", phone.Name);
+            Send(new { t = "paired", id = phone.Id, key = phone.Key, room = PhoneCrypto.RoomName(Phones.RoomSecret()), pc = Environment.MachineName });
+            _ = Task.Delay(1500).ContinueWith(_ => { if (link._pairing == room) link.StopPairing(); });     // one code, one phone
+            room.Used = true;
+        }
+
+        void Message(JsonElement m)
+        {
+            var link = room.Link;
+            if (Phones.Find(Phone!.Id) is not { } phone) { Send(new { t = "removed" }); Close(); return; }
+            Phone = phone;
+            string t = Text(m, "t", 10);
+            switch (t)
+            {
+                case "in" when link._pinOk.TryGetValue(phone.Id, out var at) && DateTime.UtcNow - at < PinRest:
+                    Enter();
+                    return;
+                case "in":
+                    Send(new { t = "pin?", left = Phones.MaxWrong - phone.Wrong });
+                    return;
+                case "pin":
+                    if (PhoneCrypto.PinIs(Text(m, "pin", 8), phone.PinSalt, phone.PinHash))
+                    {
+                        if (phone.Wrong > 0) Phones.Put(phone with { Wrong = 0 });
+                        Enter();
+                        return;
+                    }
+                    int wrong = phone.Wrong + 1;
+                    Log.Warning("Phone: wrong PIN from {Name}, {N} of {Max}", phone.Name, wrong, Phones.MaxWrong);
+                    if (wrong >= Phones.MaxWrong) { link.Remove(phone.Id); return; }
+                    Phones.Put(phone with { Wrong = wrong });
+                    Send(new { t = "pin?", left = Phones.MaxWrong - wrong });
+                    return;
+                case "bye":
+                    link.Remove(phone.Id);
+                    return;
+            }
+            if (!In) { Send(new { t = "pin?", left = Phones.MaxWrong - phone.Wrong }); return; }
+            link._pinOk[phone.Id] = DateTime.UtcNow;
+            switch (t)
+            {
+                case "ask":
+                    long id = m.TryGetProperty("id", out var i) && i.TryGetInt64(out long v) ? v : 0;
+                    var turn = new PhoneTurn(id, Send);
+                    if (DateTime.UtcNow - _since > TimeSpan.FromMinutes(1)) { _since = DateTime.UtcNow; _asks = 0; }
+                    if (++_asks > 20) { turn.Reply("That's a lot at once. Wait a minute, then ask again.", false); return; }
+                    string text = Text(m, "text", 500).Trim();
+                    if (text.Length > 0) link._host.AskFromPhone(text, turn);
+                    return;
+                case "answer":
+                    link._host.AnswerFromPhone(m.GetProperty("q").GetInt32(), m.GetProperty("yes").GetBoolean());
+                    return;
+            }
+        }
+
+        void Enter()
+        {
+            In = true;
+            room.Link._pinOk[Phone!.Id] = DateTime.UtcNow;
+            Send(new { t = "in", locked = LockedPc.Now });
+            Log.Information("Phone: {Name} is in", Phone.Name);
+        }
+
+        static string Text(JsonElement m, string name, int max) =>
+            m.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.String && v.GetString() is { } s ? s.Length > max ? s[..max] : s : "";
+    }
+
+    // ---- a room at the relay: the PC's own, or the one for pairing
+
+    sealed class Room : IDisposable
+    {
+        public readonly PhoneLink Link;
+        public readonly byte[]? PairKey;
+        public bool Used;
+        readonly CancellationTokenSource _stop = new();
+        readonly System.Threading.Channels.Channel<string> _out = System.Threading.Channels.Channel.CreateUnbounded<string>();
+        readonly ConcurrentDictionary<string, Talk> _talks = new();
+        int _bad;
+
+        public Room(PhoneLink link, Uri relay, string secret, byte[]? pairKey)
+        {
+            Link = link; PairKey = pairKey;
+            var ws = new UriBuilder(relay) { Scheme = relay.Scheme == "https" ? "wss" : "ws", Path = "/ws", Query = $"room={PhoneCrypto.RoomName(secret)}&side=pc" }.Uri;
+            _ = Task.Run(() => Stay(ws, secret));
+        }
+
+        public void Send(string text) => _out.Writer.TryWrite(text);
+
+        /// <summary>Tells a phone it was removed. It can do nothing from now on; the line closes a moment later, or the message gets lost with it.</summary>
+        public void SendAway(string phone)
+        {
+            foreach (var t in _talks.Values.Where(t => t.Phone?.Id == phone).ToArray())
+            {
+                t.In = false;
+                t.Send(new { t = "removed" });
+                _ = Task.Delay(300).ContinueWith(_ => t.Close());
+            }
+        }
+
+        async Task Stay(Uri ws, string secret)
+        {
+            int wait = 1;
+            while (!_stop.IsCancellationRequested)
+            {
+                try
+                {
+                    using var s = new ClientWebSocket();
+                    s.Options.SetRequestHeader("X-Bolt-Room", secret);
+                    s.Options.KeepAliveInterval = TimeSpan.Zero;      // "ping" below keeps it open; the relay answers that without cost
+                    using (var soon = CancellationTokenSource.CreateLinkedTokenSource(_stop.Token)) { soon.CancelAfter(15000); await s.ConnectAsync(ws, soon.Token); }
+                    wait = 1;
+                    if (PairKey is null) Link.Say("Ready for your phone");
+                    using var over = CancellationTokenSource.CreateLinkedTokenSource(_stop.Token);
+                    var sending = Sending(s, over.Token);
+                    try { await Reading(s, over); }
+                    finally { over.Cancel(); await sending; }
+                    if ((int?)s.CloseStatus == 4001) { Link.Say("Another PC is using this connection"); wait = 60; }
+                }
+                catch (Exception ex)
+                {
+                    if (_stop.IsCancellationRequested) return;
+                    if (ex is not (WebSocketException or OperationCanceledException or System.Net.Http.HttpRequestException or System.IO.IOException)) Log.Error(ex, "Phone: the connection stopped");
+                    if (PairKey is null) Link.Say("Can't reach the relay; trying again");
+                    Log.Information("Phone: relay {Why}, again in {Wait} s", ex.GetType().Name, wait);
+                }
+                _talks.Clear();
+                try { await Task.Delay(TimeSpan.FromSeconds(wait), _stop.Token); } catch (OperationCanceledException) { return; }
+                wait = Math.Min(60, wait * 2);
+            }
+        }
+
+        async Task Sending(ClientWebSocket s, CancellationToken stop)
+        {
+            try
+            {
+                while (true)
+                {
+                    using var nap = CancellationTokenSource.CreateLinkedTokenSource(stop);
+                    nap.CancelAfter(40000);
+                    string text;
+                    try { text = await _out.Reader.ReadAsync(nap.Token); }
+                    catch (OperationCanceledException) when (!stop.IsCancellationRequested) { text = "ping"; }
+                    await s.SendAsync(Encoding.UTF8.GetBytes(text), WebSocketMessageType.Text, true, stop);
+                }
+            }
+            catch (Exception ex) when (ex is OperationCanceledException or WebSocketException or ObjectDisposedException) { }
+        }
+
+        async Task Reading(ClientWebSocket s, CancellationTokenSource over)
+        {
+            var buffer = new byte[64 * 1024];
+            while (true)
+            {
+                int n = 0;
+                WebSocketReceiveResult r;
+                over.CancelAfter(TimeSpan.FromSeconds(100));      // no "pong" for that long: the line is dead (the PC slept, the Wi-Fi changed)
+                do
+                {
+                    r = await s.ReceiveAsync(new ArraySegment<byte>(buffer, n, buffer.Length - n), over.Token);
+                    n += r.Count;
+                    if (n == buffer.Length) return;
+                } while (!r.EndOfMessage);
+                if (r.MessageType != WebSocketMessageType.Text) return;
+                string text = Encoding.UTF8.GetString(buffer, 0, n);
+                if (text.Length < 13 || text[12] != '|') continue;
+                string cid = text[..12];
+                if (text.Length == 13) { _talks.TryRemove(cid, out _); continue; }
+                if (Used) continue;
+                var talk = _talks.GetOrAdd(cid, c => new Talk(this, c));
+                try { talk.Got(text[13..]); }
+                catch (Exception ex) when (ex is CryptographicException or JsonException or FormatException or KeyNotFoundException or InvalidOperationException)
+                {
+                    Log.Warning("Phone: a message that isn't right ({Why}), closing that connection", ex.GetType().Name);
+                    talk.Close();
+                    _talks.TryRemove(cid, out _);
+                    if (PairKey is not null && ++_bad >= 5) { Log.Warning("Phone: five wrong tries, the code is cancelled"); Link.StopPairing(); return; }
+                }
+            }
+        }
+
+        public void Dispose() { _stop.CancelAfter(1000); _talks.Clear(); }      // a last message ("removed") may still be on its way
+    }
+
+    public void Dispose() { Phones.Changed -= OnPhones; _home?.Dispose(); _pairing?.Dispose(); Awake(false); }
+}

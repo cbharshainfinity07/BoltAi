@@ -1,0 +1,69 @@
+// host <relay> <data folder>: commands on stdin, one line of JSON back for each.
+using System.Text.Json;
+using Bolt.Shell.Core;
+using Bolt.Shell.Remote;
+using Serilog;
+
+namespace Bolt.Shell.Core
+{
+    static class SettingsStore { public static string DataDir = ""; }
+}
+
+static class Program
+{
+    static void Say(object o) { lock (Console.Out) { Console.Out.WriteLine(JsonSerializer.Serialize(o)); Console.Out.Flush(); } }
+
+    static void Main(string[] args)
+    {
+        if (args[0] == "qr")
+        {
+            foreach (var text in args[1..])
+            {
+                var q = QrCode.Make(text)!;
+                int n = q.GetLength(0);
+                Say(new { text, rows = Enumerable.Range(0, n).Select(r => string.Concat(Enumerable.Range(0, n).Select(c => q[r, c] ? '1' : '0'))) });
+            }
+            return;
+        }
+        Directory.CreateDirectory(SettingsStore.DataDir = args[1]);
+        Log.Logger = new LoggerConfiguration().WriteTo.File(Path.Combine(args[1], "host.log")).CreateLogger();
+        var bolt = new PretendBolt();
+        using var link = new PhoneLink(bolt) { KeepAwake = false };
+        link.Use(PhoneLink.Relay(args[0]));
+        Say(new { ready = true });
+        while (Console.In.ReadLine() is { } line)
+        {
+            switch (line.Split(' ')[0])
+            {
+                case "pair": Say(new { address = link.StartPairing(), code = link.PairCode }); break;
+                case "status": Say(new { link.Status, code = link.PairCode, phones = Phones.All().Count, wrong = Phones.All().Select(p => p.Wrong), bolt.Asked }); break;
+                case "remove": link.Remove(Phones.All()[0].Id); Say(new { ok = true }); break;
+                case "quit": Log.CloseAndFlush(); return;
+            }
+        }
+    }
+
+    sealed class PretendBolt : IPhoneHost
+    {
+        public List<string> Asked { get; } = [];
+        PhoneTurn? _turn;
+        TaskCompletionSource<bool>? _ask;
+
+        public async void AskFromPhone(string text, PhoneTurn turn)
+        {
+            Asked.Add(text);
+            _turn = turn;
+            turn.Doing("Working…");
+            if (text.StartsWith("delete"))
+            {
+                _ask = new();
+                turn.Ask("Delete “test.txt”?", "It goes to the Recycle Bin");
+                turn.Reply(await _ask.Task ? "Deleted" : "OK, I left it alone.", true);
+                return;
+            }
+            turn.Reply("You said: " + text, true);
+        }
+
+        public void AnswerFromPhone(int question, bool yes) { if (_turn?.Question == question) _ask?.TrySetResult(yes); }
+    }
+}

@@ -1111,3 +1111,36 @@ The README uses these.
 | **-11** | 1,699 (94.4%) | 87 | 1,548 |
 
 No other condition loses a call. -12 would have stopped both too, but only just. This puts waking slightly under the 94.8% target.
+
+## Phone control, step 1 (2026-12-24)
+
+Text requests from a phone, with answers and yes/no questions on the phone. How it works and what protects it: [phone.md](phone.md).
+
+- **Parts.** `phone/worker.js` (relay: a Cloudflare Worker with one Durable Object per PC; it sleeps between messages), `phone/page` (the page, no
+  libraries), `src/Bolt.Shell/Remote` (Bolt's side), `Island/IslandWindow.Phone.cs` (a phone's request runs like a spoken one, but the microphone stays
+  out of it and nothing is said out loud).
+- **Tests.** `tests/phone/phone_test.mjs`: a pretend phone with the page's own code against Bolt's real phone code: 28 of 28, about half of them attempts
+  to break in. Then the page in a browser against the real Bolt: time, battery, an AI answer with web search (5.2 s), delete a file with No and with Yes,
+  shut down (No), a question back and its reply, cancel a reminder.
+- **Found by the tests.** The "you were removed" message was lost when the line closed right behind it, so Bolt now blocks the phone at once and hangs up
+  0.3 s later. A removed phone still knew the PC's room and could have pushed the PC out of it: the PC now has to show a secret there.
+- The QR code is made by 150 lines of our own (`QrCode.cs`); 16 of 16 test codes are dot for dot those of the Python `qrcode` library.
+
+### Waiting used 6 processor cores (2026-12-24)
+
+Whisper's thread library (Intel OpenMP) keeps its threads spinning for 200 ms after each piece of work. Since the "ear" was added, Whisper's encoder runs
+every 160 ms while Bolt waits for "Hey Bolt", so the threads never stopped. With `KMP_BLOCKTIME=0` (i5-13450HX, 16 threads):
+
+| | Waiting | The ear | The strict check | Writing down 5 s |
+|---|---|---|---|---|
+| Before | 6.5–6.8 cores | 12–14 ms | 810–870 ms | 1,590–1,670 ms |
+| Now | 0.35–0.42 cores | 18–19 ms | 690–740 ms | 1,340–1,510 ms |
+
+In the running Bolt, on average in an ordinary room: 4.1 cores over 22 minutes before, 0.41 over 7 minutes now. The ear only works while there is
+something to hear, so a silent room hid it, and the tests looked at speed and memory, not at processor time while nothing is asked.
+`tests/voice/agent_test.py` now plays talk that isn't for Bolt and fails above 1 core: 0.17 with the fix, 1.22 with the old setting.
+
+### The wake limits against the owner's own voice (2026-12-24)
+
+32 recordings, each as it is and with distance, a fan, talk and music mixed in (160 in all): 150 woke with the old limits, 148 with today's stricter ones,
+146 if the "normal room" went up to .02. Kept as they are.

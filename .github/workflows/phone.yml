@@ -1,0 +1,54 @@
+# Phone control: a pretend phone against Bolt's real phone code, through the real relay code (Cloudflare's own local runner; nothing is
+# put online and no account is needed). It also tries to break in: see tests/phone/phone_test.mjs.
+name: Phone
+
+on:
+  push:
+    branches: [main]
+    paths: ["phone/**", "tests/phone/**", "src/Bolt.Shell/Remote/**", ".github/workflows/phone.yml"]
+  pull_request:
+    paths: ["phone/**", "tests/phone/**", "src/Bolt.Shell/Remote/**", ".github/workflows/phone.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: phone-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  phone:
+    name: Pretend phone (${{ matrix.relay }})
+    runs-on: windows-latest
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        relay: [real relay code, test relay]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - run: dotnet build tests/phone/host -c Release
+      - if: matrix.relay == 'test relay'
+        run: |
+          pip install aiohttp==3.13.2
+          node --no-warnings tests/phone/phone_test.mjs
+      - if: matrix.relay == 'real relay code'
+        shell: bash
+        env:
+          WRANGLER_SEND_METRICS: "false"
+          CI: "true"
+        run: |
+          cd phone
+          npx --yes wrangler@4 dev --port 8787 --ip 127.0.0.1 > ../relay.log 2>&1 &
+          cd ..
+          for i in $(seq 1 90); do curl -sf http://127.0.0.1:8787/ > /dev/null && break; sleep 1; done
+          node --no-warnings tests/phone/phone_test.mjs http://127.0.0.1:8787; code=$?
+          tail -40 relay.log
+          exit $code

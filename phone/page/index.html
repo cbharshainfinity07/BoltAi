@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<meta name="theme-color" content="#000000">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Bolt">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<title>Bolt</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="stylesheet" href="style.css">
+<script type="module" src="app.js"></script>
+</head>
+<body>
+<header>
+  <span id="dot" class="dot"></span><b id="title">Bolt</b><span id="state" aria-live="polite"></span>
+  <button id="forget" class="quiet" hidden>Disconnect</button>
+</header>
+
+<main id="pair" hidden>
+  <h1>Connect your PC</h1>
+  <p>On your PC, open <b>Bolt Settings › Phone</b> and click <b>Connect a phone</b>.</p>
+  <p id="homefirst" class="tip" hidden>On an iPhone, do this first: tap <b>Share</b>, then <b>Add to Home Screen</b>, and open Bolt from there. Then type the code.</p>
+  <form id="pairform">
+    <label for="code">Code on the PC</label>
+    <input id="code" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABCD-EFGH-JKLM" maxlength="20">
+    <label for="newpin">Choose a PIN for this phone (4 to 8 digits)</label>
+    <input id="newpin" type="password" inputmode="numeric" autocomplete="off" maxlength="8">
+    <p class="small">Bolt asks for it when you come back, so someone who picks up your phone can't use your PC.</p>
+    <p id="pairerror" class="error" role="alert"></p>
+    <button id="pairgo" class="main">Connect</button>
+  </form>
+</main>
+
+<main id="lock" hidden>
+  <h1>Enter your PIN</h1>
+  <form id="pinform">
+    <label for="pin">PIN for this phone</label>
+    <input id="pin" type="password" inputmode="numeric" autocomplete="off" maxlength="8">
+    <p id="pinerror" class="error" role="alert"></p>
+    <button class="main">Unlock</button>
+  </form>
+</main>
+
+<main id="chat" hidden>
+  <div id="log" role="log" aria-live="polite"></div>
+  <div id="tries">
+    <button>What time is it?</button><button>How much battery is left?</button><button>Pause the music</button><button>What's playing?</button>
+  </div>
+  <form id="askform">
+    <input id="ask" aria-label="Ask Bolt" placeholder="Ask Bolt" autocomplete="off" maxlength="500" enterkeyhint="send">
+    <button id="send" class="main" aria-label="Send">↑</button>
+  </form>
+</main>
+<noscript>Bolt needs JavaScript.</noscript>
+</body>
+</html>

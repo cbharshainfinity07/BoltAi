@@ -1,0 +1,8 @@
+{
+  "name": "bolt-phone",
+  "description": "Bolt's phone page and the relay between the phone and the PC",
+  "private": true,
+  "type": "module",
+  "scripts": { "deploy": "wrangler deploy", "dev": "wrangler dev" },
+  "devDependencies": { "wrangler": "^4.0.0" }
+}

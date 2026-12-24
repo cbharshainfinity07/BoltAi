@@ -147,14 +147,14 @@ public sealed partial class IslandWindow
         };
         a.StateChanged += s =>
         {
-            if (!_ai) return;
+            if (!_ai || _phone is not null) return;
             if (s == "listening" && _content.Id is IslandStateId.AiWake or IslandStateId.AiListening) ShowAi(IslandStateId.AiListening);
             else if (s == "understanding" && _content.Id == IslandStateId.AiListening) ShowAi(IslandStateId.AiUnderstanding, "Understanding…");
         };
-        a.Heard += OnHeard;
+        a.Heard += (text, ms) => { if (_phone is null) OnHeard(text, ms); };      // the microphone has no say in a phone's request
         a.NotForMe += () =>      // a doubtful wake, and then words that weren't a request: go away without a word
         {
-            if (!_ai || _ask is not null) return;
+            if (!_ai || _phone is not null || _ask is not null) return;
             Log.Information("Voice: that wasn't meant for Bolt");
             _session++;
             EndVoice();
@@ -163,19 +163,20 @@ public sealed partial class IslandWindow
         a.Wake += () => a.Hints([.. _artists]);   // the saved city may have changed
         a.Spoken += () =>
         {
+            if (_phone is not null) return;
             if (_ai && _content.Id == IslandStateId.AiSpeaking && _followUp) ListenForAnswer();   // Bolt asked something: hear the reply
             else if (_ai && _content.Id == IslandStateId.AiSpeaking) Done(_doneTitle, _doneDetail);
             else if (_ai && _ask is not null && _content.Id == IslandStateId.AiConfirm && !_devSession) a.Listen();   // the question was said: now hear the answer
         };
         a.Error += msg =>
         {
-            if (!_ai || _content.Id is IslandStateId.AiDone or IslandStateId.AiFailed or IslandStateId.AiCancelled) return;
+            if (!_ai || _phone is not null || _content.Id is IslandStateId.AiDone or IslandStateId.AiFailed or IslandStateId.AiCancelled) return;
             if (_content.Id == IslandStateId.AiSpeaking) { Done(_doneTitle, _doneDetail); return; }   // the action already happened
             Fail("Voice error", msg);
         };
         a.Exited += () =>
         {
-            if (_ai && _content.Id is IslandStateId.AiWake or IslandStateId.AiListening or IslandStateId.AiUnderstanding)
+            if (_ai && _phone is null && _content.Id is IslandStateId.AiWake or IslandStateId.AiListening or IslandStateId.AiUnderstanding)
                 Fail("Voice stopped", "The voice agent closed — see logs\\voice-agent.log");
         };
         return _agent = a;
@@ -291,6 +292,8 @@ public sealed partial class IslandWindow
 
     void BeginSession()
     {
+        _phone?.Reply("Stopped: something else started on the PC.", false);
+        _phone = null;
         _ai = true;
         _devSession = _watchRun = false;
         ChangeTools.DryRunPower = _settings.Current.DevVoiceTests;   // typed tests never really sleep, lock or shut down
@@ -309,7 +312,7 @@ public sealed partial class IslandWindow
     {
         if (!_ai) return;
         Log.Information("Voice: heard {Text} (speech to text {Ms} ms)", text, ms);
-        bool locked = !_devSession && LockedPc.Now;       // whoever is asking may be anybody
+        bool locked = !_devSession && _phone is null && LockedPc.Now;       // whoever is asking may be anybody
         if (_ask is not null && locked && !_askCountdown)
         {
             Log.Information("Voice: the PC is locked, so this answer doesn't count");
@@ -432,7 +435,7 @@ public sealed partial class IslandWindow
     /// <summary>The smart path (M2): Groq plans the steps, Bolt runs them, the answer is spoken.</summary>
     async void RunPlanner(string heard)
     {
-        if (!_devSession && !_watchRun && LockedPc.Now) { Locked(); return; }
+        if (!_devSession && !_watchRun && _phone is null && LockedPc.Now) { Locked(); return; }
         int session = _session;
         if (Private.IsMatch(heard))
         {
@@ -481,6 +484,13 @@ public sealed partial class IslandWindow
     /// <summary>The AI asked something ("Which city are you in?"): the island keeps listening for the reply.</summary>
     void ListenForAnswer()
     {
+        if (_phone is not null)
+        {
+            Log.Information("Phone: Bolt asked a question back");
+            ShowAi(IslandStateId.AiThinking, "Waiting for your phone", _doneTitle);
+            EndAfter(120);
+            return;
+        }
         Log.Information("Voice: Bolt asked a question — listening for the reply");
         ShowAi(IslandStateId.AiListening, _doneTitle);
         _aiClock.Restart();
@@ -783,7 +793,7 @@ public sealed partial class IslandWindow
             case VoiceIntentKind.Cancel:
                 Cancelled("voice"); return;
 
-            case VoiceIntentKind.WakeOnly when _relistens < 2 && _agent is { Ready: true }:
+            case VoiceIntentKind.WakeOnly when _relistens < 2 && _phone is null && _agent is { Ready: true }:
                 _relistens++;
                 Log.Information("Voice: only the wake word was heard — listening again");
                 _agent.Listen();
@@ -940,14 +950,16 @@ public sealed partial class IslandWindow
         }
         Log.Information("Voice: asking “{Question}”{Countdown}", question, countdown ? " (counting down)" : "");
         ShowAi(IslandStateId.AiConfirm, question, countdown ? detail : detail.Length > 0 ? $"{detail} · say yes or no" : "Say yes or no");
-        if (_settings.Current.VoiceReplies && _agent is { Ready: true }) _agent.Say(countdown ? $"{question}. Say stop to cancel." : question);   // then Spoken → Listen
+        if (_phone is not null) _phone.Ask(question, detail);
+        else if (_settings.Current.VoiceReplies && _agent is { Ready: true }) _agent.Say(countdown ? $"{question}. Say stop to cancel." : question);   // then Spoken → Listen
         else if (!_devSession && _agent is { Ready: true }) _agent.Listen();
-        var timeout = new DispatcherTimer { Interval = TimeSpan.FromSeconds(30) };
+        int wait = _phone is null ? 30 : 60;
+        var timeout = new DispatcherTimer { Interval = TimeSpan.FromSeconds(wait) };
         timeout.Tick += (_, _) =>
         {
             timeout.Stop();
             if (_ask != tcs) return;
-            Log.Information(countdown ? "Voice: “{Question}” — not stopped in 30 s, going ahead" : "Voice: no answer to “{Question}” in 30 s — nothing done", question);
+            Log.Information(countdown ? "Voice: “{Question}” — not stopped in 30 s, going ahead" : "Voice: no answer to “{Question}” in time — nothing done", question);
             _ask = null;
             tcs.TrySetResult(countdown);
         };
@@ -995,6 +1007,7 @@ public sealed partial class IslandWindow
         var t = _ask;
         _ask = null;
         _askCountdown = false;
+        _phone?.AskOver();
         t?.TrySetResult(false);
     }
 
@@ -1003,7 +1016,8 @@ public sealed partial class IslandWindow
     {
         Log.Information("Voice: declined — nothing changed");
         ShowAi(IslandStateId.AiCancelled, "OK, I left it alone");
-        if (_settings.Current.VoiceReplies && _agent?.Ready == true) _agent.Say("Okay, I left it.");
+        if (_phone is not null) _phone.Reply("OK, I left it alone.", true);
+        else if (_settings.Current.VoiceReplies && _agent?.Ready == true) _agent.Say("Okay, I left it.");
         EndAfter(1.8);
     }
 
@@ -1062,7 +1076,12 @@ public sealed partial class IslandWindow
     void Reply(string title, string detail, string speech)
     {
         _doneTitle = title; _doneDetail = detail; _said = speech;
-        if (_settings.Current.VoiceReplies && _agent?.Ready == true)
+        if (_phone is not null)
+        {
+            _phone.Reply(ForPhone(title, detail, speech), true);
+            if (_followUp) ListenForAnswer(); else Done(title, detail);
+        }
+        else if (_settings.Current.VoiceReplies && _agent?.Ready == true)
         {
             ShowAi(IslandStateId.AiSpeaking, title, detail);
             _agent.Say(speech);
@@ -1075,6 +1094,7 @@ public sealed partial class IslandWindow
     {
         Log.Information("Voice: done — {Title} ({Ms} ms from start)", title, _aiClock.ElapsedMilliseconds);
         KeepRecent(title, detail);
+        _phone?.Reply(ForPhone(title, detail, ""), true);
         ShowAi(IslandStateId.AiDone, title, detail);
         EndAfter(1.8);
     }
@@ -1085,7 +1105,8 @@ public sealed partial class IslandWindow
         _followUp = false;
         Log.Information("Voice: failed — {Title}: {Detail}", title, detail);
         ShowAi(IslandStateId.AiFailed, title, detail);
-        if (speech is not null && _settings.Current.VoiceReplies && _agent?.Ready == true) _agent.Say(speech);
+        if (_phone is not null) _phone.Reply(ForPhone(title, detail, ""), false);
+        else if (speech is not null && _settings.Current.VoiceReplies && _agent?.Ready == true) _agent.Say(speech);
         EndAfter(4);
     }
 
@@ -1097,6 +1118,7 @@ public sealed partial class IslandWindow
         DropAsk();
         _followUp = false;
         Log.Information("Voice: cancelled ({How})", how);
+        _phone?.Reply("Cancelled.", true);
         ShowAi(IslandStateId.AiCancelled, "Cancelled");
         EndAfter(1.2);
     }
@@ -1117,6 +1139,8 @@ public sealed partial class IslandWindow
         _aiEnd?.Stop();
         if (!_ai) return;
         _ai = false;
+        _phone?.Reply("Done. It's on the PC's screen.", true);      // a card, the timer picker, the snipping tool
+        _phone = null;
         _followUp = false;
         DropAsk();
         HookEsc(false);
@@ -1131,6 +1155,7 @@ public sealed partial class IslandWindow
         _eventTs = 0; _activityTimer.Stop(); _clockTimer.Stop(); _collapseTimer.Stop();
         _mediaExpanded = false; _expireOnLeave = false;
         _content = IslandContent.ForAi(id, title, detail);
+        if (id is IslandStateId.AiExecuting or IslandStateId.AiThinking or IslandStateId.AiUnderstanding && title != "From your phone") _phone?.Doing(title);
         Push(); StateChanged?.Invoke(id);
     }
 

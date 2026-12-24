@@ -36,6 +36,12 @@ public sealed class BoltSettings
     public string AiModel { get; set; } = "openai/gpt-oss-120b";
     /// <summary>Dev only: a voice-test.txt dropped in the data folder runs as if spoken. Off for everyone else.</summary>
     public bool DevVoiceTests { get; set; }
+
+    /// <summary>Phone control (docs/phone.md): off until switched on. The relay passes the locked messages along; empty = none set.</summary>
+    public bool PhoneControl { get; set; }
+    public string PhoneRelay { get; set; } = "";
+    /// <summary>While a phone is connected and the PC is plugged in, don't let it fall asleep by itself.</summary>
+    public bool PhoneKeepAwake { get; set; } = true;
     public PreviewMode NotifyPreviews { get; set; } = PreviewMode.HideSensitive;
     /// <summary>Apps (display names) whose notifications Bolt ignores.</summary>
     public string[] MutedApps { get; set; } = [];

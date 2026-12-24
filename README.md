@@ -232,7 +232,7 @@ Computer voices are easier than real people in real rooms, so expect less from y
 - [x] AI planner, PC control, memory and screen vision
 - [x] Bolt Watch
 - [ ] One-click installer
-- [ ] Control your PC from your phone, anywhere
+- [ ] Control your PC from your phone, anywhere ([step 1 is built](docs/phone.md): ask by text, answer yes or no)
 
 <br>
 

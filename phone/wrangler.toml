@@ -1,0 +1,17 @@
+name = "bolt-phone"
+main = "worker.js"
+compatibility_date = "2026-10-01"
+
+[assets]
+directory = "page"
+binding = "ASSETS"
+run_worker_first = ["/ws"]
+
+[[durable_objects.bindings]]
+name = "ROOMS"
+class_name = "Room"
+
+# the free plan needs the SQLite kind; nothing is ever stored in it
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Room"]

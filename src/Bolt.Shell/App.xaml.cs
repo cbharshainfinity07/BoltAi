@@ -15,6 +15,7 @@ public partial class App : Application
     Mutex? _single;
     SettingsStore _settings = null!;
     IslandWindow? _island;
+    Remote.PhoneLink? _phones;
     SenseHub? _sense;
     MediaSense? _media;
     WinForms.NotifyIcon? _tray;
@@ -54,6 +55,11 @@ public partial class App : Application
         WatchSwitches(_settings.Current);
         _settings.Changed += WatchSwitches;
         _island.StartWatches();
+        // phone control: nothing runs or connects unless it's switched on in Settings
+        _phones = new Remote.PhoneLink(_island);
+        void PhoneSwitches(BoltSettings s) { _phones.KeepAwake = s.PhoneKeepAwake; _phones.Use(s.PhoneControl ? Remote.PhoneLink.Relay(s.PhoneRelay) : null); }
+        PhoneSwitches(_settings.Current);
+        _settings.Changed += PhoneSwitches;
         _island.SettingsRequested += OpenSettings;   // Phase 5: start only the utilities that are on
         _island.ListOutputs = AudioOutputs.List;
         _island.SetOutput = AudioOutputs.SetDefault;
@@ -176,6 +182,7 @@ public partial class App : Application
         if (_settingsWin is null)
         {
             _settingsWin = new SettingsWindow(_settings, OpenDevPanel, () => _island?.VoiceStatus() ?? "", (voice, text) => _island?.SampleVoice(voice, text) == true);
+            if (_phones is not null) _settingsWin.UsePhones(_phones);
             _settingsWin.Closed += (_, _) => _settingsWin = null;
             _settingsWin.Show();
         }
@@ -199,6 +206,7 @@ public partial class App : Application
         Log.Information("Quit requested");
         _tray!.Visible = false;
         _tray.Dispose();
+        _phones?.Dispose();
         _sense?.Dispose();
         _media?.Dispose();
         AudioSpectrum.Instance.SetActive(false);
