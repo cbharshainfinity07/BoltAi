@@ -26,10 +26,10 @@ if (Test-Path "$stage\agent\models\parakeet") { Remove-Item "$stage\agent\models
 $v = '3.12.10'
 $zip = "$env:TEMP\python-embed.zip"
 Invoke-WebRequest "https://www.python.org/ftp/python/$v/python-$v-embed-amd64.zip" -OutFile $zip
-"python-$v-embed-amd64.zip SHA256 " + (Get-FileHash $zip).Hash
+if ((Get-FileHash $zip).Hash -ne '4ACBED6DD1C744B0376E3B1CF57CE906F9DC9E95E68824584C8099A63025A3C3') { throw 'python.org sent a different file than last time' }
 Expand-Archive $zip $py
 Set-Content "$py\python312._pth" "python312.zip`n.`nLib\site-packages`nimport site"
-python -m pip install -q --only-binary=:all: --target "$py\Lib\site-packages" -r "$root\agent\requirements.txt"
+python -m pip install -q --prefer-binary --target "$py\Lib\site-packages" -r "$root\agent\requirements.txt"
 $sp = "$py\Lib\site-packages"
 if (Test-Path "$sp\bin") { Remove-Item "$sp\bin" -Recurse -Force }
 Get-ChildItem $sp -Recurse -Directory | Where-Object Name -in 'tests', '__pycache__' | Sort-Object { $_.FullName.Length } -Descending | Remove-Item -Recurse -Force
