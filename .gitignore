@@ -13,6 +13,8 @@ agent/models/*
 !agent/models/hey_bolt.onnx
 !agent/models/hey_bolt_ear.onnx
 !agent/models/hey_bolt_follow.onnx
+!agent/models/hush.onnx
+!agent/models/hush-LICENSE.txt
 
 # private: real voice recordings and test logs
 agent/voice/

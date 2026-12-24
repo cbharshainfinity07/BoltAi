@@ -8,7 +8,7 @@ Downloads into agent/models:
   parakeet/              NVIDIA Parakeet TDT 0.6B v2, int8 ONNX (~650 MB): a second speech-to-text opinion. Only
                          downloaded on PCs with 12 GB of memory or more ("--parakeet" gets it anyway)
   oww/                   openWakeWord feature models (~3 MB); the "Hey Bolt" models themselves (hey_bolt*.onnx)
-                         are already in models/.
+                         are already in models/, and so is hush.onnx (takes other voices out in a loud room).
   minilm/                all-MiniLM-L6-v2 sentence model, ONNX (~90 MB): matches commands by meaning
   kokoro/                Kokoro-82M natural reply voices, int8 ONNX (~89 MB) + 6 voices (~3 MB)
                          + g2p_en's pronunciation guesser for names (~3 MB). Without it Bolt

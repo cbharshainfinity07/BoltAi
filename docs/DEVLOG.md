@@ -1087,4 +1087,4 @@ The full exam, the same sounds with and without Hush:
 | loud noise, of 150 | 124 to 116 | 110 to 115 | 109 to 110 |
 | all loud places, of 450 | 300 to 307 (p 0.45) | 275 to 302 (p 0.001) | 239 to 251 (p 0.13) |
 
-So: a clear gain on small laptops; on big ones only among people talking, and the total could be chance. Not switched on yet: the file is not part of Bolt.
+So: a clear gain on small laptops; on big ones only among people talking, and the total could be chance. It is part of Bolt from today (`agent/models/hush.onnx`).

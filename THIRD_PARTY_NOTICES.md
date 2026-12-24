@@ -17,6 +17,7 @@ Check this list before adding anything new.
 | Whisper small.en (faster-whisper conversion) | speech to text | MIT | openai/whisper, Systran/faster-whisper-small.en |
 | Whisper base (faster-whisper conversion) | hearing "Hey Bolt" through noise, and the strict last check on it | MIT | openai/whisper, Systran/faster-whisper-base |
 | Parakeet TDT 0.6B v2 (int8 ONNX conversion, unmodified) | a second speech to text opinion, on PCs with 12 GB of memory or more | CC BY 4.0 | NVIDIA, nvidia/parakeet-tdt-0.6b-v2; istupakov/parakeet-tdt-0.6b-v2-onnx |
+| Hush (`agent/models/hush.onnx`, included with Bolt; changed: made into one ONNX file by `training/hush/export.py`) | taking other voices and noise out in a loud room | Apache-2.0, `agent/models/hush-LICENSE.txt` | weya-ai/hush, pulp-vision/Hush; built on DeepFilterNet (Hendrik Schröter and others, MIT/Apache-2.0) |
 | all-MiniLM-L6-v2 | matching commands by meaning | Apache-2.0 | sentence-transformers |
 | openWakeWord melspectrogram and embedding models | "Hey Bolt" wake word features | Apache-2.0 | dscripka/openWakeWord |
 | spaCy en_core_web_sm 3.8 | sentence grammar for pronunciation | MIT | explosion/spacy-models |
