@@ -16,6 +16,7 @@ public sealed class UnderNotch : IDisposable
     readonly List<IntPtr> _hooks = [];
     IntPtr _moves, _front;
     uint _thread;
+    long _freeSince;            // switching windows leaves the spot free for a blink: no reason to come out
 
     public bool Covered { get; private set; }
     public event Action? Changed;
@@ -72,6 +73,12 @@ public sealed class UnderNotch : IDisposable
             return false;
         }, IntPtr.Zero);
         bool covered = found != IntPtr.Zero;
+        if (covered) _freeSince = 0;
+        else if (Covered)
+        {
+            if (_freeSince == 0) _freeSince = Environment.TickCount64;
+            if (Environment.TickCount64 - _freeSince < 500) { _later.Stop(); _later.Start(); return; }
+        }
         if (covered == Covered) return;
         Covered = covered;
         Log.Information("Notch: {What}", covered ? "a window is under it" : "nothing is under it");

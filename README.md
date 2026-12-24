@@ -90,6 +90,8 @@ flowchart TB
     D -- "yes" --> E["Bolt does it<br>and tells you"]
 ```
 
+While it waits, a small circle beside the island shows it. Click the circle to see the list and stop a watch.
+
 It can watch notifications, downloads, new files, apps opening and closing, battery and charger, the time, and your internet connection. A shutdown always gets a 30-second countdown you can stop.
 
 <br>

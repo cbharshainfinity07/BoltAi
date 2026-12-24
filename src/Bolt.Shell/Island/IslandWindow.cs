@@ -401,6 +401,7 @@ public sealed partial class IslandWindow : IDisposable
     {
         var set = _settings.Current;
         var motion = MotionOverride ?? MotionParams.For(set.Motion);
+        _content = WithWatch(_content);
         bool away = set.MakeRoom && _under?.Covered == true && !_ai && _content.Id is IslandStateId.Idle or IslandStateId.MediaCompact
             or IslandStateId.TimerCompact or IslandStateId.StopwatchCompact or IslandStateId.ShelfCompact;
         if (away && !_away) _hover = _pressed = _clickArmed = false;
@@ -432,8 +433,8 @@ public sealed partial class IslandWindow : IDisposable
     {
         var d = IslandSpec.Dims(ShapeKind.Compact, 0, _settings.Current.Placement, false, false);
         GetWindowRect(_hwnd, out var r);
-        double k = _dpi / 96.0, cx = r.Left + _pxW / 2.0, half = (d.W / 2 + d.Shoulder) * k;
-        return ((int)(cx - half), r.Top, (int)(cx + half), r.Top + (int)((d.Top + d.H) * k));
+        double k = _dpi / 96.0, cx = r.Left + _pxW / 2.0, half = (d.W / 2 + d.Shoulder) * k, bubble = _content.Split ? (IslandSpec.BubbleGap + IslandSpec.Minimal) * k : 0;
+        return ((int)(cx - half), r.Top, (int)(cx + half + bubble), r.Top + (int)((d.Top + d.H) * k));
     }
 
     /// <summary>
@@ -537,7 +538,7 @@ public sealed partial class IslandWindow : IDisposable
                 case WM_MOUSEWHEEL:
                     if (_content.Id == IslandStateId.TimerSetup)
                         WheelTimer((short)(((long)w >> 16) & 0xFFFF));
-                    else if (_content.Id is IslandStateId.ClipHistory or IslandStateId.Notes)
+                    else if (_content.Id is IslandStateId.ClipHistory or IslandStateId.Notes or IslandStateId.Watching)
                         WheelList((short)(((long)w >> 16) & 0xFFFF));
                     else if (_content.Id == IslandStateId.MediaExpanded)
                         StepVolume((short)(((long)w >> 16) & 0xFFFF) / 120f * 0.02f);   // one notch = 2%
@@ -589,7 +590,9 @@ public sealed partial class IslandWindow : IDisposable
                         _pressed = false;
                         float k = _dpi / 96f;
                         float mx = (short)((long)l & 0xFFFF) / k, my = (short)(((long)l >> 16) & 0xFFFF) / k;
-                        switch (_content.Id)
+                        if (_content.Split && _content.Watch is not null && mx > IslandSpec.CanvasW / 2 + IslandSpec.Dims(_content.Kind, _content.ExpandedH, _settings.Current.Placement, _hover, false).W / 2)
+                            ShowWatches();   // the bubble holds Bolt Watch
+                        else switch (_content.Id)
                         {
                             case IslandStateId.MediaExpanded:
                                 if (!ClickMedia(mx, my)) ShowRest();   // elsewhere on the player: collapse
@@ -615,6 +618,9 @@ public sealed partial class IslandWindow : IDisposable
                                 break;
                             case IslandStateId.ClipHistory or IslandStateId.Notes:
                                 ClickList(mx, my);
+                                break;
+                            case IslandStateId.Watching:
+                                ClickWatches(mx, my);
                                 break;
                             case IslandStateId.Launcher:
                                 ClickLauncher(mx, my);

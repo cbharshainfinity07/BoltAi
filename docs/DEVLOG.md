@@ -1062,3 +1062,5 @@ These are worked out from saved scores, with marks chosen on them; a full exam w
 Measured on the real app, by asking Windows who would get a click there: resting over a window 0 x 0 (before: about 200 x 34), a running timer 0 x 0, card open 413 x 98. The first version took clicks for half a second on every timer tick; fixed.
 
 **The longer teaching did not help**: noise, people and worst rooms 288 of 450, the shorter one 301 (p 0.16), calm 99.0% and 98.8%; on a small laptop 284 and 271 (p 0.24). Nothing to choose between them, so the shorter one stays. (The shorter one was examined with the old ear.) The new ear, in all 18.7 h of meetings with its marks: 3 false wakes.
+
+**Bolt Watch shows itself** (2026-12-24). While a watch is waiting, a resting island has its bubble beside it, with an icon for the newest watch and the count when there are several; a click opens the list, and only the × on a row stops that watch. A running timer or a second music player keeps the bubble. It redraws only when a watch is added, stopped or fires. Measured: 131 wide without, 173 with a watch. The notch also no longer blinks out for half a second when windows are switched.

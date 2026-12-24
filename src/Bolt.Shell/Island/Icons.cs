@@ -5,7 +5,7 @@ using Vortice.Mathematics;
 namespace Bolt.Shell.Island;
 
 /// <summary>Glyphs redrawn in the SF Symbols style (no Apple assets), on a 24-unit grid.</summary>
-internal enum IconId { None, Battery, Speaker, Sun, Moon, Wifi, Ethernet, Shield, Airplane, Headphones, Bluetooth, Drive, Leaf, Hotspot, Play, Pause, Prev, Next, Music, List, Laptop, Check, Back, Timer, Stopwatch, Close, Plus, Flag, Note, Clipboard, Gauge, Grid, Download, Camera, Calendar, Tray }
+internal enum IconId { None, Battery, Speaker, Sun, Moon, Wifi, Ethernet, Shield, Airplane, Headphones, Bluetooth, Drive, Leaf, Hotspot, Play, Pause, Prev, Next, Music, List, Laptop, Check, Back, Timer, Stopwatch, Close, Plus, Flag, Note, Clipboard, Gauge, Grid, Download, Camera, Calendar, Tray, Message }
 
 internal sealed class Icons : IDisposable
 {
@@ -250,6 +250,14 @@ internal sealed class Icons : IDisposable
                 ctx.DrawLine(P(8, 12.5f), P(16, 12.5f), fg, sw, _round);
                 ctx.DrawLine(P(8, 16.5f), P(13, 16.5f), fg, sw, _round);
                 break;
+            case IconId.Message:
+            {
+                // a speech bubble with its tail (SF "message")
+                ctx.DrawRoundedRectangle(RR(P(3, 4), P(21, 17), 5.5f * s), fg, sw);
+                using var tail = Poly(true, P(7, 16.4f), P(12, 16.4f), P(7, 21));
+                ctx.FillGeometry(tail, fg);
+                break;
+            }
             case IconId.Clipboard:
                 // a board with its clip on top (SF "doc.on.clipboard")
                 ctx.DrawRoundedRectangle(RR(P(4.5f, 4.5f), P(19.5f, 21.5f), 2.6f * s), fg, sw);

@@ -15,7 +15,7 @@ public sealed partial class IslandWindow
 
     static bool IsUtilOpen(IslandStateId id) =>
         id is IslandStateId.TimerSetup or IslandStateId.TimerExpanded or IslandStateId.StopwatchExpanded or IslandStateId.ClipHistory or IslandStateId.Notes
-        or IslandStateId.SysMonitor or IslandStateId.Launcher;
+        or IslandStateId.SysMonitor or IslandStateId.Launcher or IslandStateId.Watching;
 
     /// <summary>Clipboard history (opt-in, memory only) and quick notes (saved on this PC).</summary>
     public Sense.ClipboardWatch Clips { get; } = new();
@@ -214,6 +214,7 @@ public sealed partial class IslandWindow
     {
         if (_content.Id == IslandStateId.ClipHistory) { _content = ClipCard(); Push(); }
         else if (_content.Id == IslandStateId.Notes) { _content = NotesCard(); Push(); }
+        else if (_content.Id == IslandStateId.Watching) { _content = WatchCard(); Push(); }
     }
 
     void WheelList(int delta)

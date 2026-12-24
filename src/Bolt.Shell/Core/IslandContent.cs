@@ -17,6 +17,7 @@ public enum IslandStateId
     // Phase 5 — Utilities. Not transient: a running timer or stopwatch stays on the island.
     TimerSetup, TimerCompact, TimerExpanded, TimerDone, StopwatchCompact, StopwatchExpanded,
     ClipHistory, Notes, SysMonitor, Launcher,
+    Watching,           // what Bolt Watch is waiting for, each with a × to stop it
     ShelfCompact,       // files on the shelf: the resting pill when nothing else is going on
 
     // Phase 6 — Bolt Voice: the AI states (driven by the voice session, not by hover timers)
@@ -54,6 +55,9 @@ public sealed record IslandContent(IslandStateId Id, ShapeKind Kind, double Expa
 
     /// <summary>A running timer or stopwatch: its own states, or the second bubble beside media / a system pill.</summary>
     public UtilView? Util { get; init; }
+
+    /// <summary>Bolt Watch is waiting for something: its mark in the bubble of a resting island, when nothing else needs the bubble.</summary>
+    public WatchMark? Watch { get; init; }
 
     /// <summary>A list card (clipboard, notes): rows, Value = first row shown (scroll), Line1 title, Line2 action, Line3 empty text.</summary>
     public IReadOnlyList<ListRow>? Rows { get; init; }
@@ -197,5 +201,8 @@ public sealed record NotifyItem(uint Id, DateTime Time, string AppId, string App
 
 /// <summary>One row of a list card. Detail sits on the right; Accent shows it green (e.g. "Copied").</summary>
 public sealed record ListRow(string Text, string Detail, bool Dim = false, bool Accent = false);
+
+/// <summary>When = the kind of watch made last (picks the icon), Count = how many there are.</summary>
+public sealed record WatchMark(string When, int Count);
 
 public sealed record LaunchItem(string Name, Artwork? Icon);

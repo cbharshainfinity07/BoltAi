@@ -26,7 +26,63 @@ public sealed partial class IslandWindow
     public void StartWatches()
     {
         Watches.Fired += (w, what, file) => { _watchQueue.Enqueue((w, what, file)); RunQueuedWatch(); };
+        Watches.Changed += () => _ui.BeginInvoke(MarkWatches);
         Watches.Start(_ui);
+        MarkWatches();
+    }
+
+    // ------------------------------------------------------------------ the mark in the bubble, and its list
+    WatchMark? _watchMark;
+    List<string> _watchIds = [];     // the rows on the card, in order
+    long _stoppedAt;
+
+    void MarkWatches()
+    {
+        var all = Watches.All();
+        _watchMark = all.Count == 0 ? null : new WatchMark(all[^1].When, all.Count);
+        if (_content.Id == IslandStateId.Watching) { if (all.Count == 0) ShowRest(); else RefreshList(); }
+        else Push();
+    }
+
+    /// <summary>A resting island shows that Bolt is waiting for something, unless a timer or a second player has the bubble.</summary>
+    IslandContent WithWatch(IslandContent c)
+    {
+        if (c.Id is not (IslandStateId.Idle or IslandStateId.MediaCompact or IslandStateId.TimerCompact or IslandStateId.StopwatchCompact or IslandStateId.ShelfCompact)) return c;
+        if (c.Watch is not null) c = c.Util is not null && c.Id == IslandStateId.MediaCompact ? c with { Watch = null } : c with { Watch = null, Split = false };
+        return _watchMark is { } m && !c.Split ? c with { Split = true, Watch = m } : c;
+    }
+
+    public void ShowWatches() { _listOff = 0; ShowContent(WatchCard()); }
+
+    IslandContent WatchCard()
+    {
+        var all = Watches.All();
+        _watchIds = [.. all.Select(w => w.Id)];
+        var rows = all.Select(w =>
+        {
+            string then = w.Do.Length > 0 ? w.Do : w.FileAction.Length > 0 ? $"{w.FileAction} it{(w.To.Length > 0 ? $" to {w.To}" : "")}" : "";
+            string s = then.Length > 0 ? $"{w.Short}, then {then}" : w.Short;
+            return new ListRow(char.ToUpper(s[0]) + s[1..], "");
+        }).ToList();
+        _listOff = Math.Clamp(_listOff, 0, Math.Max(0, rows.Count - IslandContent.MaxOutputRows));
+        return IslandContent.ForList(IslandStateId.Watching, "Waiting for", "", "", rows, _listOff) with { Watch = _watchMark };
+    }
+
+    void ClickWatches(float x, float y)
+    {
+        int n = Math.Clamp(_watchIds.Count - _listOff, 0, IslandContent.MaxOutputRows);
+        var (bx, by, bw, bh) = CardBox(_content.ExpandedH);
+        var r = OutputRects.For(bx, by, bw, bh, n);
+        for (int i = 0; i < n; i++)
+        {
+            if (!Hit(r.Rows[i], x, y, 1)) continue;
+            // only the × stops a watch; the rows move up afterwards, so the second half of a double click must not stop the next one
+            if (x < r.Rows[i].X + r.Rows[i].W - 36 || Environment.TickCount64 - _stoppedAt < 600) return;
+            _stoppedAt = Environment.TickCount64;
+            Watches.Remove(_watchIds[_listOff + i]);
+            return;
+        }
+        ShowRest();
     }
 
     void RunQueuedWatch()

@@ -14,7 +14,7 @@ internal readonly record struct Box(float X, float Y, float W, float H)
 }
 
 /// <summary>Art, Wave, Progress and Liquid are media elements; the last three are drawn live from the clock while playing.</summary>
-internal enum ElemKind { Text, Dot, Ring, ChipBg, Bar, Icon, Art, Wave, Progress, Liquid, Volume, Arc, Orb, VoiceBars }
+internal enum ElemKind { Text, Dot, Ring, ChipBg, Bar, Icon, Art, Wave, Progress, Liquid, Volume, Arc, Orb, VoiceBars, Mark }
 internal enum TextStyle { Time, Title, Body, Chip, Big, Small }
 internal enum Tone { White, Grey, Amber, AmberFill, Green, Placeholder, Red, Blue, Track, Dim, Soft, GreenFill }
 
@@ -233,6 +233,7 @@ internal sealed class ContentPainter : IDisposable
                 break;
             case IslandStateId.ClipHistory:
             case IslandStateId.Notes:
+            case IslandStateId.Watching:
                 LayoutList(c, x, y, w, h, list);
                 break;
             case IslandStateId.SysMonitor:
@@ -299,8 +300,21 @@ internal sealed class ContentPainter : IDisposable
                 LayoutSense(c, x, y, w, h, list, ring);
                 break;
         }
+        if (c.Split && c.Watch is { } mark)
+            list.Add(new Elem("bubble.watch", ElemKind.Mark, ring, 2, Enter.Bounce, mark.Count > 1 ? $"{mark.Count}" : "", TextStyle.Chip, Icon: WatchIcon(mark.When), Value: 1));
         return list;
     }
+
+    static IconId WatchIcon(string when) => when switch
+    {
+        "notification" => IconId.Message,
+        "download" => IconId.Download,
+        "battery_below" or "battery_above" or "charger_in" or "charger_out" => IconId.Battery,
+        "app_open" or "app_close" => IconId.Grid,
+        "online" or "offline" => IconId.Wifi,
+        "time" => IconId.Timer,
+        _ => IconId.Note,
+    };
 
     /// <summary>Phase 1 system-event layouts (real data).</summary>
     void LayoutSense(IslandContent c, float x, float y, float w, float h, List<Elem> list, Box ring)
@@ -649,8 +663,9 @@ internal sealed class ContentPainter : IDisposable
         int off = Math.Clamp((int)c.Value, 0, Math.Max(0, rows.Count - 1));
         int n = Math.Clamp(rows.Count - off, 0, IslandContent.MaxOutputRows);
         var r = OutputRects.For(x, y, w, h, n);
-        var icon = c.Id == IslandStateId.Notes ? IconId.Note : IconId.Clipboard;
-        list.Add(new Elem("licon", ElemKind.Icon, new Box(r.Back.X + 1, r.Back.Y + 1, 20, 20), 0, Enter.Bounce, Tone: Tone.Amber, Icon: icon));
+        bool watching = c.Id == IslandStateId.Watching;
+        var icon = watching ? WatchIcon(c.Watch?.When ?? "") : c.Id == IslandStateId.Notes ? IconId.Note : IconId.Clipboard;
+        list.Add(new Elem("licon", ElemKind.Icon, new Box(r.Back.X + 1, r.Back.Y + 1, 20, 20), 0, Enter.Bounce, Tone: Tone.Amber, Icon: icon, Value: 1));
         string title = rows.Count > IslandContent.MaxOutputRows ? $"{c.Line1}  {off + 1}–{off + n} of {rows.Count}" : c.Line1;
         list.Add(Text("ltitle", title, TextStyle.Title, Tone.White, r.Title.X, r.Title.Y, 240, r.Title.H, TextAlignment.Leading, 0));
         list.Add(Text("laction", c.Line2, TextStyle.Body, Tone.Amber, r.More.X, r.More.Y, r.More.W, r.More.H, TextAlignment.Trailing, 0));
@@ -665,6 +680,7 @@ internal sealed class ContentPainter : IDisposable
             float tw = b.W - 16 - 66;
             // keyed by item, so scrolling glides the rows instead of replacing them
             list.Add(Text($"lrow{k}", Fit(TextStyle.Body, row.Text, tw), TextStyle.Body, row.Dim ? Tone.Grey : Tone.White, b.X + 10, b.Y + 4, tw, 20, TextAlignment.Leading, 1 + i));
+            if (watching) { list.Add(new Elem($"lstop{k}", ElemKind.Icon, new Box(b.X + b.W - 24, b.Y + 6, 16, 16), 1 + i, Tone: Tone.Grey, Icon: IconId.Close)); continue; }
             list.Add(Text($"ldet{k}", row.Detail, TextStyle.Small, row.Accent ? Tone.Green : Tone.Grey, b.X + b.W - 70, b.Y + 6, 62, 16, TextAlignment.Trailing, 1 + i));
         }
     }
@@ -1154,6 +1170,14 @@ internal sealed class ContentPainter : IDisposable
             case ElemKind.Icon:
                 _icons.Draw(ctx, e.Icon, b, brush, _brush[Tone.Dim], _brush[e.AccentTone ?? e.Tone], e.Value, e.Flag);
                 break;
+            case ElemKind.Mark:   // Bolt Watch in the bubble: one icon, with several watches a smaller one and how many
+            {
+                bool many = e.Text.Length > 0;
+                var ib = many ? new Box(b.X - b.W * 0.16f, b.Y + b.H * 0.12f, b.W * 0.76f, b.H * 0.76f) : b;
+                _icons.Draw(ctx, e.Icon, ib, brush, _brush[Tone.Dim], brush, e.Value, false);
+                if (many) DrawText(ctx, e.Text, e.Style, e.Tone, b.X + b.W * 0.72f, b.Y, b.H);
+                break;
+            }
             case ElemKind.Art: DrawArt(ctx, e, b); break;
             case ElemKind.Wave: DrawWave(ctx, e, b); break;
             case ElemKind.Progress: DrawProgress(ctx, e, b); break;
