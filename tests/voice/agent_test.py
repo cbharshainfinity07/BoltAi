@@ -21,6 +21,16 @@ IGNORE = ["I told Bob to open the downloads folder and play some music", "a word
           "hey there, hold on, we were about to leave", "the airport is about an hour away, let me know when you get there"]
 
 
+BUSY = 1.0      # processor cores in use while only waiting for "Hey Bolt" with talk in the room; more is a bug (it once was 6: docs/DEVLOG.md)
+
+
+def cpu_seconds(pid: int) -> float:
+    """Processor time so far of a program and what it started (a venv's python.exe only starts the real one)."""
+    ps = (f"$a=@({pid}); $all=Get-CimInstance Win32_Process; do {{ $n=$a.Count; $a=@($all | ? {{ $a -contains $_.ProcessId -or $a -contains $_.ParentProcessId }} | % ProcessId) }} "
+          "while ($a.Count -gt $n); ($all | ? { $a -contains $_.ProcessId } | % { $_.KernelModeTime + $_.UserModeTime } | measure -Sum).Sum")
+    return float(subprocess.run(["powershell", "-NoProfile", "-c", ps], capture_output=True, text=True).stdout.strip()) / 1e7
+
+
 def run(sound: str, out: Path, limit=99) -> int:
     from run_voice_tests import heard_score
     from spoken import OTHERS, VOICES, Speaker
@@ -70,6 +80,22 @@ def run(sound: str, out: Path, limit=99) -> int:
     if not ready or not ready["wake"]:
         sys.exit(f"the voice agent didn't start with the wake word on: {ready}")
     time.sleep(12)                                    # the reply voice loads in the background; don't test over it
+    # talk without a pause that isn't for Bolt: that is when it listens hardest
+    talk = out / "talk.wav"
+    with wave.open(str(next(wav for _, wake, wav, _ in jobs if not wake))) as a, wave.open(str(talk), "wb") as b:
+        b.setparams(a.getparams())
+        once, times = a.getnframes() / a.getframerate(), 1 + int(14 * a.getframerate() / a.getnframes())
+        b.writeframes(a.readframes(a.getnframes()) * times)
+    play(talk)
+    over = time.monotonic() + once * times + 1.5
+    time.sleep(2)
+    t0, before = time.monotonic(), cpu_seconds(p.pid)
+    time.sleep(8)
+    waiting = (cpu_seconds(p.pid) - before) / (time.monotonic() - t0)
+    print(f"::notice title=Waiting ({sound})::{waiting:.2f} processor cores in use while waiting for Hey Bolt (at most {BUSY})", flush=True)
+    time.sleep(max(0, over - time.monotonic()))
+    while not q.empty():
+        q.get_nowait()
     results = []
     for text, wake, wav, voice in jobs:
         with wave.open(str(wav)) as w:
@@ -99,7 +125,7 @@ def run(sound: str, out: Path, limit=99) -> int:
     except subprocess.TimeoutExpired:
         p.kill()
     (out / f"{sound}.json").write_text(json.dumps(results, ensure_ascii=False, indent=1), encoding="utf-8")
-    return 0
+    return 1 if waiting > BUSY else 0
 
 
 def report(root: Path) -> int:

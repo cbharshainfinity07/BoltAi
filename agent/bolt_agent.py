@@ -26,6 +26,10 @@ from pathlib import Path
 import numpy as np
 import sounddevice as sd
 
+# Whisper's threads otherwise keep spinning for 200 ms after each piece of work. The ear works every 160 ms while Bolt waits, so they never
+# rested: 6.5 processor cores for nothing on an i5-13450HX, 0.4 like this, and the speech is written down as fast (2026-12-24).
+os.environ.setdefault("KMP_BLOCKTIME", "0")
+
 ROOT = Path(__file__).resolve().parent
 MODELS = ROOT / "models"
 RATE = 16000

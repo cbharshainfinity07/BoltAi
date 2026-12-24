@@ -31,7 +31,7 @@ SolidCompression=no
 CloseApplications=no
 
 [Messages]
-WelcomeLabel2=This puts Bolt on your PC, just for you.%n%nBolt listens for "Hey Bolt" on this PC only. Your voice never leaves it.%n%nClick Next to continue.
+WelcomeLabel2=This puts Bolt on your PC, just for you.%n%nBolt listens for "Hey Bolt" on this PC only. Your voice never leaves it.
 FinishedLabel=Bolt is ready. Say "Hey Bolt" and ask for something, like "what time is it".%n%nTo let it answer anything, add your own free Groq key in Settings, under Bolt AI.
 
 [Tasks]
