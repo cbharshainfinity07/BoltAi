@@ -26,6 +26,9 @@ class Waker:
     # In a quiet room the check has to find more. On the owner's laptop -13 woke Bolt 7 times in 3 hours (2026-12-24); of 1,800 calls in the hard
     # test, -10 loses none in calm rooms, but 45 in loud ones
     TOGETHER_QUIET, QUIET_ROOM = -10.0, 0.003
+    # A normal room, with some sound in it: two more there the same afternoon, at -12.5 and -12.9. Of the 1,800 calls -11 loses 19, all from
+    # across the room with other people talking; in really loud places it stays at -13
+    TOGETHER_NORMAL, NORMAL_ROOM = -11.0, 0.012
     LOOK, SETTLE = 9, 2                    # frames to keep looking after a reaction; frames without a better score before deciding
 
     def __init__(self, ear, every: int | None = None):
@@ -80,7 +83,8 @@ class Waker:
 
     @classmethod
     def passes(cls, ear: float, check: float, room: float = 1.0) -> bool:
-        return ear >= cls.YES or check + ear >= (cls.TOGETHER_QUIET if room < cls.QUIET_ROOM else cls.TOGETHER)
+        together = cls.TOGETHER_QUIET if room < cls.QUIET_ROOM else cls.TOGETHER_NORMAL if room < cls.NORMAL_ROOM else cls.TOGETHER
+        return ear >= cls.YES or check + ear >= together
 
 
 def room_level(x: np.ndarray) -> float:

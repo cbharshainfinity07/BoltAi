@@ -1101,3 +1101,13 @@ The full exam with the new rule: 1,718 of 1,800 calls woke Bolt (before 1,717), 
 | small laptop, taught model, without and with Hush | 1330, 1332 | 227 (50.4%), 247 (54.9%) |
 
 The README uses these.
+
+**Woken by nothing, in a normal room** (2026-12-24, 16:34). With the rule for quiet rooms, two hours without a wake, then two in 17 seconds: nobody had called Bolt (the owner confirmed it), and no request was heard after either. Room levels 0.0093 and 0.0036, so the easy limit of -13 applied; ear and check together came to -12.9 and -12.5. New: -11 in rooms from 0.003 to 0.012. Worked out from the 1,800 recorded calls of the last exam, not a new run:
+
+| limit in normal rooms | woke | across the room, people talking | woke and heard right |
+|---|---|---|---|
+| -13 (before) | 1,718 (95.4%) | 106 of 150 | 1,558 |
+| -12 | 1,708 (94.9%) | 96 | 1,554 |
+| **-11** | 1,699 (94.4%) | 87 | 1,548 |
+
+No other condition loses a call. -12 would have stopped both too, but only just. This puts waking slightly under the 94.8% target.
