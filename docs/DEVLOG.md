@@ -1091,3 +1091,13 @@ So: a clear gain on small laptops; on big ones only among people talking, and th
 
 **Woken by nothing** (2026-12-24). On the owner's laptop Bolt woke 7 times in about 3 hours without a request after it (5 times it noticed by itself: "that wasn't meant for Bolt"). In a quiet room there was about one "maybe" a minute, and the surest of 20 came to -13.8 with the limit at -13, the limit chosen that morning on meetings. By the scores kept from the hard test, a limit of -10 loses no wake in any calm condition, but 45 of 1,717 with noise and other people talking. So the limit now depends on the room between the words (`room_level`): below 0.003, -10; else -13 as before. The room's level is written into the voice log, and the log from before a restart is kept.
 The full exam with the new rule: 1,718 of 1,800 calls woke Bolt (before 1,717), and no condition lost one; heard right 1,587 (before 1,584). In the owner's room the level is mostly 0.002, so the strict limit counts there.
+
+**What "right" means in the exam tables** (2026-12-24). Every table above counts a request as right if the words were heard right, also when "Hey Bolt" itself was missed (hearing is then measured from right after it). That is fair for comparing speech models, but it is not what a person gets. Woke and heard right:
+
+| | easier conditions, of 1,350 | noise and crowds, of 450 |
+|---|---|---|
+| big laptop, as published now | 1331 (98.6%) | 227 (50.4%) |
+| big laptop, taught model, without and with Hush | 1327, 1326 | 260 (57.8%), 269 (59.8%) |
+| small laptop, taught model, without and with Hush | 1330, 1332 | 227 (50.4%), 247 (54.9%) |
+
+The README uses these.

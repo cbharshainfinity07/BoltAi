@@ -187,7 +187,7 @@ flowchart TB
 | Part | Where | Built with |
 |---|---|---|
 | Island, tools, settings | [`src/Bolt.Shell`](src/Bolt.Shell) | C#, .NET 10, WPF, Direct3D 11, DirectComposition |
-| Voice agent | [`agent`](agent) | Python, faster-whisper, openWakeWord, Kokoro, MiniLM |
+| Voice agent | [`agent`](agent) | Python, faster-whisper, Parakeet, Hush, openWakeWord, Kokoro, MiniLM |
 | Voice tests | [`tests/voice`](tests/voice) | Real sentences, checked against the real PC |
 | Development log | [`docs/DEVLOG.md`](docs/DEVLOG.md) | Every phase, measurement, bug and gap |
 
@@ -205,9 +205,20 @@ These were typed into Bolt, so they test what it does, not how well it hears.
 
 **Hearing is tested on every code change.** [GitHub's free Windows PCs](https://github.com/cbharshainfinity07/BoltAi/actions/workflows/tests.yml) build Bolt, then computer voices say "Hey Bolt, …" to its real voice agent: clearly, in an Indian accent, fast, quietly, across a room, and over noise and music. Open a run to see the scores.
 
+**A harder hearing test:** 1,800 requests spoken by 150 computer voices under 12 conditions, run on GitHub's PCs (2026-12-24, as on a laptop with 12 GB of memory or more).
+
+| | Result |
+|---|---|
+| Woke when called | **95.4%** |
+| Woke **and** got the words right in 9 easier conditions (soft, fast, far away, music…) | **98.6%** (1,331 of 1,350) |
+| Woke **and** got the words right with loud noise or other people talking | **50%** (227 of 450), the weak spot |
+| Woke by mistake | **0** times in 22.7 hours of people reading aloud; 3 times in 18.7 hours of recorded meetings, before the rule for quiet rooms got stricter |
+
+Computer voices are easier than real people in real rooms, so expect less from your own.
+
 **Known limits**
 
-- "Hey Bolt" doesn't always wake. Of 32 recordings of one real voice it caught 31 as recorded, 28 with a loud fan added, but only 11 with other people talking. You can also press `Ctrl+Alt+Space` (if another app uses it, the tray menu shows the shortcut Bolt picked instead).
+- "Hey Bolt" doesn't always wake. Of 32 recordings of one real voice, an earlier version caught 31 as recorded, 28 with a loud fan added, but only 11 with other people talking. You can also press `Ctrl+Alt+Space` (if another app uses it, the tray menu shows the shortcut Bolt picked instead).
 - The voice agent uses about 0.7 to 1.2 GB of memory while it's running. On laptops with less than 12 GB it unloads what it isn't using.
 - Groq's free tier covers roughly 40 AI requests a day. Quick commands have no limit.
 - English only. Tested on one Windows 11 laptop so far.
@@ -227,7 +238,7 @@ These were typed into Bolt, so they test what it does, not how well it hears.
 
 ## 🙏 Built on
 
-[Whisper](https://github.com/openai/whisper) · [faster-whisper](https://github.com/SYSTRAN/faster-whisper) · [openWakeWord](https://github.com/dscripka/openWakeWord) · [Kokoro](https://huggingface.co/hexgrad/Kokoro-82M) · [Vortice](https://github.com/amerkoleci/Vortice.Windows) · [Open-Meteo](https://open-meteo.com)
+[Whisper](https://github.com/openai/whisper) · [faster-whisper](https://github.com/SYSTRAN/faster-whisper) · [openWakeWord](https://github.com/dscripka/openWakeWord) · [Parakeet](https://huggingface.co/nvidia/parakeet-tdt-0.6b-v2) · [Hush](https://github.com/pulp-vision/Hush) · [Kokoro](https://huggingface.co/hexgrad/Kokoro-82M) · [Vortice](https://github.com/amerkoleci/Vortice.Windows) · [Open-Meteo](https://open-meteo.com)
 
 Bolt isn't affiliated with Apple or Microsoft.
 
