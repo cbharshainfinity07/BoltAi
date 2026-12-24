@@ -1,6 +1,6 @@
 r"""Takes the other voices out of what Bolt heard, in a few ways (.github/workflows/voice-lock.yml, on Linux: not part of Bolt).
 
-    python lock_clean.py <folder with pick-*.flac> <out> <Hush folder>
+    python lock_clean.py <folder with pick-*.flac> <out> <Hush folder> <name-part>        part 0 or 1: every other file
 
 hush: weya-ai/hush (Apache-2.0, 8 MB), made to keep the nearest voice. wesep: WeSep's BSRNN + ECAPA, which gets the first 0.8 s, "Hey Bolt"
 itself, as the voice to follow; wesep2 does it again with everything the first pass kept. "half": half of the untouched sound mixed back in.
@@ -14,6 +14,7 @@ import torch
 
 SR, KEY = 16000, int(0.8 * 16000)
 src, out, hush_dir = map(Path, sys.argv[1:4])
+part = sys.argv[4]
 torch.set_num_threads(2)
 sys.path[:0] = [str(hush_dir), str(hush_dir / "scripts")]
 
@@ -53,7 +54,7 @@ def main():
             ways[name] = load()
         except Exception as e:  # noqa: BLE001
             print(f"::warning::{name} does not load: {type(e).__name__}: {e}", flush=True)
-    files = sorted(src.rglob("pick-*.flac"))
+    files = sorted(src.rglob("pick-*.flac"))[int(part[-1])::2]
     for n, f in enumerate(files):
         a = soundfile.read(f, dtype="float32")[0]
         sound += len(a) / SR
@@ -72,9 +73,9 @@ def main():
         for name, x in made.items():
             (out / name).mkdir(parents=True, exist_ok=True)
             soundfile.write(out / name / f.name, np.clip(x / max(1, np.abs(x).max()), -1, 1), SR)
-        if n % 100 == 0:
+        if n % 20 == 0:
             print(n, "of", len(files), {k: round(v / sound, 3) for k, v in spent.items()}, flush=True)
-    (out / "speed.json").write_text(json.dumps({k: v / sound for k, v in spent.items()}))
+    (out / f"speed-{part}.json").write_text(json.dumps({k: v / sound for k, v in spent.items()}))
 
 
 main()

@@ -22,9 +22,14 @@ permissions:
 
 jobs:
   clean:
-    name: Take the other voices out
+    name: Clean ${{ matrix.what }} ${{ matrix.part }}
     runs-on: ubuntu-latest
     timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        what: ${{ fromJSON(inputs.what) }}
+        part: [0, 1]
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
@@ -42,13 +47,15 @@ jobs:
       - env:
           GH_TOKEN: ${{ github.token }}
           SOUNDS: ${{ inputs.sounds }}
+          WHAT: ${{ matrix.what }}
+          PART: ${{ matrix.part }}
         run: |
-          gh run download "$SOUNDS" -R "$GITHUB_REPOSITORY" -D sounds -p "pick-*"
-          python -u tests/voice/lock_clean.py sounds cleaned ../hush
-          cat cleaned/speed.json
+          gh run download "$SOUNDS" -R "$GITHUB_REPOSITORY" -D sounds -n "pick-$WHAT"
+          python -u tests/voice/lock_clean.py sounds cleaned ../hush "$WHAT-$PART"
+          cat cleaned/speed-*.json
       - uses: actions/upload-artifact@v7
         with:
-          name: cleaned
+          name: cleaned-${{ matrix.what }}-${{ matrix.part }}
           path: cleaned
           retention-days: 14
 
@@ -94,7 +101,8 @@ jobs:
           cp taught/after/* agent/models/whisper-small.en/
       - uses: actions/download-artifact@v7
         with:
-          name: cleaned
+          pattern: cleaned-${{ matrix.what }}-*
+          merge-multiple: true
           path: cleaned
       - run: python -I tests/voice/lock_test.py "cleaned/$WAY" "$WHAT" results
       - if: always()
