@@ -23,6 +23,9 @@ class Waker:
     # Chosen for the ear that also learned from real meetings (2026-12-24). In 18.7 h of other meetings 3 false wakes (before: 9, with the
     # old ear at 3.5 and -11), in 22.7 h of reading aloud 0, and 24 more of 300 calls caught among people talking
     YES, ASK, TOGETHER = 2.5, 0.0, -13.0
+    # In a quiet room the check has to find more. On the owner's laptop -13 woke Bolt 7 times in 3 hours (2026-12-24); of 1,800 calls in the hard
+    # test, -10 loses none in calm rooms, but 45 in loud ones
+    TOGETHER_QUIET, QUIET_ROOM = -10.0, 0.003
     LOOK, SETTLE = 9, 2                    # frames to keep looking after a reaction; frames without a better score before deciding
 
     def __init__(self, ear, every: int | None = None):
@@ -76,8 +79,14 @@ class Waker:
         return [just_the_phrase(x[: len(x) - n]) for n in late if n < len(x) - 8000] or [just_the_phrase(x)]
 
     @classmethod
-    def passes(cls, ear: float, check: float) -> bool:
-        return ear >= cls.YES or check + ear >= cls.TOGETHER
+    def passes(cls, ear: float, check: float, room: float = 1.0) -> bool:
+        return ear >= cls.YES or check + ear >= (cls.TOGETHER_QUIET if room < cls.QUIET_ROOM else cls.TOGETHER)
+
+
+def room_level(x: np.ndarray) -> float:
+    """How loud the room is between the words: the quieter moments of these 2 seconds (calm rooms about 0.0005, crowds 0.004 to 0.03)."""
+    x = x[: len(x) // 1280 * 1280].reshape(-1, 1280)
+    return float(np.quantile(np.sqrt((x ** 2).mean(1)), .15)) if len(x) else 1.0
 
 
 def just_the_phrase(x: np.ndarray) -> np.ndarray:

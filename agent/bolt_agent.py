@@ -221,13 +221,15 @@ class Agent:
         fired, ear = self.waker.feed(top, lambda: np.concatenate(self.recent).astype(np.float32) / 32768)
         if not fired:
             return
-        log(f"wake word: {fired} (ear {ear:.1f}, first listener {top:.3f})")
+        from wake_check import room_level
+        room = room_level(np.concatenate(self.recent).astype(np.float32) / 32768)
+        log(f"wake word: {fired} (ear {ear:.1f}, first listener {top:.3f}, room {room:.4f})")
         before = list(self.recent)[-PRE_ROLL:]
         if fired == "sure":
             self._wake(before)
         else:
             self.maybe = {"before": before, "recent": list(self.recent), "after": [], "answer": {}}
-            threading.Thread(target=self._check, args=(self.waker.moments(np.concatenate(self.recent).astype(np.float32) / 32768), ear, self.maybe["answer"]), daemon=True).start()
+            threading.Thread(target=self._check, args=(self.waker.moments(np.concatenate(self.recent).astype(np.float32) / 32768), ear, self.maybe["answer"], room), daemon=True).start()
 
     maybe = None
 
@@ -302,17 +304,17 @@ class Agent:
         return rest if rest != text and not SCRAP.fullmatch(rest.strip()) else ""
 
     follower = waker = None                                    # Follower: tells the user's voice from others' (follow.py)
-    def _check(self, sounds, ear, answer):
+    def _check(self, sounds, ear, answer, room):
         """The strict check of a "maybe", on its own thread. Fills `answer`."""
         try:
             t0 = time.perf_counter()
             score = -99.0
             for sound in sounds:
                 score = max(score, self.checker.score(sound))
-                if self.waker.passes(ear, score):
+                if self.waker.passes(ear, score, room):
                     break
             answer["total"] = ear + score
-            answer["ok"] = self.waker.passes(ear, score)
+            answer["ok"] = self.waker.passes(ear, score, room)
             log(f"wake check: {score:.1f} with ear {ear:.1f}: {'yes' if answer['ok'] else 'no'}, in {int((time.perf_counter() - t0) * 1000)} ms")
         except Exception as e:  # noqa: BLE001 - a broken check must never make Bolt deaf
             log("wake check failed:", e)

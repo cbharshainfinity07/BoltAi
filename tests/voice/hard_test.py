@@ -71,8 +71,9 @@ class Listener:
         kind, ear = self.waker.feed(top, lambda: sound(25))
         if not kind:
             return None
-        check = max(map(self.checker.score, self.waker.moments(sound(25))))
-        return {"kind": kind, "ear": round(ear, 2), "check": round(check, 2), "ok": self.waker.passes(ear, check)}
+        from wake_check import room_level
+        check, room = max(map(self.checker.score, self.waker.moments(sound(25)))), room_level(sound(25))
+        return {"kind": kind, "ear": round(ear, 2), "check": round(check, 2), "room": round(room, 4), "ok": self.waker.passes(ear, check, room)}
 
 
 def wake_model(m: dict):

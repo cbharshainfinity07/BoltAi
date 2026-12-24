@@ -98,6 +98,7 @@ public sealed class VoiceAgent : IDisposable
             try
             {
                 var logPath = Path.Combine(SettingsStore.DataDir, "logs", "voice-agent.log");
+                if (File.Exists(logPath)) File.Move(logPath, Path.ChangeExtension(logPath, ".before.log"), true);     // why it woke, after a restart too
                 _log = new StreamWriter(new FileStream(logPath, FileMode.Create, FileAccess.Write, FileShare.Read)) { AutoFlush = true };
             }
             catch { _log = null; }

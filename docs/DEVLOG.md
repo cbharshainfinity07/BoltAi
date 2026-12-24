@@ -1088,3 +1088,5 @@ The full exam, the same sounds with and without Hush:
 | all loud places, of 450 | 300 to 307 (p 0.45) | 275 to 302 (p 0.001) | 239 to 251 (p 0.13) |
 
 So: a clear gain on small laptops; on big ones only among people talking, and the total could be chance. It is part of Bolt from today (`agent/models/hush.onnx`).
+
+**Woken by nothing** (2026-12-24). On the owner's laptop Bolt woke 7 times in about 3 hours without a request after it (5 times it noticed by itself: "that wasn't meant for Bolt"). In a quiet room there was about one "maybe" a minute, and the surest of 20 came to -13.8 with the limit at -13, the limit chosen that morning on meetings. By the scores kept from the hard test, a limit of -10 loses no wake in any calm condition, but 45 of 1,717 with noise and other people talking. So the limit now depends on the room between the words (`room_level`): below 0.003, -10; else -13 as before. The room's level is written into the voice log, and the log from before a restart is kept.
