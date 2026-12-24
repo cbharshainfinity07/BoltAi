@@ -15,6 +15,9 @@ on:
         description: As on a small, slow laptop (under 12 GB of memory, one speech model, the second ear looks at every third frame)
         type: boolean
         default: false
+      hush:
+        description: Take other voices out in loud rooms (agent/clean.py), with the file from this "Hush model" run
+        default: ""
       head:
         description: Test another second ear, a file in this repository
         default: ""
@@ -24,7 +27,7 @@ permissions:
   actions: read
 
 concurrency:
-  group: hard-${{ github.ref }}-${{ inputs.taught }}-${{ inputs.small }}-${{ inputs.head }}
+  group: hard-${{ github.ref }}-${{ inputs.taught }}-${{ inputs.small }}-${{ inputs.head }}-${{ inputs.hush }}
   cancel-in-progress: true
 
 env:
@@ -94,6 +97,14 @@ jobs:
           gh run download "$run" -R "$GITHUB_REPOSITORY" -D taught -n "$name"
           ls -l taught/after agent/models/whisper-small.en
           cp taught/after/* agent/models/whisper-small.en/
+      - if: ${{ inputs.hush }}
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HUSH: ${{ inputs.hush }}
+        run: |
+          gh run download "$HUSH" -R "$GITHUB_REPOSITORY" -D hushfile -n hush
+          cp hushfile/hush.onnx agent/models/
       - id: clips                 # the same recordings in every exam; a new number makes new ones
         uses: actions/cache@v6
         with:

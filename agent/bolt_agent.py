@@ -123,6 +123,7 @@ class Agent:
             self.checker = WakeCheck.load(MODELS, max(2, (os.cpu_count() or 4) // 2))
             ear = Ear(self.checker.w, MODELS / "hey_bolt_ear.onnx")
             self.waker, self.follower = Waker(ear), Follower(ear, MODELS / "hey_bolt_follow.onnx")
+        self.load_cleaner()
         self.recent: "collections.deque[np.ndarray]" = collections.deque(maxlen=25)      # 2 s
 
         self.oww = None
@@ -442,9 +443,27 @@ class Agent:
         except Exception as e:  # noqa: BLE001 - only an extra
             log("second speech model off:", e)
 
+    cleaner = None                       # takes other voices and noise out in a loud room (clean.py)
+
+    def load_cleaner(self):
+        if (MODELS / "hush.onnx").exists():
+            try:
+                from clean import Cleaner
+                self.cleaner = Cleaner(MODELS / "hush.onnx")
+            except Exception as e:  # noqa: BLE001
+                log("other voices stay in:", e)
+
     def transcribe(self, pcm: np.ndarray) -> str:
         """What was said: by both speech models together if there are two, else by Whisper."""
         self.unsure = False
+        if self.cleaner:
+            try:
+                if self.cleaner.noisy(pcm):
+                    t0 = time.perf_counter()
+                    pcm = self.cleaner(pcm)
+                    log(f"a loud room: cleaned in {(time.perf_counter() - t0) * 1000:.0f} ms")
+            except Exception as e:  # noqa: BLE001
+                log("cleaning failed:", e)
         if self.parakeet:
             try:
                 from two_minds import understand

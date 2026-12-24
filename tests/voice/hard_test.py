@@ -193,6 +193,9 @@ def listener():
         print(platform.processor(), "| without the exact switch:", raw.works(), repr(raw.said), "| with it:", bool(ag.parakeet), flush=True)
         assert ag.parakeet, "Parakeet doesn't work on this PC"
 
+    ag.load_cleaner()
+    print("cleaner:", bool(ag.cleaner), flush=True)
+
     def hear(fr, hit, doubt=False):
         """What Bolt writes down when the wake word fires at frame `hit`; doubt: the wake was a doubtful one."""
         got.clear()

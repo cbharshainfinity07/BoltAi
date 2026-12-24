@@ -1,8 +1,8 @@
 """Takes other voices and noise out of a request before it is written down (docs/DEVLOG.md, 2026-12-24).
 
 The model is weya-ai/hush (Apache-2.0), which keeps the nearest voice. It knows nothing about whose voice that is, and nothing is kept.
-Its cleaned sound alone made Bolt worse (the speech models stumble over what it cuts away); half of it with half of the untouched
-sound made Bolt better. The sound maths below is that of DeepFilterNet's libdf, in numpy: training/hush/export.py compares the two.
+Its cleaned sound alone made Bolt worse (the speech models stumble over what it cuts away); a third of it in the untouched sound
+made Bolt better in crowds and noise. Calm rooms are left alone. The sound maths below is that of DeepFilterNet's libdf, in numpy: training/hush/export.py compares the two.
 """
 import json
 from pathlib import Path
@@ -23,7 +23,8 @@ def running(x: np.ndarray, start: np.ndarray) -> np.ndarray:
 
 
 class Cleaner:
-    MIX = .5
+    MIX = .3                                      # half does as much good and a little more harm
+    NOISY = 22.0                                  # dB between the loud and the quiet moments: crowds and noise 7 to 16, calm rooms 35 to 44
     LOUD = .05                                    # as loud as the rooms Hush helped in: as it was, a soft voice came out worse
 
     def __init__(self, model: Path, threads: int = 2):
@@ -50,8 +51,13 @@ class Cleaner:
         out[HOP: (len(y) + 1) * HOP] += y[:, HOP:].reshape(-1)
         return out[HOP: HOP + len(a)]
 
+    def noisy(self, a: np.ndarray) -> bool:
+        from follow import levels
+        low, high = np.quantile(levels(np.asarray(a, np.float32)), [.15, .85])
+        return float(high - low) < self.NOISY
+
     def __call__(self, a: np.ndarray) -> np.ndarray:
-        """Half the voice alone, as loud as the sound was, and half the untouched sound."""
+        """The untouched sound with some of the voice alone in it, as loud as before."""
         a = np.asarray(a, np.float32)
         was = float(np.sqrt(np.mean(a ** 2))) + 1e-9
         v = self.only_voice(a * (self.LOUD / was))
