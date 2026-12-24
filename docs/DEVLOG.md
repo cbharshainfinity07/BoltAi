@@ -1056,3 +1056,9 @@ The calm conditions stayed the same. It is not in Bolt yet: a longer training is
 These are worked out from saved scores, with marks chosen on them; a full exam with the new marks says what is true. In the real app: 7 of 7 spoken requests woke it, one per kind of sound.
 
 **The longer teaching** (4.5 hours, four ways): the best is learned-1 (seed 12, rate 1e-3), 314 of 360 in the quick check, before 306.
+
+**The notch makes room** (2026-12-24). It sat on top of Chrome's tabs and took their clicks. Now, while an app window is under it, the resting notch (also with music or a timer in it) slides up out of sight and its click area is empty; it comes down for "Hey Bolt", messages, events and a finished timer. Windows tells it when windows move (`Sense/UnderNotch.cs`), nothing polls, and it draws no waveform while hidden. A switch in Settings turns it off. Also fixed: while music played, the click area never shrank back after a card had closed.
+
+Measured on the real app, by asking Windows who would get a click there: resting over a window 0 x 0 (before: about 200 x 34), a running timer 0 x 0, card open 413 x 98. The first version took clicks for half a second on every timer tick; fixed.
+
+**The longer teaching did not help**: noise and worst rooms 200 of 300, the shorter one 218 (p 0.013), calm 99.0% and 98.8%. The shorter one stays the choice. The new ear, in all 18.7 h of meetings with its marks: 3 false wakes.

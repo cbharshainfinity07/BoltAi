@@ -10,6 +10,8 @@ public sealed class BoltSettings
     public PlacementMode Placement { get; set; } = PlacementMode.MacNotch;
     public MotionPreset Motion { get; set; } = MotionPreset.Apple;
     public bool HideInFullscreen { get; set; } = true;
+    /// <summary>The resting notch slides away while an app window is under it, so browser tabs there can be seen and clicked.</summary>
+    public bool MakeRoom { get; set; } = true;
     /// <summary>Collapse the expanded island this many seconds after the pointer leaves it.</summary>
     public double CollapseDelaySeconds { get; set; } = 1.2;
 

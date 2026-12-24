@@ -19,7 +19,7 @@ namespace Bolt.Shell.Island;
 /// <summary>What the UI thread wants on screen. The renderer animates towards it.</summary>
 public readonly record struct RenderRequest(
     int Seq, IslandContent Content, PlacementMode Mode, bool Hover, bool Pressed,
-    MotionParams Motion, bool SlowMotion, bool ReduceMotion, long EventTs = 0);
+    MotionParams Motion, bool SlowMotion, bool ReduceMotion, long EventTs = 0, bool Away = false);
 
 /// <summary>Frame timing measured during one animation (wall-clock intervals between presented frames).</summary>
 public readonly record struct FrameStats(int Frames, double DurationMs, double AvgIntervalMs, double P95IntervalMs, double MaxIntervalMs, double RefreshHz);
@@ -67,10 +67,12 @@ public sealed class IslandRenderer : IDisposable
     bool _haveReq;
 
     readonly Spring _w = new(IslandSpec.MacIdleW), _h = new(IslandSpec.MacH), _r = new(IslandSpec.MacRadiusIdle),
-        _s = new(IslandSpec.MacShoulderIdle), _m = new(0), _bx = new(0), _br = new(0), _p = new(1);
-    Spring[] All => [_w, _h, _r, _s, _m, _bx, _br, _p];
+        _s = new(IslandSpec.MacShoulderIdle), _m = new(0), _bx = new(0), _br = new(0), _p = new(1),
+        _away = new(0);            // 1 = slid up out of sight
+    Spring[] All => [_w, _h, _r, _s, _m, _bx, _br, _p, _away];
     Spring[] Sizes => [_w, _h, _r, _s, _br];
-    Spring[] Units => [_m, _bx, _p];
+    Spring[] Units => [_m, _bx, _p, _away];
+    int _restSeq;              // the request whose shape has come to rest (music may still play in it)
 
     ContentAnimator? _anim;
     ID2D1DeviceContext? _rec;          // records blurred elements into command lists
@@ -182,7 +184,8 @@ public sealed class IslandRenderer : IDisposable
             }
             animating = moving || _dirty;
             _dirty = false;
-            if (!animating) ReportSettled(now);
+            // music keeps frames coming, but the shape is at rest: say so once, or the island goes on taking clicks around it
+            if (!animating || (_liveOnly && _restSeq != _req.Seq)) { _restSeq = _req.Seq; ReportSettled(now); }
         }
     }
 
@@ -217,6 +220,7 @@ public sealed class IslandRenderer : IDisposable
         _bx.Target = c.Split ? 1 : 0;
         _br.Target = c.Split ? d.Bubble / 2 : 0;
         _p.Target = _req.Pressed ? 0.96 : 1;
+        _away.Target = _req.Away ? 1 : 0;
     }
 
     /// <summary>Content laid out at the state's final size, anchored to the island's top centre.</summary>
@@ -243,6 +247,7 @@ public sealed class IslandRenderer : IDisposable
             foreach (var sp in All)
             {
                 if (ReferenceEquals(sp, _p)) sp.Step(h, 0.24, 0.6);
+                else if (ReferenceEquals(sp, _away)) sp.Step(h, 0.32, 1);
                 else sp.Step(h, mp.Response, mp.Damping);
             }
         _anim!.Step(dt);
@@ -250,6 +255,7 @@ public sealed class IslandRenderer : IDisposable
         // sizes rest once within 0.1 DIP (sub-pixel); unit springs (mode blend, press scale) within 0.002
         _springsRest = Sizes.All(s => s.AtRest(0.1)) && Units.All(s => s.AtRest(0.002));
         if (_springsRest) foreach (var sp in All) sp.Snap();
+        if (_req.Away && _springsRest && !_anim.Transitioning) return false;   // out of sight: a playing waveform needs no frames
         return !_springsRest || _anim.Busy;
     }
 
@@ -273,7 +279,8 @@ public sealed class IslandRenderer : IDisposable
 
         ctx.BeginDraw();
         ctx.Clear(new Color4(0, 0, 0, 0));
-        var baseT = Matrix3x2.CreateScale(press, press, new Vector2(cx, top));
+        var baseT = Matrix3x2.CreateScale(press, press, new Vector2(cx, top))
+            * Matrix3x2.CreateTranslation(0, -(float)Math.Clamp(_away.Value, 0, 1) * (top + Math.Max(h, 2 * br) + 4));
         ctx.Transform = baseT;
 
         // geometry is rebuilt only when the outline changes (every frame while morphing, never while a waveform plays)

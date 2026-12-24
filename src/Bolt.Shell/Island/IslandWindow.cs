@@ -40,6 +40,9 @@ public sealed partial class IslandWindow : IDisposable
 
     IslandContent _content = IslandContent.For(IslandStateId.Idle, DateTime.Now);
     bool _hover, _pressed, _tracking, _fullscreenHidden, _appBar, _clickArmed;
+    bool _away;                 // slid up: a window is under the notch and Bolt has nothing to say
+    bool _gone;                 // and it has arrived there: a ticking timer or new song must not take clicks again
+    Sense.UnderNotch? _under;
     long _hoverAt;   // since when the pointer is over the island: a stray click on a browser tab under it is quick
     float _dpi = 96;
     int _pxW, _pxH;
@@ -124,6 +127,10 @@ public sealed partial class IslandWindow : IDisposable
 
         settings.Changed += _ => { _collapseTimer.Interval = TimeSpan.FromSeconds(settings.Current.CollapseDelaySeconds); UpdateAppBar(); Push(); };
         UpdateAppBar();
+        // a moment after the start, so you see that Bolt is there before it makes room
+        var look = new DispatcherTimer { Interval = TimeSpan.FromSeconds(4) };
+        look.Tick += (_, _) => { look.Stop(); _under = new Sense.UnderNotch(Spot); _under.Changed += Push; };
+        look.Start();
 
         SetWindowPos(_hwnd, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOACTIVATE | 0x1 | 0x2 | SWP_SHOWWINDOW);  // NOSIZE|NOMOVE
         Push();
@@ -394,7 +401,11 @@ public sealed partial class IslandWindow : IDisposable
     {
         var set = _settings.Current;
         var motion = MotionOverride ?? MotionParams.For(set.Motion);
-        _renderer?.Submit(new RenderRequest(++_seq, _content, set.Placement, _hover, _pressed, motion, SlowMotion, !ClientAreaAnimationEnabled(), _eventTs));
+        bool away = set.MakeRoom && _under?.Covered == true && !_ai && _content.Id is IslandStateId.Idle or IslandStateId.MediaCompact
+            or IslandStateId.TimerCompact or IslandStateId.StopwatchCompact or IslandStateId.ShelfCompact;
+        if (away && !_away) _hover = _pressed = _clickArmed = false;
+        _away = away;
+        _renderer?.Submit(new RenderRequest(++_seq, _content, set.Placement, _hover, _pressed, motion, SlowMotion, !ClientAreaAnimationEnabled(), _eventTs, away));
         UpdateRegion(settled: false);
     }
 
@@ -416,6 +427,15 @@ public sealed partial class IslandWindow : IDisposable
         UpdateRegion(settled: true);
     }
 
+    /// <summary>Where the resting notch sits (with music or a timer in it, its widest), in screen pixels.</summary>
+    (int, int, int, int) Spot()
+    {
+        var d = IslandSpec.Dims(ShapeKind.Compact, 0, _settings.Current.Placement, false, false);
+        GetWindowRect(_hwnd, out var r);
+        double k = _dpi / 96.0, cx = r.Left + _pxW / 2.0, half = (d.W / 2 + d.Shoulder) * k;
+        return ((int)(cx - half), r.Top, (int)(cx + half), r.Top + (int)((d.Top + d.H) * k));
+    }
+
     /// <summary>
     /// Input region. Windows also clips drawing to it (with hard, aliased edges), so while anything is moving it must
     /// cover every shape since the island last came to rest, plus room for spring overshoot and stretch.
@@ -423,18 +443,25 @@ public sealed partial class IslandWindow : IDisposable
     /// </summary>
     void UpdateRegion(bool settled)
     {
+        _gone = _away && (settled || _gone);
+        if (_gone)
+        {
+            _regionBox = null;
+            SetWindowRgn(_hwnd, CreateRectRgn(0, 0, 0, 0), false);   // every click goes to the window underneath
+            return;
+        }
         var set = _settings.Current;
         var d = IslandSpec.Dims(_content.Kind, _content.ExpandedH, set.Placement, _hover, _content.Split);
         double cx = IslandSpec.CanvasW / 2;
         double right = cx + d.W / 2 + d.Shoulder + (_content.Split ? IslandSpec.BubbleGap + d.Bubble : 0);
         var exact = (L: cx - d.W / 2 - d.Shoulder, T: 0.0, R: right, B: d.Top + d.H);
 
-        if (settled || _regionBox is null)
+        if (settled)
             _regionBox = (exact.L - 2, 0, exact.R + 2, exact.B + 2);
         else
         {
             const double m = 40;   // overshoot + velocity stretch headroom
-            var b = _regionBox.Value;
+            var b = _regionBox ?? exact;
             _regionBox = (Math.Min(b.L, exact.L - m), 0, Math.Max(b.R, exact.R + m), Math.Max(b.B, exact.B + m));
         }
 
@@ -486,6 +513,7 @@ public sealed partial class IslandWindow : IDisposable
     {
         try
         {
+            if (_away && msg is (WM_MOUSEMOVE or WM_LBUTTONDOWN or WM_LBUTTONUP or WM_RBUTTONUP or WM_MOUSEWHEEL)) return IntPtr.Zero;   // on its way out
             switch (msg)
             {
                 case WM_MOUSEACTIVATE:
@@ -677,6 +705,7 @@ public sealed partial class IslandWindow : IDisposable
             var abd = new APPBARDATA { cbSize = Marshal.SizeOf<APPBARDATA>(), hWnd = _hwnd };
             SHAppBarMessage(ABM_REMOVE, ref abd);
         }
+        _under?.Dispose();
         DisposeVoice();
         _renderer.Dispose();
         DestroyWindow(_hwnd);

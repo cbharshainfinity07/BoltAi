@@ -25,6 +25,7 @@ public partial class SettingsWindow : Window
         foreach (ComboBoxItem item in MotionBox.Items)
             if ((string)item.Tag == s.Motion.ToString()) MotionBox.SelectedItem = item;
         HideFs.IsChecked = s.HideInFullscreen;
+        MakeRoomBox.IsChecked = s.MakeRoom;
         CollapseSlider.Value = s.CollapseDelaySeconds;
         CollapseText.Text = $"{s.CollapseDelaySeconds:0.0} s";
         PathText.Text = $"Settings and logs: {SettingsStore.DataDir}";
@@ -342,6 +343,7 @@ public partial class SettingsWindow : Window
         _store.Update(s => s.Motion = preset);
     }
 
+    void MakeRoom_Click(object sender, RoutedEventArgs e) => _store.Update(s => s.MakeRoom = MakeRoomBox.IsChecked == true);
     void HideFs_Click(object sender, RoutedEventArgs e) => _store.Update(s => s.HideInFullscreen = HideFs.IsChecked == true);
 
     void Collapse_Changed(object sender, RoutedPropertyChangedEventArgs<double> e)
