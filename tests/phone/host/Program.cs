@@ -13,6 +13,8 @@ static class Program
 {
     static void Say(object o) { lock (Console.Out) { Console.Out.WriteLine(JsonSerializer.Serialize(o)); Console.Out.Flush(); } }
 
+    static string Copy(string f) { var t = f + ".copy"; File.Copy(f, t, true); return t; }
+
     static void Main(string[] args)
     {
         if (args[0] == "qr")
@@ -37,6 +39,7 @@ static class Program
             {
                 case "pair": Say(new { address = link.StartPairing(), code = link.PairCode }); break;
                 case "status": Say(new { link.Status, code = link.PairCode, phones = Phones.All().Count, wrong = Phones.All().Select(p => p.Wrong), bolt.Asked }); break;
+                case "awake": link.KeepAwake = line.EndsWith("on"); Thread.Sleep(300); Say(new { log = File.ReadAllLines(Directory.GetFiles(args[1], "*.log")[0] is var f ? Copy(f) : "").Where(l => l.Contains("awake") || l.Contains("sleep again")) }); break;
                 case "remove": link.Remove(Phones.All()[0].Id); Say(new { ok = true }); break;
                 case "quit": Log.CloseAndFlush(); return;
             }

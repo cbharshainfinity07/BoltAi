@@ -1127,6 +1127,8 @@ Text requests from a phone, with answers and yes/no questions on the phone. How 
   0.3 s later. A removed phone still knew the PC's room and could have pushed the PC out of it: the PC now has to show a secret there.
 - **Answers for a phone that was away.** A phone drops its connection when its screen goes off. Answers and questions wait (at most 10, for 12 hours, in
   memory only) and come when the phone is back and unlocked.
+- **Keeping the PC awake** uses a Windows power request, set only while a phone is connected, the switch is on and the PC is plugged in. Checked with
+  Windows' own answer (`SystemExecutionState`): on with the switch, off without it, and off again when the program is killed.
 - The QR code is made by 150 lines of our own (`QrCode.cs`); 16 of 16 test codes are dot for dot those of the Python `qrcode` library.
 
 ### Waiting used 6 processor cores (2026-12-24)

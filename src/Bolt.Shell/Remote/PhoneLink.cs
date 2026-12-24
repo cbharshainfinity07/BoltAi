@@ -117,16 +117,44 @@ public sealed class PhoneLink : IDisposable
     public bool KeepAwake { get => _keepAwake; set { _keepAwake = value; Awake(_home is not null); } }
     bool _keepAwake = true;
     System.Threading.Timer? _awake;
+    IntPtr _request;      // Windows' own way to ask this ("powercfg /requests" lists it with the reason); it ends with Bolt at the latest
+    bool _asked;
+    readonly object _power = new();
 
     void Awake(bool on)
     {
-        _awake?.Dispose(); _awake = null;
-        // each call restarts Windows' own sleep countdown once, so nothing stays switched on if Bolt closes
-        if (on && _keepAwake)
-            _awake = new System.Threading.Timer(_ => { if (System.Windows.Forms.SystemInformation.PowerStatus.PowerLineStatus == System.Windows.Forms.PowerLineStatus.Online) SetThreadExecutionState(1); }, null, 0, 50_000);
+        lock (_power)
+        {
+            bool want = on && _keepAwake;
+            if (want == _awake is not null) return;
+            _awake?.Dispose();
+            _awake = want ? new System.Threading.Timer(_ => Ask(true), null, 0, 30_000) : null;      // looks again whether it's plugged in
+            if (!want) Ask(false);
+        }
     }
 
-    [DllImport("kernel32.dll")] static extern uint SetThreadExecutionState(uint flags);     // 1 = ES_SYSTEM_REQUIRED: the screen may still turn off
+    void Ask(bool on)
+    {
+        lock (_power)
+        {
+            on &= _awake is not null && System.Windows.Forms.SystemInformation.PowerStatus.PowerLineStatus == System.Windows.Forms.PowerLineStatus.Online;
+            if (on == _asked) return;
+            if (_request == IntPtr.Zero)
+            {
+                var why = new ReasonContext { Version = 0, Flags = 1, Reason = "Bolt: a phone may ask for something" };
+                _request = PowerCreateRequest(ref why);
+            }
+            bool ok = on ? PowerSetRequest(_request, 1) : PowerClearRequest(_request, 1);      // 1 = the system stays awake; the screen may still turn off
+            if (ok) _asked = on;
+            Log.Information("Phone: {What}{Ok}", on ? "keeping the PC awake while it's plugged in" : "the PC may sleep again", ok ? "" : " (Windows said no)");
+        }
+    }
+
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+    struct ReasonContext { public uint Version, Flags; [MarshalAs(UnmanagedType.LPWStr)] public string Reason; }
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] static extern IntPtr PowerCreateRequest(ref ReasonContext why);
+    [DllImport("kernel32.dll")] static extern bool PowerSetRequest(IntPtr request, int type);
+    [DllImport("kernel32.dll")] static extern bool PowerClearRequest(IntPtr request, int type);
 
     // ---- one phone's connection
 
