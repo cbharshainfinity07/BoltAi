@@ -20,7 +20,9 @@ class Waker:
     3. A "maybe" goes to the strict check. The surer the ear, the less the check has to find (`passes`)."""
 
     NOTICE = 0.2
-    YES, ASK, TOGETHER = 3.5, 0.0, -11.0
+    # Chosen for the ear that also learned from real meetings (2026-12-24). In 18.7 h of other meetings 3 false wakes (before: 9, with the
+    # old ear at 3.5 and -11), in 22.7 h of reading aloud 0, and 24 more of 300 calls caught among people talking
+    YES, ASK, TOGETHER = 2.5, 0.0, -13.0
     LOOK, SETTLE = 9, 2                    # frames to keep looking after a reaction; frames without a better score before deciding
 
     def __init__(self, ear, every: int | None = None):

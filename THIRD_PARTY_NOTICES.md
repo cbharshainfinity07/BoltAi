@@ -74,6 +74,7 @@ decision, 2026-12-08); a commercial release would need the wake word retrained w
 | Windows voices (Zira, David, Mark, Heera, Ravi) | more spoken clips | part of Windows | this PC |
 | ACAV100M features (first 1,000,000 rows) and the false-wake validation set | "not the wake word" background speech | CC BY-NC-SA 4.0 | davidscripka/openwakeword_features |
 | LibriSpeech train-clean-100 and train-other-500 (parts) | real talk that sounded like "Hey Bolt" to an earlier version (second ear only) | CC BY 4.0 | openslr.org/12, openslr/librispeech_asr |
+| AMI Meeting Corpus, training meetings (one microphone on the table) | real people chatting that sounded like "Hey Bolt" to an earlier version (second ear only) | CC BY 4.0 | groups.inf.ed.ac.uk/ami, diarizers-community/ami |
 | ESC-50 | background sounds mixed into clips | CC BY-NC 3.0 | karolpiczak/ESC-50 |
 | MIT impulse responses (270 rooms) | room echo mixed into clips | not stated on the mirror; from the MIT IR Survey (McDermott lab) | davidscripka/MIT_environmental_impulse_responses |
 | 1,000 music clips (Free Music Archive tracks) | background music mixed into clips | not stated on the mirror; FMA tracks carry their own Creative Commons licences, some non-commercial | lewtun/music_genres_small |
