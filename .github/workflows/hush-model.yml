@@ -1,0 +1,70 @@
+# Hush as one small file for Bolt (training/hush/export.py): made, compared with the original, timed on Windows. Started by hand.
+name: Hush model
+
+on: workflow_dispatch
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  make:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.10"
+      - run: |
+          pip install -q torch==2.5.1 torchaudio==2.5.1 --index-url https://download.pytorch.org/whl/cpu
+          pip install -q "numpy<2" DeepFilterLib soundfile onnx onnxruntime
+          git clone -q --depth 1 https://github.com/pulp-vision/Hush.git ../hush
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh run download 51518598199 -R "$GITHUB_REPOSITORY" -D all -n cleaned-people-0
+          mkdir -p model && python training/hush/export.py ../hush model/hush.onnx all/asis
+          cp ../hush/LICENSE model/hush-LICENSE.txt
+          cp -r all/asis sounds
+      - uses: actions/upload-artifact@v7
+        with:
+          name: hush
+          path: |
+            model
+          retention-days: 30
+      - uses: actions/upload-artifact@v7
+        with:
+          name: sounds
+          path: sounds
+          retention-days: 1
+
+  time:
+    needs: make
+    runs-on: windows-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - run: pip install -q $(grep -E "^(numpy|onnxruntime)==" agent/requirements.txt | tr -d '\r') psutil soundfile
+      - uses: actions/download-artifact@v8
+        with:
+          path: .
+      - run: |
+          cat > t.py <<'E'
+          import glob, sys, time, psutil, soundfile, numpy, onnxruntime
+          sys.path.insert(0, "agent")
+          from clean import Cleaner
+          me = psutil.Process(); mb = lambda: me.memory_info().rss / 1e6
+          a = [soundfile.read(f, dtype="float32")[0] for f in sorted(glob.glob("sounds/*.flac"))[:40]]
+          for n in (1, 2):
+              was = mb(); t = time.perf_counter(); c = Cleaner("hush/hush.onnx", n); load = time.perf_counter() - t
+              t = time.perf_counter(); [c(x) for x in a]; s = time.perf_counter() - t
+              print(f"{n} thread(s): load {load * 1000:.0f} ms, {s / sum(map(len, a)) * 16000 * 5000:.0f} ms for 5 s of sound, {mb() - was:.0f} MB more memory", flush=True)
+          E
+          python t.py
