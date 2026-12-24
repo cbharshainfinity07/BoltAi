@@ -46,12 +46,13 @@ class One(torch.nn.Module):
 
 
 t = 300
-torch.onnx.export(One(), (torch.randn(1, 1, t, 161, 2), torch.randn(1, 1, t, c.nb_erb), torch.randn(1, 1, t, c.nb_df, 2)), str(out),
+torch.onnx.export(One().eval(), (torch.randn(1, 1, t, 161, 2), torch.randn(1, 1, t, c.nb_erb), torch.randn(1, 1, t, c.nb_df, 2)), str(out),
                   input_names=["spec", "bands", "low"], output_names=["clean"], opset_version=17, dynamo=False,
                   dynamic_axes={k: {2: "t"} for k in ("spec", "bands", "low", "clean")})
 p = onnx.load(str(out))
 p.metadata_props.add(key="widths", value=json.dumps([int(w) for w in DF(sr=16000, fft_size=320, hop_size=160, nb_bands=c.nb_erb, min_nb_erb_freqs=c.min_nb_freqs).erb_widths()]))
 onnx.save(p, str(out))
+assert not net.training
 print("MB", round(out.stat().st_size / 1e6, 2))
 mine, worst, spent, secs = Cleaner(out), 999.0, 0.0, 0.0
 for f in sorted(sounds.rglob("*.flac"))[:40]:
