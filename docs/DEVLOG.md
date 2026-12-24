@@ -1044,3 +1044,15 @@ The calm conditions stayed the same. It is not in Bolt yet: a longer training is
 **The taught model is half as big** (248 MB, whole numbers, instead of 484 MB) and as fast: 1.80 s against 1.82 s a request on four threads of the development PC.
 
 **"Rename it and then move it."** The rename worked, but Windows Search hadn't noticed the new name yet, so the next step found nothing and Bolt asked the user. Bolt now remembers the last 20 things it made, renamed or moved (`ChangeTools.JustTouched`). And "written by Tui T. Sutherland" was shown as "Tui T": a dot after an initial or "Dr" no longer ends the sentence.
+
+**A second ear that knows real conversations** (2026-12-24). It learned from 7,700 two-second pieces out of 69 hours of AMI training meetings, half of them moments that had fooled the old ear, each also with echo and noise on top; two trainings averaged. In 18.7 h of other meetings the first of the two fooled the marks 1 time instead of 9, so the marks could be loosened to "sure" 2.5 and "together" -13:
+
+| | old ear (3.5, -11) | new ear (2.5, -13) |
+|---|---|---|
+| false wakes in 18.7 h of meetings | 9 | 3 |
+| false wakes in 22.7 h of reading aloud | 0 | 0 |
+| woke among talking people, 300 calls | 197 | 221 |
+
+These are worked out from saved scores, with marks chosen on them; a full exam with the new marks says what is true. In the real app: 7 of 7 spoken requests woke it, one per kind of sound.
+
+**The longer teaching** (4.5 hours, four ways): the best is learned-1 (seed 12, rate 1e-3), 314 of 360 in the quick check, before 306.
