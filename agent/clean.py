@@ -24,6 +24,7 @@ def running(x: np.ndarray, start: np.ndarray) -> np.ndarray:
 
 class Cleaner:
     MIX = .5
+    LOUD = .05                                    # as loud as the rooms Hush helped in: as it was, a soft voice came out worse
 
     def __init__(self, model: Path, threads: int = 2):
         import onnxruntime as ort
@@ -52,7 +53,8 @@ class Cleaner:
     def __call__(self, a: np.ndarray) -> np.ndarray:
         """Half the voice alone, as loud as the sound was, and half the untouched sound."""
         a = np.asarray(a, np.float32)
-        v = self.only_voice(a)
-        v *= np.sqrt(np.mean(a ** 2)) / (np.sqrt(np.mean(v ** 2)) + 1e-9)
+        was = float(np.sqrt(np.mean(a ** 2))) + 1e-9
+        v = self.only_voice(a * (self.LOUD / was))
+        v *= was / (float(np.sqrt(np.mean(v ** 2))) + 1e-9)
         x = self.MIX * v + (1 - self.MIX) * a
         return x / max(1.0, float(np.abs(x).max(initial=0)))

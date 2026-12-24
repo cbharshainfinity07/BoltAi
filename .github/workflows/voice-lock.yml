@@ -42,7 +42,7 @@ jobs:
           pip install -q "setuptools<81" wheel
           pip install -q torch==2.5.1 torchaudio==2.5.1 --index-url https://download.pytorch.org/whl/cpu
           pip install -q --no-build-isolation "numpy<2" visdom torchnet          # visdom builds only with an older setuptools
-          pip install -q "numpy<2" DeepFilterLib soundfile scipy kaldiio silero-vad tqdm PyYAML fire joblib librosa lmdb h5py mir_eval tableprint thop torchmetrics fast_bss_eval pystoi pesq matplotlib auraloss requests umap-learn hdbscan onnxruntime packaging scikit-learn torch_complex
+          pip install -q "numpy<2" DeepFilterLib soundfile scipy onnxruntime kaldiio silero-vad tqdm PyYAML fire joblib librosa lmdb h5py mir_eval tableprint thop torchmetrics fast_bss_eval pystoi pesq matplotlib auraloss requests umap-learn hdbscan onnxruntime packaging scikit-learn torch_complex
           git clone -q --depth 1 --branch wesep_2024 https://github.com/wenet-e2e/wesep.git ../wesep
           git clone -q --depth 1 https://github.com/pulp-vision/Hush.git ../hush
           pip install -q --no-deps "git+https://github.com/wenet-e2e/wespeaker.git@58071902625ae6b072befda2932a38e9b38d5f26" -e ../wesep
@@ -55,6 +55,7 @@ jobs:
           MODELS: ${{ inputs.models }}
         run: |
           gh run download "$SOUNDS" -R "$GITHUB_REPOSITORY" -D sounds -n "pick-$WHAT"
+          gh run download 51530982486 -R "$GITHUB_REPOSITORY" -D hushfile -n hush
           python -u tests/voice/lock_clean.py sounds cleaned ../hush "$WHAT-$PART" "$MODELS"
           cat cleaned/speed-*.json
       - uses: actions/upload-artifact@v7

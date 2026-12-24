@@ -47,7 +47,28 @@ def load_wesep():
     return lambda a, key: m.extract_speech_from_pcm(torch.from_numpy(a)[None], SR, torch.from_numpy(key)[None], SR)[0].numpy()
 
 
+def load_bolt():
+    """What Bolt would run: agent/clean.py with the file from the "Hush model" workflow."""
+    sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "agent"))
+    from clean import Cleaner
+    c = Cleaner(Path("hushfile/hush.onnx"))
+
+    def do(a, mix):
+        c.MIX = mix
+        return c(a)
+    return do
+
+
 def main():
+    if "bolt" in wanted:
+        do = load_bolt()
+        for f in sorted(src.rglob("pick-*.flac"))[int(part[-1])::2]:
+            a = soundfile.read(f, dtype="float32")[0]
+            for name, x in (("asis", a), ("bolt", do(a, .5)), ("bolt30", do(a, .3))):
+                (out / name).mkdir(parents=True, exist_ok=True)
+                soundfile.write(out / name / f.name, x, SR)
+        (out / f"speed-{part}.json").write_text("{}")
+        return
     ways, spent, sound = {}, {}, 0.0
     for name, load in (("hush", load_hush), ("wesep", load_wesep)):
         if name not in wanted:
