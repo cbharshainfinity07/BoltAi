@@ -11,7 +11,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
-AGENT = HERE.parents[1] / "agent"
+AGENT = Path(os.environ.get("BOLT_AGENT_DIR") or HERE.parents[1] / "agent")      # BOLT_AGENT_DIR: an installed Bolt
 
 SAY = ["what time is it", "open downloads", "set the brightness to sixty percent", "close calculator", "turn on bluetooth",
        "play some relaxing music on youtube", "make a folder called taxes in documents", "shut down the laptop",

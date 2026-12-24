@@ -12,7 +12,7 @@ import scipy.io.wavfile
 from scipy.signal import fftconvolve, resample_poly
 
 ROOT = Path(__file__).resolve().parents[2]
-AGENT, DATA = ROOT / "agent", ROOT / "training" / "hey_mira" / "data"
+AGENT, DATA = Path(os.environ.get("BOLT_AGENT_DIR") or ROOT / "agent"), ROOT / "training" / "hey_mira" / "data"
 sys.path.insert(0, str(AGENT))
 SR = 16000
 

@@ -1,6 +1,7 @@
 r"""One-time model download for Bolt Voice (run once; everything afterwards works offline).
 
   .venv\Scripts\python setup_models.py
+  python\python setup_models.py --only-parakeet      (what Bolt's installer runs on a PC with enough memory)
 
 Downloads into agent/models:
   whisper-small.en/      faster-whisper speech-to-text (~485 MB)
@@ -62,7 +63,8 @@ def minilm():
     for f in ("onnx/model.onnx", "tokenizer.json"):
         hf_hub_download("sentence-transformers/all-MiniLM-L6-v2", f, local_dir=M / "minilm")
 
-for name, fn in (("Sentence model (all-MiniLM-L6-v2)", minilm), ("openWakeWord features", oww), ("Kokoro natural voices", kokoro), ("Whisper base", whisper_base), ("Whisper small.en", whisper), ("Parakeet (second speech model)", parakeet)):
+ALL = (("Sentence model (all-MiniLM-L6-v2)", minilm), ("openWakeWord features", oww), ("Kokoro natural voices", kokoro), ("Whisper base", whisper_base), ("Whisper small.en", whisper), ("Parakeet (second speech model)", parakeet))
+for name, fn in ALL[-1:] if "--only-parakeet" in sys.argv else ALL:
     print("Downloading", name, "...", flush=True)
     fn()
 print("Done:", M)

@@ -10,6 +10,7 @@
     <UseWindowsForms>true</UseWindowsForms>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>Package\Assets\bolt.ico</ApplicationIcon>
     <RootNamespace>Bolt.Shell</RootNamespace>
     <AssemblyName>Bolt</AssemblyName>
     <Product>Bolt</Product>

@@ -42,6 +42,15 @@ and GSAP, with music and sound effects generated in `docs/marketing/bolt-teaser-
 | num2words | LGPL-2.1, used unmodified as a separate, replaceable package |
 | certifi, tqdm (dependencies) | MPL-2.0, unmodified |
 
+## Added by the installer (`installer/`)
+
+| Part | Licence |
+|---|---|
+| Python 3.12 (embeddable package from python.org) | PSF License 2.0; its `LICENSE.txt` is in `agent\python` |
+| .NET 10 runtime | MIT |
+| Microsoft Visual C++ runtime files | Microsoft's Visual Studio licence, as redistributable files |
+| Inno Setup (makes the installer) | Inno Setup License |
+
 ## .NET packages (`src/Bolt.Shell`)
 
 | Package | Licence |

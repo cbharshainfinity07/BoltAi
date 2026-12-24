@@ -45,3 +45,7 @@ docs/marketing/bolt-teaser-video/CLAUDE.md
 docs/marketing/*.png
 docs/marketing/bolt-teaser.mp4
 docs/draft/
+
+# the installer: built on GitHub
+installer/stage/
+installer/out/

@@ -47,7 +47,7 @@ public sealed class VoiceAgent : IDisposable
         _idle.Tick += (_, _) => { _idle.Stop(); if (!WakeWord) { Log.Information("Voice: agent idle {Min} min, stopping", IdleExit.TotalMinutes); Stop(); } };
     }
 
-    /// <summary>agent/ next to the source tree (walks up from the app folder), or null if it isn't there.</summary>
+    /// <summary>agent/ beside Bolt.exe (installed) or next to the source tree (walks up from the app folder), or null if it isn't there.</summary>
     public static string? AgentDir()
     {
         for (var d = new DirectoryInfo(AppContext.BaseDirectory); d is not null; d = d.Parent)
@@ -58,6 +58,10 @@ public sealed class VoiceAgent : IDisposable
         return null;
     }
 
+    /// <summary>The voice agent's own Python: agent\.venv for developers, agent\python when the installer put it there.</summary>
+    static string? Python(string dir) =>
+        new[] { Path.Combine(dir, ".venv", "Scripts", "python.exe"), Path.Combine(dir, "python", "python.exe") }.FirstOrDefault(File.Exists);
+
     public static string WakeModelPath(string dir) => Path.Combine(dir, "models", "hey_bolt.onnx");
 
     /// <summary>Why voice can't start, or null if it can.</summary>
@@ -65,7 +69,7 @@ public sealed class VoiceAgent : IDisposable
     {
         var dir = AgentDir();
         if (dir is null) return "The voice agent folder wasn't found";
-        if (!File.Exists(Path.Combine(dir, ".venv", "Scripts", "python.exe"))) return "The voice agent isn't installed (agent\\.venv missing)";
+        if (Python(dir) is null) return "The voice agent isn't installed (agent\\.venv missing)";
         if (!Directory.Exists(Path.Combine(dir, "models", "whisper-small.en"))) return "Speech models are missing — run agent\\setup_models.py";
         return null;
     }
@@ -76,7 +80,7 @@ public sealed class VoiceAgent : IDisposable
         var dir = AgentDir();
         if (Problem() is { } why || dir is null) { Log.Warning("Voice: {Why}", Problem()); return false; }
         bool wake = WantWake && File.Exists(WakeModelPath(dir));
-        var psi = new ProcessStartInfo(Path.Combine(dir, ".venv", "Scripts", "python.exe"))
+        var psi = new ProcessStartInfo(Python(dir)!)
         {
             WorkingDirectory = dir,
             UseShellExecute = false, CreateNoWindow = true,

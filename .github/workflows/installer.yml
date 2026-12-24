@@ -1,0 +1,65 @@
+# Builds BoltSetup.exe, then installs, uses, updates and removes it on fresh Windows PCs. Nothing is published: the file is
+# kept with the run for a few days. Open a run to see the results.
+name: Installer
+
+on:
+  push:
+    branches: [main]
+    paths: ["installer/**", "tests/installer/**", ".github/workflows/installer.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: installer-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build the installer
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Get Inno Setup
+        shell: pwsh
+        run: |
+          if (-not (Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe")) { choco install innosetup -y --no-progress }
+      - shell: pwsh
+        run: ./installer/build.ps1
+      - uses: actions/upload-artifact@v7
+        with:
+          name: BoltSetup
+          path: installer/out/BoltSetup.exe
+          compression-level: 0
+          retention-days: 5
+
+  try:
+    name: Install it (${{ matrix.pc }})
+    needs: build
+    runs-on: windows-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        pc: [small PC, roomy PC]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: BoltSetup
+      - shell: pwsh
+        run: ./tests/installer/installer_test.ps1 -Setup "$PWD\BoltSetup.exe" -Out installer-test ${{ matrix.pc == 'roomy PC' && '-Roomy' || '' }}
+      - if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: installer-test ${{ matrix.pc }}
+          path: installer-test
+          retention-days: 14
