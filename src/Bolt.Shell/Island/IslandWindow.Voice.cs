@@ -97,7 +97,7 @@ public sealed partial class IslandWindow
             ? $" ({_settings.Current.VoiceHotkey} is used by another app.)" : "";
         return File.Exists(VoiceAgent.WakeModelPath(dir))
             ? $"Ready. Say \"Hey Bolt\" or press {key}.{taken}"
-            : $"Ready. Press {key}.{taken} \"Hey Bolt\" needs agent\\models\\hey_bolt.onnx from the training notebook.";
+            : $"Ready. Press {key}.{taken} \"Hey Bolt\" is missing a file (hey_bolt.onnx); install Bolt again.";
     }
 
     /// <summary>"Ctrl+Alt+Space", "Ctrl+Shift+M", "Alt+F9" → modifiers + virtual key (null if it can't be read).</summary>

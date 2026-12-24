@@ -54,7 +54,7 @@ Name: "{userstartup}\Bolt"; Filename: "{app}\Bolt.exe"; Tasks: signin
 
 [Run]
 Filename: "{app}\agent\python\python.exe"; Parameters: "-I ""{app}\agent\setup_models.py"" --only-parakeet --parakeet"; WorkingDir: "{app}\agent"; StatusMsg: "Downloading the better speech model (about 650 MB)..."; Flags: runhidden; Tasks: better; Check: NeedsBetter
-Filename: "{app}\Bolt.exe"; Parameters: "--settings"; Description: "Start Bolt"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\Bolt.exe"; Parameters: "--welcome"; Description: "Start Bolt"; Flags: nowait postinstall skipifsilent
 
 [UninstallDelete]
 Type: filesandordirs; Name: "{app}\agent"

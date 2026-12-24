@@ -69,8 +69,8 @@ public sealed class VoiceAgent : IDisposable
     {
         var dir = AgentDir();
         if (dir is null) return "The voice agent folder wasn't found";
-        if (Python(dir) is null) return "The voice agent isn't installed (agent\\.venv missing)";
-        if (!Directory.Exists(Path.Combine(dir, "models", "whisper-small.en"))) return "Speech models are missing — run agent\\setup_models.py";
+        if (Python(dir) is null) return "Bolt's voice files are missing; install Bolt again (developers: agent\\.venv)";
+        if (!Directory.Exists(Path.Combine(dir, "models", "whisper-small.en"))) return "The speech models are missing; install Bolt again (developers: run agent\\setup_models.py)";
         return null;
     }
 

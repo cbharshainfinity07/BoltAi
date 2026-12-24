@@ -3,7 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="Bolt Settings" Width="520" Height="680" MinWidth="440" MinHeight="420"
         WindowStartupLocation="CenterScreen">
-    <ScrollViewer VerticalScrollBarVisibility="Auto">
+    <ScrollViewer x:Name="Scroller" VerticalScrollBarVisibility="Auto">
         <StackPanel Margin="28,24,28,24">
             <TextBlock Text="Bolt" FontSize="28" FontWeight="SemiBold"/>
             <TextBlock Text="From intention to action." Opacity="0.6" Margin="0,2,0,22"/>
@@ -101,7 +101,7 @@
             <TextBlock Opacity="0.6" TextWrapping="Wrap" Margin="0,8,0,0"
                        Text="Speech is turned into text on this PC (Whisper small.en) and replies are spoken on this PC, with a natural voice (Kokoro) or a voice built into Windows (add more in Windows Settings → Time &amp; language → Speech). Nothing is sent anywhere. Cancel: the shortcut again, Esc twice, a click on the island, or say &quot;stop&quot;."/>
 
-            <TextBlock Text="Bolt AI" FontSize="16" FontWeight="SemiBold" Margin="0,22,0,8"/>
+            <TextBlock x:Name="AiTitle" Text="Bolt AI" FontSize="16" FontWeight="SemiBold" Margin="0,22,0,8"/>
             <CheckBox x:Name="AiOn" Content="Ask Bolt anything (requests the quick commands don't know go to the AI)" Click="Ai_Click"/>
             <StackPanel Orientation="Horizontal" Margin="24,6,0,0">
                 <TextBlock Text="Model" VerticalAlignment="Center" Margin="0,0,10,0"/>
@@ -124,7 +124,7 @@
                 Bolt ships with no key: make your own free one at
                 <Hyperlink NavigateUri="https://console.groq.com/keys" RequestNavigate="Link_Navigate">console.groq.com/keys</Hyperlink>
                 and paste it here. It is stored encrypted for your Windows account and only sent to Groq.
-                Sent with each request: what you said, the date and time, and the names and titles of open windows. Never your files, voice or screen.
+                Sent with each request: what you said, the date and time, and the names and titles of open windows. Never your voice or what's in your files. A picture of one window only if you say yes, each time.
                 Anything about passwords, cards or banking is not sent. Quick commands keep working without the AI or the internet.
             </TextBlock>
 

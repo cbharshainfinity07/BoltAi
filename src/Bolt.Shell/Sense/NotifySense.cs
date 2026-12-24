@@ -55,7 +55,7 @@ public sealed class NotifySense : ISenseSource
         _raise = raise;
         if (!IsPackaged)
         {
-            Status = "Needs the packaged build: Windows only shares notifications with packaged apps";
+            Status = "Not in this version yet: Windows only shares notifications with apps installed as a signed package";
             Log.Information("Notifications: not available ({Why})", Status);
             return;
         }

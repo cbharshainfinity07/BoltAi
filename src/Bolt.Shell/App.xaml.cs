@@ -64,6 +64,7 @@ public partial class App : Application
 
         if (e.Args.Contains("--dev", StringComparer.OrdinalIgnoreCase)) OpenDevPanel();
         if (e.Args.Contains("--settings", StringComparer.OrdinalIgnoreCase)) OpenSettings();
+        if (e.Args.Contains("--welcome", StringComparer.OrdinalIgnoreCase)) { OpenSettings(); _settingsWin?.ShowAi(); }   // right after installing
     }
 
     /// <summary>Phase 2: now playing. Switched off in Settings = no media session listeners at all.</summary>

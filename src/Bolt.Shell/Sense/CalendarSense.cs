@@ -34,7 +34,7 @@ public sealed class CalendarSense : ISenseSource
     {
         try
         {
-            if (!NotifySense.IsPackaged) { Status = "Needs the packaged build (Start menu \"Bolt (dev)\")"; Log.Information("Calendar: {Status}", Status); return; }
+            if (!NotifySense.IsPackaged) { Status = "Not in this version yet: Windows only shares the calendar with apps installed as a signed package"; Log.Information("Calendar: {Status}", Status); return; }
             _store = await AppointmentManager.RequestStoreAsync(AppointmentStoreAccessType.AllCalendarsReadOnly);
             if (_store is null) { Status = "No access — allow Bolt in Settings › Privacy & security › Calendar"; Log.Information("Calendar: {Status}", Status); return; }
             _store.ChangeTracker.Enable();

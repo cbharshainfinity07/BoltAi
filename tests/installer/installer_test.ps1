@@ -38,7 +38,7 @@ try {
     New-Item -ItemType Directory -Force $data | Out-Null
     Set-Content "$data\settings.json" '{"DevVoiceTests": true}'
     $t = Get-Date
-    Start-Process "$app\Bolt.exe" '--settings'
+    Start-Process "$app\Bolt.exe" '--welcome'
     $ready = WaitLog 'Voice: agent ready.*' 180
     Check 'Bolt opens and its voice starts' ($null -ne $ready) "$([int]((Get-Date) - $t).TotalSeconds) s, $ready"
     Check 'It listens for "Hey Bolt"' ("$ready" -match 'wake word true')

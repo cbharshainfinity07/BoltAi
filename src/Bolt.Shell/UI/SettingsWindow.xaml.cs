@@ -12,6 +12,13 @@ public partial class SettingsWindow : Window
     readonly Func<string, string, bool>? _sayWith;
     bool _loading = true;
 
+    /// <summary>Opens at the place for the Groq key (the installer does this once).</summary>
+    public void ShowAi() => Dispatcher.BeginInvoke(() =>
+    {
+        Scroller.ScrollToVerticalOffset(Scroller.VerticalOffset + AiTitle.TranslatePoint(new Point(), Scroller).Y - 16);
+        GroqKeyBox.Focus();
+    }, System.Windows.Threading.DispatcherPriority.Loaded);
+
     public SettingsWindow(SettingsStore store, Action openDev, Func<string>? voiceStatus = null, Func<string, string, bool>? sayWith = null)
     {
         _sayWith = sayWith;
