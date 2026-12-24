@@ -3,7 +3,7 @@ r"""Takes the other voices out of what Bolt heard, in a few ways (.github/workfl
     python lock_clean.py <folder with pick-*.flac> <out> <Hush folder> <name-part>        part 0 or 1: every other file
 
 hush: weya-ai/hush (Apache-2.0, 8 MB), made to keep the nearest voice. wesep: WeSep's BSRNN + ECAPA, which gets the first 0.8 s, "Hey Bolt"
-itself, as the voice to follow; wesep2 does it again with everything the first pass kept. "half": half of the untouched sound mixed back in.
+itself, as the voice to follow; wesep2 does it again with everything the first pass kept. "half", "30", "70": so much cleaned sound in the mix, the rest untouched.
 """
 import json, sys, time
 from pathlib import Path
@@ -14,7 +14,7 @@ import torch
 
 SR, KEY = 16000, int(0.8 * 16000)
 src, out, hush_dir = map(Path, sys.argv[1:4])
-part = sys.argv[4]
+part, wanted = sys.argv[4], sys.argv[5].split()
 torch.set_num_threads(2)
 sys.path[:0] = [str(hush_dir), str(hush_dir / "scripts")]
 
@@ -50,6 +50,8 @@ def load_wesep():
 def main():
     ways, spent, sound = {}, {}, 0.0
     for name, load in (("hush", load_hush), ("wesep", load_wesep)):
+        if name not in wanted:
+            continue
         try:
             ways[name] = load()
         except Exception as e:  # noqa: BLE001
@@ -67,9 +69,11 @@ def main():
             x = made["wesep"]
             made["wesep2"] = ways["wesep"](a, x / (np.abs(x).max() + 1e-9) * 0.9)
         for name in [k for k in made if k != "asis"]:
-            x = made[name] = level(made[name][: len(a)], a)
+            x = made[name][: len(a)]
+            x = made[name] = level(x * (1 if np.dot(x, a[: len(x)]) >= 0 else -1), a)          # WeSep turns the sound upside down
             if name != "wesep2":
-                made[name + "half"] = (x + a) / 2
+                for call, m in (("half", .5), ("30", .3), ("70", .7)):
+                    made[name + call] = m * x + (1 - m) * a
         for name, x in made.items():
             (out / name).mkdir(parents=True, exist_ok=True)
             soundfile.write(out / name / f.name, np.clip(x / max(1, np.abs(x).max()), -1, 1), SR)

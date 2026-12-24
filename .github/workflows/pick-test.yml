@@ -10,6 +10,9 @@ on:
       what:
         description: A JSON list of conditions
         default: '["people", "worst", "noise", "music", "fast", "far", "normal", "quiet"]'
+      first:
+        description: Above 0, make only the sounds, starting with this one (other people, other noise)
+        default: "0"
       count:
         default: "200"
 
@@ -55,7 +58,7 @@ jobs:
           read -r run name <<< "$TAUGHT"
           gh run download "$run" -R "$GITHUB_REPOSITORY" -D taught -n "$name"
           cp taught/after/* agent/models/whisper-small.en/
-      - run: python -I tests/voice/pick_test.py "$WHAT" results "${{ inputs.count }}"
+      - run: python -I tests/voice/pick_test.py "$WHAT" results "${{ inputs.count }}" "${{ inputs.first }}"
       - if: always()
         uses: actions/upload-artifact@v7
         with:

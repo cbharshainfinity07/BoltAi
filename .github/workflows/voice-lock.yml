@@ -13,6 +13,9 @@ on:
       what:
         description: A JSON list of conditions
         default: '["people", "worst", "noise", "normal"]'
+      models:
+        description: What takes the voices out
+        default: hush wesep
       ways:
         default: '["asis", "hush", "hushhalf", "wesep", "wesephalf", "wesep2"]'
 
@@ -49,9 +52,10 @@ jobs:
           SOUNDS: ${{ inputs.sounds }}
           WHAT: ${{ matrix.what }}
           PART: ${{ matrix.part }}
+          MODELS: ${{ inputs.models }}
         run: |
           gh run download "$SOUNDS" -R "$GITHUB_REPOSITORY" -D sounds -n "pick-$WHAT"
-          python -u tests/voice/lock_clean.py sounds cleaned ../hush "$WHAT-$PART"
+          python -u tests/voice/lock_clean.py sounds cleaned ../hush "$WHAT-$PART" "$MODELS"
           cat cleaned/speed-*.json
       - uses: actions/upload-artifact@v7
         with:

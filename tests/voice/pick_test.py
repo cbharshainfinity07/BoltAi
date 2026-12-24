@@ -44,7 +44,8 @@ def background(kind, size, g, voices):
 H_background, H.background = H.background, background
 
 
-def main(cond, out, count):
+def main(cond, out, count, first=0):
+    """first > 0: other people and other noise than the usual 200, and only the sounds are made (for lock_clean.py)."""
     import bolt_agent as B
     from run_voice_tests import heard_score
     import soundfile, two_minds as T
@@ -56,7 +57,7 @@ def main(cond, out, count):
     ag.transcribe = lambda pcm: (given.append(pcm), "")[1]
     ag.known_command = lambda pcm, text: text
     speakers = np.random.default_rng(5).permutation(H.SPEAKERS)[150:]           # the exam has the first 150
-    for i in range(count):
+    for i in range(first, first + count):
         text = ASK[i % len(ASK)]
         a = H.make(voices, cond, text, int(speakers[i]), 90000 + i)
         given.clear()
@@ -65,6 +66,9 @@ def main(cond, out, count):
             rows.append({"say": text, "nothing": True})
             continue
         pcm = given[-1]
+        if first:
+            soundfile.write(out / f"pick-{cond}-{i:03d}.flac", pcm, H.SR)
+            continue
         row, t0 = {"say": text}, time.perf_counter()
         row["alone"] = ag.whisper_alone(pcm)
         t1 = time.perf_counter()
@@ -92,4 +96,4 @@ def main(cond, out, count):
 
 
 if __name__ == "__main__":
-    main(sys.argv[1], Path(sys.argv[2]), int(sys.argv[3]))
+    main(sys.argv[1], Path(sys.argv[2]), int(sys.argv[3]), int((sys.argv[4:] or [0])[0]))
