@@ -18,8 +18,8 @@ along. They are locked on the phone and opened on the PC, and the other way roun
 ## Setting it up
 
 1. **Put the relay online (once).** Make a free account at [cloudflare.com](https://dash.cloudflare.com/sign-up), then open
-   [this link](https://deploy.workers.cloudflare.com/?url=https://github.com/cbharshainfinity07/BoltAi/tree/main/phone) and follow it. At the end you
-   get an address like `https://bolt-phone.yourname.workers.dev`. Or, with Node.js: `cd phone`, `npx wrangler login`, `npx wrangler deploy`.
+   [this link](https://deploy.workers.cloudflare.com/?url=https://github.com/cbharshainfinity07/BoltAi/tree/main/phone) and follow it (it puts a copy of
+   the `phone` folder in your GitHub account). At the end you get an address like `https://bolt-phone.yourname.workers.dev`. Or, with Node.js: `cd phone`, `npx wrangler login`, `npx wrangler deploy`.
 2. In **Bolt Settings › Phone**, tick *Let my phone ask Bolt*, paste the address, click **Save**.
 3. Click **Connect a phone** and scan the QR code. Choose a PIN on the phone. Done.
 
