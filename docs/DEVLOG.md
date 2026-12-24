@@ -1147,3 +1147,6 @@ something to hear, so a silent room hid it, and the tests looked at speed and me
 
 32 recordings, each as it is and with distance, a fan, talk and music mixed in (160 in all): 150 woke with the old limits, 148 with today's stricter ones,
 146 if the "normal room" went up to .02. Kept as they are.
+
+The full exam with these limits (run 51574251786): 1,699 of 1,800 woke, as worked out beforehand; woke and heard right 1,553 (86.3%): 1,331 of 1,350 in the nine
+easier conditions, 222 of 450 with loud noise or other people talking.

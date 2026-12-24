@@ -209,17 +209,17 @@ These were typed into Bolt, so they test what it does, not how well it hears.
 
 | | Result |
 |---|---|
-| Woke when called | **95.4%** |
+| Woke when called | **94.4%** (1,699 of 1,800) |
 | Woke **and** got the words right in 9 easier conditions (soft, fast, far away, music…) | **98.6%** (1,331 of 1,350) |
-| Woke **and** got the words right with loud noise or other people talking | **50%** (227 of 450), the weak spot |
-| Woke by mistake | **0** times in 22.7 hours of people reading aloud; 3 times in 18.7 hours of recorded meetings, before the rule for quiet rooms got stricter |
+| Woke **and** got the words right with loud noise or other people talking | **49%** (222 of 450), the weak spot |
+| Woke by mistake | **0** times in 22.7 hours of people reading aloud; 3 times in 18.7 hours of recorded meetings, before the rules for quiet and normal rooms got stricter |
 
 Computer voices are easier than real people in real rooms, so expect less from your own.
 
 **Known limits**
 
 - "Hey Bolt" doesn't always wake. Of 32 recordings of one real voice, an earlier version caught 31 as recorded, 28 with a loud fan added, but only 11 with other people talking. You can also press `Ctrl+Alt+Space` (if another app uses it, the tray menu shows the shortcut Bolt picked instead).
-- The voice agent uses about 0.7 to 1.2 GB of memory while it's running. On laptops with less than 12 GB it unloads what it isn't using.
+- The voice agent uses about 0.7 to 1.2 GB of memory while it's running, and about 0.4 of a processor core while it waits for "Hey Bolt" (i5-13450HX). On laptops with less than 12 GB it unloads what it isn't using.
 - Groq's free tier covers roughly 40 AI requests a day. Quick commands have no limit.
 - English only. Tested on one Windows 11 laptop so far.
 
