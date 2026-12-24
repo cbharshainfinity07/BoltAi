@@ -35,7 +35,7 @@ jobs:
           from pathlib import Path
           best = []
           for f in glob.glob("all/*/check.json"):
-              x = json.load(open(f)); now = {k: v[0] for k, v in x.items() if isinstance(v, list) and not k.startswith("before")}
+              x = json.load(open(f)); x = x.get("check", x); now = {k: v[0] for k, v in x.items() if not k.startswith("before")}
               print(Path(f).parent.name, sum(now.values()), now); best.append((sum(now.values()), Path(f).parent.name))
           open("best.txt", "w").write(max(best)[1])
           PY
