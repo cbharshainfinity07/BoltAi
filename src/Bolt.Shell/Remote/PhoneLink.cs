@@ -44,6 +44,7 @@ public sealed class PhoneLink : IDisposable
     Uri? _relay;
     Room? _home, _pairing;
     readonly ConcurrentDictionary<string, DateTime> _pinOk = new();      // when each phone last showed that its owner has it
+    readonly ConcurrentDictionary<string, ConcurrentQueue<(DateTime At, object Message)>> _missed = new();      // answers for a phone that was away
 
     public PhoneLink(IPhoneHost host) { _host = host; Phones.Changed += OnPhones; }
 
@@ -105,6 +106,7 @@ public sealed class PhoneLink : IDisposable
     {
         _home?.SendAway(id);
         _pinOk.TryRemove(id, out _);
+        _missed.TryRemove(id, out _);
         Phones.Remove(id);
         Log.Information("Phone: removed");
     }
@@ -144,6 +146,19 @@ public sealed class PhoneLink : IDisposable
                 room.Send($"{cid}|{JsonSerializer.Serialize(new { c, x })}");
             }
         }
+
+        /// <summary>For answers and questions: a phone drops its connection when its screen goes off, so they wait until it's back.</summary>
+        void SendOrKeep(object message)
+        {
+            lock (this) if (_keys is not null && In) { Send(message); return; }
+            // it may be back already, on a new connection
+            if (room.Find(Phone!.Id) is { } now) { now.Send(message); return; }
+            var kept = room.Link._missed.GetOrAdd(Phone.Id, _ => new());
+            kept.Enqueue((DateTime.UtcNow, message));
+            while (kept.Count > 10) kept.TryDequeue(out _);
+        }
+
+        public void Gone() { lock (this) { _keys?.Dispose(); _keys = null; In = false; } }
 
         public void Close() { lock (this) { _keys?.Dispose(); _keys = null; In = false; } room.Send(cid + "|"); }
 
@@ -227,7 +242,7 @@ public sealed class PhoneLink : IDisposable
             {
                 case "ask":
                     long id = m.TryGetProperty("id", out var i) && i.TryGetInt64(out long v) ? v : 0;
-                    var turn = new PhoneTurn(id, Send);
+                    var turn = new PhoneTurn(id, SendOrKeep);
                     if (DateTime.UtcNow - _since > TimeSpan.FromMinutes(1)) { _since = DateTime.UtcNow; _asks = 0; }
                     if (++_asks > 20) { turn.Reply("That's a lot at once. Wait a minute, then ask again.", false); return; }
                     string text = Text(m, "text", 500).Trim();
@@ -244,6 +259,8 @@ public sealed class PhoneLink : IDisposable
             In = true;
             room.Link._pinOk[Phone!.Id] = DateTime.UtcNow;
             Send(new { t = "in", locked = LockedPc.Now });
+            if (room.Link._missed.TryRemove(Phone.Id, out var kept))
+                foreach (var (at, message) in kept) if (DateTime.UtcNow - at < TimeSpan.FromHours(12)) Send(message);
             Log.Information("Phone: {Name} is in", Phone.Name);
         }
 
@@ -271,6 +288,8 @@ public sealed class PhoneLink : IDisposable
         }
 
         public void Send(string text) => _out.Writer.TryWrite(text);
+
+        public Talk? Find(string phone) => _talks.Values.FirstOrDefault(t => t.In && t.Phone?.Id == phone);
 
         /// <summary>Tells a phone it was removed. It can do nothing from now on; the line closes a moment later, or the message gets lost with it.</summary>
         public void SendAway(string phone)
@@ -309,6 +328,7 @@ public sealed class PhoneLink : IDisposable
                     if (PairKey is null) Link.Say("Can't reach the relay; trying again");
                     Log.Information("Phone: relay {Why}, again in {Wait} s", ex.GetType().Name, wait);
                 }
+                foreach (var t in _talks.Values) t.Gone();
                 _talks.Clear();
                 try { await Task.Delay(TimeSpan.FromSeconds(wait), _stop.Token); } catch (OperationCanceledException) { return; }
                 wait = Math.Min(60, wait * 2);
@@ -350,7 +370,7 @@ public sealed class PhoneLink : IDisposable
                 string text = Encoding.UTF8.GetString(buffer, 0, n);
                 if (text.Length < 13 || text[12] != '|') continue;
                 string cid = text[..12];
-                if (text.Length == 13) { _talks.TryRemove(cid, out _); continue; }
+                if (text.Length == 13) { if (_talks.TryRemove(cid, out var left)) left.Gone(); continue; }
                 if (Used) continue;
                 var talk = _talks.GetOrAdd(cid, c => new Talk(this, c));
                 try { talk.Got(text[13..]); }

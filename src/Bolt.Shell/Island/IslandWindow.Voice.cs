@@ -140,6 +140,7 @@ public sealed partial class IslandWindow
         var a = new VoiceAgent(_ui) { VoiceId = () => _settings.Current.ReplyVoice };
         a.Wake += () =>
         {
+            if (_ai && _phone is { Answered: true }) EndVoice();      // only waiting for the phone's next words: whoever is here goes first
             if (_ai) return;
             Log.Information("Voice: wake word");
             BeginSession();

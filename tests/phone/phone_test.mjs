@@ -87,6 +87,12 @@ await p.link.send({ t: "pin", pin: "2580" });
 check("the right PIN lets it in", await p.next("in"));
 check("and the count starts again", (await tell("status")).wrong[0] === 0);
 
+await p.link.send({ t: "ask", id: 6, text: "slow one" }); await nap(200); p.link.close(); await nap(2000);
+p = phone(me); await p.is("open"); await p.link.send({ t: "in" });
+check("an answer that came while the phone was away is there when it's back", (await p.next("reply"))?.text === "You said: slow one");
+p.link.close(); p = phone(me); await p.is("open"); await p.link.send({ t: "in" }); await p.next("in");
+check("and only once", (await p.next("reply", 500)) === null);
+
 console.log("\nTrying to break in");
 /** The relay itself as the attacker: raw messages, no key. */
 async function raw(room, first) { const ws = new WebSocket(`${relay}/ws?room=${room}&side=phone`), got = []; let closed = 0; ws.onmessage = (e) => got.push(e.data); ws.onclose = (e) => { closed = e.code || 1; }; await until(() => got.length); if (first) ws.send(first); return { ws, got, closed: () => closed }; }

@@ -61,6 +61,7 @@ static class Program
                 turn.Reply(await _ask.Task ? "Deleted" : "OK, I left it alone.", true);
                 return;
             }
+            if (text.StartsWith("slow")) await Task.Delay(1500);
             turn.Reply("You said: " + text, true);
         }
 

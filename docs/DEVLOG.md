@@ -1119,11 +1119,14 @@ Text requests from a phone, with answers and yes/no questions on the phone. How 
 - **Parts.** `phone/worker.js` (relay: a Cloudflare Worker with one Durable Object per PC; it sleeps between messages), `phone/page` (the page, no
   libraries), `src/Bolt.Shell/Remote` (Bolt's side), `Island/IslandWindow.Phone.cs` (a phone's request runs like a spoken one, but the microphone stays
   out of it and nothing is said out loud).
-- **Tests.** `tests/phone/phone_test.mjs`: a pretend phone with the page's own code against Bolt's real phone code: 28 of 28, about half of them attempts
-  to break in. Then the page in a browser against the real Bolt: time, battery, an AI answer with web search (5.2 s), delete a file with No and with Yes,
+- **Tests.** `tests/phone/phone_test.mjs`: a pretend phone with the page's own code against Bolt's real phone code: 30 of 30, about half of them attempts
+  to break in. On GitHub it also goes through the real relay code in Cloudflare's own local runner (27 of 27 of the first version; one check needs
+  our test relay). Then the page in a browser against the real Bolt: time, battery, an AI answer with web search (5.2 s), delete a file with No and with Yes,
   shut down (No), a question back and its reply, cancel a reminder.
 - **Found by the tests.** The "you were removed" message was lost when the line closed right behind it, so Bolt now blocks the phone at once and hangs up
   0.3 s later. A removed phone still knew the PC's room and could have pushed the PC out of it: the PC now has to show a secret there.
+- **Answers for a phone that was away.** A phone drops its connection when its screen goes off. Answers and questions wait (at most 10, for 12 hours, in
+  memory only) and come when the phone is back and unlocked.
 - The QR code is made by 150 lines of our own (`QrCode.cs`); 16 of 16 test codes are dot for dot those of the Python `qrcode` library.
 
 ### Waiting used 6 processor cores (2026-12-24)
