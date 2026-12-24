@@ -1,0 +1,102 @@
+# Voice lock: does taking the other voices out first help Bolt in a crowd? (tests/voice/lock_clean.py, lock_test.py). Started by hand.
+name: Voice lock
+
+on:
+  workflow_dispatch:
+    inputs:
+      sounds:
+        description: The "Which model to believe" run whose recordings are used
+        default: "51311562636"
+      taught:
+        description: The taught speech model, as "run-id artifact", or "-" for the one Bolt has
+        default: "51295448919 joined"
+      what:
+        description: A JSON list of conditions
+        default: '["people", "worst", "noise", "normal"]'
+      ways:
+        default: '["asis", "hush", "hushhalf", "wesep", "wesephalf", "wesep2"]'
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  clean:
+    name: Take the other voices out
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.10"
+      - run: |
+          pip install -q torch==2.5.1 torchaudio==2.5.1 --index-url https://download.pytorch.org/whl/cpu
+          pip install -q "numpy<2" DeepFilterLib soundfile scipy kaldiio silero-vad tqdm PyYAML fire joblib librosa lmdb h5py mir_eval tableprint thop torchnet torchmetrics fast_bss_eval pystoi pesq matplotlib auraloss requests
+          git clone -q --depth 1 --branch wesep_2024 https://github.com/wenet-e2e/wesep.git ../wesep
+          git clone -q --depth 1 https://github.com/pulp-vision/Hush.git ../hush
+          pip install -q --no-deps "git+https://github.com/wenet-e2e/wespeaker.git@58071902625ae6b072befda2932a38e9b38d5f26" -e ../wesep
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          SOUNDS: ${{ inputs.sounds }}
+        run: |
+          gh run download "$SOUNDS" -R "$GITHUB_REPOSITORY" -D sounds -p "pick-*"
+          python -u tests/voice/lock_clean.py sounds cleaned ../hush
+          cat cleaned/speed.json
+      - uses: actions/upload-artifact@v7
+        with:
+          name: cleaned
+          path: cleaned
+          retention-days: 14
+
+  hear:
+    name: ${{ matrix.way }}, ${{ matrix.what }}
+    needs: clean
+    runs-on: windows-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        way: ${{ fromJSON(inputs.ways) }}
+        what: ${{ fromJSON(inputs.what) }}
+    defaults:
+      run:
+        shell: bash
+    env:
+      WAY: ${{ matrix.way }}
+      WHAT: ${{ matrix.what }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: agent/requirements.txt
+      - uses: actions/cache/restore@v6
+        with:
+          path: |
+            agent/models
+            training/piper
+          key: hard-${{ hashFiles('agent/setup_models.py', '.github/workflows/hard-tests.yml', 'agent/models/hey_bolt*.onnx') }}
+          fail-on-cache-miss: true
+      - run: |
+          pip install -r agent/requirements.txt piper-tts==1.9.2 soundfile
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          TAUGHT: ${{ inputs.taught }}
+        run: |
+          [ "$TAUGHT" = - ] && exit 0
+          read -r run name <<< "$TAUGHT"
+          gh run download "$run" -R "$GITHUB_REPOSITORY" -D taught -n "$name"
+          cp taught/after/* agent/models/whisper-small.en/
+      - uses: actions/download-artifact@v7
+        with:
+          name: cleaned
+          path: cleaned
+      - run: python -I tests/voice/lock_test.py "cleaned/$WAY" "$WHAT" results
+      - if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: lock-${{ matrix.way }}-${{ matrix.what }}
+          path: results
+          retention-days: 30
