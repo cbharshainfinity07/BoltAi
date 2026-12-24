@@ -115,6 +115,7 @@ SMALL_SLIPS = [(re.compile(a, re.I), b) for a, b in (
     (r"(\bfolder\b.*) (?:and|in|an|&|int)[ -]occupants\b", r"\1 in documents"),   # "College Notes and Occupants"
     (r"\b(make|create) a full(?:er)? (?:recall|call|cold|cord)(?: of)?\b", r"\1 a folder called"),
     (r"\b(?:no|note|not) pad\b", "Notepad"),
+    (r"\b(?:wifey|wi-?fey|wife eye|why[ -]fi)\b", "wifi"),        # "Is my wifey on?" with music playing (2026-12-24)
     (r"\b(?:twitch|stitch|pitch|which) to (dark|light) mode\b", r"switch to \1 mode"),
     (r"\bopen (?:i|i |eye |the i )downloads\b", "open my downloads"),
     (r"\bscreen shot(s?)\b", r"screenshot\1"), (r"\bshutdown (the|my|this)\b", r"shut down \1"),
