@@ -1072,3 +1072,19 @@ Measured on the real app, by asking Windows who would get a click there: resting
 | woke | 95.2% | 95.2% | 94.9% |
 | right in calm rooms | 98.7% | 98.5% (p 0.69) | 98.7% |
 | right in loud noise and crowds | 239 of 450 (53.1%) | 300 of 450 (66.7%, p < 0.001) | 275 of 450 (61.1%) |
+
+**Taking the other voices out (voice lock)** (2026-12-24). Two ready models, on requests cut out by Bolt itself (200 for each place, `tests/voice/lock_clean.py`, `lock_test.py`):
+- WeSep (BSRNN + ECAPA, "Hey Bolt" as the voice to follow) helps most in the hardest crowds (run twice: 59 to 99 of 200) but needs about 1 s for each second of sound, and calm rooms got worse (189 to 176).
+- Hush (weya-ai/hush, Apache-2.0, 9 MB, 0.08 s for 5 s of sound on one thread, 34 MB of memory) keeps the nearest voice. Alone it made Bolt worse; 30% of it in the untouched sound helped. Soft voices got worse until every request was made equally loud first. It is used only when the recording is noisy (`agent/clean.py`).
+
+The full exam, the same sounds with and without Hush:
+
+| | big laptop, taught model | small laptop, taught model | big laptop, today's model |
+|---|---|---|---|
+| calm rooms, of 1,350 | 1330 to 1329 | 1333 to 1335 | 1333 to 1333 |
+| people talking, of 150 | 84 to 100 | 87 to 97 | 61 to 73 |
+| echo and people, of 150 | 92 to 91 | 78 to 90 | 69 to 68 |
+| loud noise, of 150 | 124 to 116 | 110 to 115 | 109 to 110 |
+| all loud places, of 450 | 300 to 307 (p 0.45) | 275 to 302 (p 0.001) | 239 to 251 (p 0.13) |
+
+So: a clear gain on small laptops; on big ones only among people talking, and the total could be chance. Not switched on yet: the file is not part of Bolt.
