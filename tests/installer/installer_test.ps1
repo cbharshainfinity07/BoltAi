@@ -20,13 +20,25 @@ function WaitLog($pattern, $secs, $after = 0) {
 }
 function Install($name) {
     $a = '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', "/LOG=$Out\$name.log"
-    if ($Roomy) { $a += '/ROOMY=1', '/MERGETASKS=better' }
+    $a += if ($Roomy) { '/ROOMY=1' } else { '/ROOMY=0' }
     $t = Get-Date; $p = Start-Process $Setup $a -PassThru; $null = $p.Handle; $p.WaitForExit()
     return @{ Code = $p.ExitCode; Secs = [int]((Get-Date) - $t).TotalSeconds }
+}
+function Picture($name) {
+    Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+    $b = [Windows.Forms.Screen]::PrimaryScreen.Bounds; $pic = [Drawing.Bitmap]::new($b.Width, $b.Height)
+    [Drawing.Graphics]::FromImage($pic).CopyFromScreen(0, 0, 0, 0, $pic.Size); $pic.Save("$Out\$name.png")
 }
 function Uninstaller { Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*' | Where-Object DisplayName -eq 'Bolt' }
 
 try {
+    if (-not $Roomy) { $env:BOLT_TEST_MEMORY_GB = '4' }      # GitHub's PCs have 16 GB; act like a small laptop
+    # what a friend sees: the first two pages; nothing is installed yet
+    $p = Start-Process $Setup "/ROOMY=$([int][bool]$Roomy)" -PassThru; Start-Sleep 12
+    $keys = New-Object -ComObject WScript.Shell
+    Picture 'setup-1'; $null = $keys.AppActivate('Setup - Bolt'); $keys.SendKeys('%n'); Start-Sleep 2; Picture 'setup-2'
+    & taskkill /IM BoltSetup.tmp /F /T | Out-Null; & taskkill /IM BoltSetup.exe /F /T | Out-Null; Start-Sleep 2
+
     $r = Install 'install'
     Check 'Installs without questions' ($r.Code -eq 0) "$($r.Secs) s, code $($r.Code)"
     Check 'Bolt, its Python and the start menu entry are there' ((Test-Path "$app\Bolt.exe") -and (Test-Path $py) -and (Test-Path "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\Bolt.lnk"))
@@ -51,9 +63,7 @@ try {
     Start-Sleep 12
     Write-Host '--- what Bolt did with "what time is it"'; Write-Host (Log).Substring($at)
     Check 'Answers a request' ((Log).Substring($at) -match '(?i)\b\d{1,2}:\d{2}\s?(am|pm)\b|It''s \d')
-    Add-Type -AssemblyName System.Windows.Forms, System.Drawing
-    $b = [Windows.Forms.Screen]::PrimaryScreen.Bounds; $pic = [Drawing.Bitmap]::new($b.Width, $b.Height)
-    [Drawing.Graphics]::FromImage($pic).CopyFromScreen(0, 0, 0, 0, $pic.Size); $pic.Save("$Out\screen.png")
+    Picture 'bolt'
 
     $r = Install 'update'
     Check 'Updates while Bolt is open' ($r.Code -eq 0) "$($r.Secs) s, code $($r.Code)"

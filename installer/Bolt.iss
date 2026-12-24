@@ -63,11 +63,14 @@ Type: filesandordirs; Name: "{app}\agent"
 function InstalledMemoryKb(var Kb: Int64): Boolean;
   external 'GetPhysicallyInstalledSystemMemory@kernel32.dll stdcall';
 
-{ The same rule as agent/pc.py: the second speech model needs a PC with 12 GB of memory or more. /ROOMY=1 is for tests. }
+{ The same rule as agent/pc.py: the second speech model needs a PC with 12 GB of memory or more. /ROOMY=1 and /ROOMY=0 are for tests. }
 function Roomy: Boolean;
 var Kb: Int64;
+    Told: String;
 begin
-  Result := (ExpandConstant('{param:ROOMY|0}') = '1') or (InstalledMemoryKb(Kb) and (Kb >= 12 * 1024 * 1024));
+  Told := ExpandConstant('{param:ROOMY|}');
+  if Told <> '' then Result := Told = '1'
+  else Result := InstalledMemoryKb(Kb) and (Kb >= 12 * 1024 * 1024);
 end;
 
 function NeedsBetter: Boolean;
