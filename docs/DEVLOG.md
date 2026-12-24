@@ -1061,4 +1061,4 @@ These are worked out from saved scores, with marks chosen on them; a full exam w
 
 Measured on the real app, by asking Windows who would get a click there: resting over a window 0 x 0 (before: about 200 x 34), a running timer 0 x 0, card open 413 x 98. The first version took clicks for half a second on every timer tick; fixed.
 
-**The longer teaching did not help**: noise and worst rooms 200 of 300, the shorter one 218 (p 0.013), calm 99.0% and 98.8%. The shorter one stays the choice. The new ear, in all 18.7 h of meetings with its marks: 3 false wakes.
+**The longer teaching did not help**: noise, people and worst rooms 288 of 450, the shorter one 301 (p 0.16), calm 99.0% and 98.8%; on a small laptop 284 and 271 (p 0.24). Nothing to choose between them, so the shorter one stays. (The shorter one was examined with the old ear.) The new ear, in all 18.7 h of meetings with its marks: 3 false wakes.
