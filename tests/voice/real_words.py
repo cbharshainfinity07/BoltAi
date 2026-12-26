@@ -1,0 +1,80 @@
+"""Real people saying "hey", "bolt" and words that sound like them, out of the Multilingual Spoken Words Corpus (MLCommons, CC BY 4.0, cut from
+Mozilla Common Voice). The ear learned "Hey Bolt" from computer voices only, and that shows with a real voice (2026-12-26, docs/DEVLOG.md).
+
+    python -I tests/voice/real_words.py <out> <part> <of>
+
+Reads its share of the 115 English archives as they come in (nothing is kept but the words below) and writes one .flac per word, a second for each
+time somebody said it, with the speakers next to it.
+"""
+import csv
+import io
+import json
+import sys
+import tarfile
+import urllib.request
+from collections import Counter
+from pathlib import Path
+
+import numpy as np
+import soundfile
+from scipy.signal import resample_poly
+
+URL = "https://huggingface.co/datasets/MLCommons/ml_spoken_words/resolve/main/data/"
+FILES = [f"opus/en/{s}/audio/{i}.tar.gz" for s, n in (("train", 88), ("dev", 12), ("test", 12)) for i in range(n)]
+CALL = {"hey", "hay", "bolt"}                                    # all of them
+NEAR = set("""bolts bolted bolton bold bowl boat boats both ball bald built belt build bottle bought boulder boss bob bill bull bell
+    hold cold told old gold sold volt volts colt jolt salt fault vault coal goal robot about but butt bit bet bat boot
+    they day say okay stay hate hail hell hello high hi here head hair happy heavy they're wait way play may a""".split())
+MOST = 40                                                        # of each of the others, from each archive
+
+
+def archive(path):
+    return tarfile.open(fileobj=urllib.request.urlopen(URL + path, timeout=120), mode="r|gz")
+
+
+def speakers() -> dict:
+    who = {}
+    for m in (t := archive("splits/en/splits.tar.gz")):
+        if m.isfile() and m.name.endswith(".csv"):
+            for row in csv.reader(io.TextIOWrapper(t.extractfile(m), encoding="utf-8")):
+                if len(row) >= 5 and "/" in row[-5]:             # link, word, valid, speaker, gender (one file has the set in front)
+                    link = row[-5].replace("/", "_")
+                    if link.split("_common")[0] in CALL | NEAR:
+                        who[link.rsplit(".", 1)[0]] = (row[-2], row[-1])
+    return who
+
+
+def main():
+    out, part, of = Path(sys.argv[1]), int(sys.argv[2]), int(sys.argv[3])
+    out.mkdir(parents=True, exist_ok=True)
+    who = speakers()
+    print(len(who), "times one of the words, by", len({w for w, _ in who.values()}), "people", flush=True)
+    sounds, rows = {}, {}
+    for f in FILES[part::of]:
+        for go in range(3):                                      # a download that breaks off starts again
+            try:
+                new, seen = [], Counter()
+                for m in (t := archive(f)):
+                    name = m.name.rsplit("/", 1)[-1]
+                    word = name.split("_common")[0]
+                    if word in CALL or word in NEAR and seen[word] < MOST:
+                        x, sr = soundfile.read(io.BytesIO(t.extractfile(m).read()), dtype="float32", always_2d=True)
+                        x = resample_poly(x.mean(1), 16000, sr)[:16000]
+                        seen[word] += 1
+                        new.append((word, name.rsplit(".", 1)[0], np.pad(x, (0, 16000 - len(x)))))
+                break
+            except Exception as e:
+                print(f, "again:", type(e).__name__, e, flush=True)
+        else:
+            continue
+        for word, name, x in new:
+            sounds.setdefault(word, []).append(np.clip(x, -1, 1))
+            speaker, gender = who.get(name, (name, ""))
+            rows.setdefault(word, []).append([speaker[:16], gender])          # Common Voice's own random letters for a person
+        print(f, {w: n for w, n in seen.items() if w in CALL}, len(new), flush=True)
+        for word in sounds:
+            soundfile.write(out / f"{word.replace(chr(39), '')}-{part}.flac", (np.concatenate(sounds[word]) * 32767).astype(np.int16), 16000)
+        (out / f"words-{part}.json").write_text(json.dumps(rows), encoding="utf-8")
+
+
+main()
