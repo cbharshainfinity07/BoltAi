@@ -45,8 +45,9 @@ jobs:
                 libritts) for f in onnx onnx.json; do curl -fL --retry 4 -o "training/piper/en_US-libritts_r-medium.$f" "$HF/rhasspy/piper-voices/resolve/main/en/en_US/libritts_r/medium/en_US-libritts_r-medium.$f"; done;;
                 vctk) for f in onnx onnx.json; do curl -fL --retry 4 -o "training/piper/en_GB-vctk-medium.$f" "$HF/rhasspy/piper-voices/resolve/main/en/en_GB/vctk/medium/en_GB-vctk-medium.$f"; done;;
                 kokoro)
-                  pip install -r agent/requirements.txt
-                  python agent/setup_models.py --voice || python agent/setup_models.py
+                  # openwakeword wants a package that has no Linux version for this Python; the voice doesn't need it
+                  tr -d '\r' < agent/requirements.txt | grep -v openwakeword > /tmp/need.txt && pip install -r /tmp/need.txt
+                  python agent/setup_models.py
                   python -c "from huggingface_hub import snapshot_download as d; import shutil,glob; p=d('onnx-community/Kokoro-82M-v1.0-ONNX', allow_patterns='voices/*.bin'); [shutil.copy(f,'training/kokoro') for f in glob.glob(p+'/voices/*.bin')]";;
               esac
               python -I tests/voice/teach_more.py say "$a" "$b" results "$COUNT";;

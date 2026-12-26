@@ -39,7 +39,7 @@ public partial class SettingsWindow : Window
         SenseBattery.IsChecked = s.SenseBattery; SenseVolume.IsChecked = s.SenseVolume; SenseBrightness.IsChecked = s.SenseBrightness;
         SenseNetwork.IsChecked = s.SenseNetwork; SenseBluetooth.IsChecked = s.SenseBluetooth; SenseUsb.IsChecked = s.SenseUsb;
         SenseMedia.IsChecked = s.SenseMedia;
-        SenseNotifications.IsChecked = s.SenseNotifications; Dnd.IsChecked = s.DoNotDisturb;
+        SenseNotifications.IsChecked = s.SenseNotifications; Dnd.IsChecked = s.DoNotDisturb; MessageSound.IsChecked = s.MessageSound; ShowMessageSound();
         UtilTimer.IsChecked = s.UtilTimer; UtilStopwatch.IsChecked = s.UtilStopwatch;
         UtilNotes.IsChecked = s.UtilNotes; UtilClipboard.IsChecked = s.UtilClipboard;
         UtilMonitor.IsChecked = s.UtilMonitor; UtilLauncher.IsChecked = s.UtilLauncher;
@@ -106,7 +106,28 @@ public partial class SettingsWindow : Window
     {
         s.SenseNotifications = SenseNotifications.IsChecked == true;
         s.DoNotDisturb = Dnd.IsChecked == true;
+        s.MessageSound = MessageSound.IsChecked == true;
     });
+
+    void ShowMessageSound()
+    {
+        string f = _store.Current.MessageSoundFile;
+        MessageSoundName.Text = f.Length > 0 ? System.IO.Path.GetFileName(f) : "";
+        MessageSoundBack.Visibility = f.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    void MessageSoundTry_Click(object sender, RoutedEventArgs e) => Core.MessageSound.Play(_store.Current.MessageSoundFile);
+
+    void MessageSoundPick_Click(object sender, RoutedEventArgs e)
+    {
+        var d = new Microsoft.Win32.OpenFileDialog { Title = "A sound for new messages", Filter = "Sounds|*.wav;*.mp3;*.m4a;*.m4r;*.aac;*.wma;*.flac", CheckFileExists = true };
+        if (d.ShowDialog(this) != true) return;
+        _store.Update(s => s.MessageSoundFile = d.FileName);
+        ShowMessageSound();
+        Core.MessageSound.Play(d.FileName);
+    }
+
+    void MessageSoundBack_Click(object sender, RoutedEventArgs e) { _store.Update(s => s.MessageSoundFile = ""); ShowMessageSound(); Core.MessageSound.Play(); }
 
     void ShowAiStatus(string? note = null)
     {

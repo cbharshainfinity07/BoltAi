@@ -74,7 +74,7 @@ def requests(r):
     def one():
         k, two = r.random(), lambda a: (a, a)
         a, b = n(2, 90), n(2, 60)
-        fill = lambda p, **s: tuple(re.sub(r"\{(\w+)\}", lambda m: s[m[1]][i], p) for i in (0, 1))
+        fill = lambda line, **s: tuple(re.sub(r"\{(\w+)\}", lambda m: s[m[1]][i], line) for i in (0, 1))
         if k < .5: return request(r)
         if k < .82: s = c(asked); return s, written(s).rstrip(".?")
         return fill(c(["add {x} to my shopping list", "add {x} and {y} to the shopping list", "remove {x} from my shopping list", "what's on my shopping list", "text {w} I'll be there in {b} minutes", "send a message to {w} saying I'm on the way",
@@ -158,20 +158,22 @@ def say(which, part, out, count):
         who, speed, pitch = r.choice(v.who), r.uniform(.68, 1.3), r.choice([1, 1, 1, r.uniform(.88, 1.3)])
         end = "?" if ASK.match(spoken) and "please" not in spoken else "."
         text = text[:1].upper() + text[1:] if (bare := r.random() < .15) else text
+        ends = 0                                                      # where "Hey Bolt" ends, in seconds, when it was said on its own: teaches the wake word
         try:
             if bare:                                                 # an answer to Bolt, or a request after it is already listening
                 a = trim(v.say(spoken + end, who, speed, pitch))
             elif r.random() < .45:
                 a = trim(v.say(f"Hey Bolt{r.choice(['', ','])} {spoken}{end}", who, speed, pitch))
             else:
-                a = np.concatenate([trim(v.say(r.choice(["Hey Bolt!", "Hey Bolt.", "Hey Bolt?"]), who, speed, pitch)), np.zeros(int(r.uniform(.05, .6) * SR)), trim(v.say(spoken + end, who, speed, pitch))])
+                hey = trim(v.say(r.choice(["Hey Bolt!", "Hey Bolt.", "Hey Bolt?"]), who, speed, pitch))
+                a, ends = np.concatenate([hey, np.zeros(int(r.uniform(.05, .6) * SR)), trim(v.say(spoken + end, who, speed, pitch))]), len(hey) / SR
         except (IndexError, ValueError) as e:
             print("skipped", spoken, e); continue
         if len(a) > 14 * SR:
             continue
         f = f"{which}-{part}-{len(rows):05d}.flac"
         soundfile.write(out / f, np.clip(a / np.abs(a).max() * .7, -1, 1), SR)
-        rows.append({"f": f, "text": ("" if bare else "Hey Bolt, ") + text + end, "who": f"{v.name}{who}", "s": len(a) / SR})
+        rows.append({"f": f, "text": ("" if bare else "Hey Bolt, ") + text + end, "who": f"{v.name}{who}", "s": len(a) / SR, "wake": round(ends, 3)})
     keep(out, f"{which}-{part}", rows)
 
 
@@ -184,11 +186,15 @@ def at_16k(a, sr):
 
 def slurp(part, of, out, most=3600):
     """Recordings that SLURP's own checks call correct. The near and the far microphone of one sentence go to the same part."""
+    with urllib.request.urlopen("https://raw.githubusercontent.com/pswietojanski/slurp/master/dataset/slurp/metadata.json", timeout=120) as w:
+        who = {f: m.get("usrid", "?") for x in json.load(w).values() for f, m in x["recordings"].items()}
     want = {}
     for x in slurp_lines():
-        for f, m in x["recordings"].items():
+        for m in x["recordings"]:
+            f = m["file"]
             if m.get("status") == "correct" and hash_(f.replace("-headset", "")) % of == part:
-                want[f] = (x["sentence"], str(m.get("usrid", "?")))
+                want[f] = (x["sentence"], who.get(f, "?"))
+    print(len(want), "recordings wanted, of", len({w for _, w in want.values()}), "people", flush=True)
     write, rows, sure = Writer(), [], 0
     with urllib.request.urlopen("https://zenodo.org/records/4274930/files/slurp_real.tar.gz?download=1", timeout=300) as web, tarfile.open(fileobj=web, mode="r|gz") as t:
         for m in t:

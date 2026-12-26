@@ -28,6 +28,9 @@ public sealed class BoltSettings
 
     // Phase 4 — notifications from other apps (needs the packaged build and the user's permission in Windows)
     public bool SenseNotifications { get; set; } = true;
+    /// <summary>A short sound for a new message; the file is the user's own choice, empty = Bolt's chime.</summary>
+    public bool MessageSound { get; set; } = true;
+    public string MessageSoundFile { get; set; } = "";
     /// <summary>Do Not Disturb: notifications still go to history but don't pop on the island.</summary>
     public bool DoNotDisturb { get; set; }
     /// <summary>Phase 7 M2: requests the quick commands don't know go to the AI planner (needs the user's own Groq key).</summary>

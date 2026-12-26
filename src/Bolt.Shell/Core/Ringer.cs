@@ -13,7 +13,7 @@ namespace Bolt.Shell.Core;
 public sealed class Ringer
 {
     public static readonly TimeSpan TimerRings = TimeSpan.FromMinutes(1), AlarmRings = TimeSpan.FromMinutes(10);
-    const int Rate = 44100;
+    internal const int Rate = 44100;
     static readonly TimeSpan Cycle = TimeSpan.FromSeconds(5);         // about half of it is quiet
 
     readonly DispatcherTimer _tick;
@@ -105,6 +105,12 @@ public sealed class Ringer
                     x[i] += soft * (Math.Exp(-6 * t) * Math.Sin(f * (i - at)) + 0.25 * Math.Exp(-14 * t) * Math.Sin(2.76 * f * (i - at)));
                 }
             }
+        return Wave(x, gain);
+    }
+
+    /// <summary>These sound samples as a WAV file, as loud as asked.</summary>
+    internal static byte[] Wave(double[] x, double gain)
+    {
         double peak = x.Max(Math.Abs);
         using var m = new MemoryStream();
         using var w = new BinaryWriter(m);

@@ -169,6 +169,19 @@ public sealed class Planner(string model)
             if (reply is null && Regex.IsMatch(problem.Detail, "Parsing failed|Tool call validation|Groq: 5"))
             {
                 Log.Information("Planner: Groq couldn't use the model's output — asking once more");
+                // it wanted a tool that isn't offered ("when Notepad opens, …": open_file, at once). The same question again gets the same answer
+                // (2026-12-26), so say what went wrong
+                if (Regex.Match(problem.Detail, @"attempted to call tool '([^']+)' which was not") is { Success: true } wrong && !talk)
+                {
+                    string offered = string.Join(", ", tools.Select(t => t?["function"]?["name"]?.GetValue<string>()).OfType<string>());
+                    ((JsonArray)body["messages"]!).Add(new JsonObject
+                    {
+                        ["role"] = "system",
+                        ["content"] = $"There is no tool {wrong.Groups[1].Value} for this request. Use only: {offered}." +
+                            (offered.Contains("add_watch") ? " Nothing is to be done now: call add_watch once, with what to wait for, and put the action in its \"do\" in plain words." : ""),
+                    });
+                    if (round < MaxSteps) body["tool_choice"] = "required";
+                }
                 (reply, problem) = await PostAsync(body, ct);
             }
             if (reply is null) return new(false, problem.Title, steps, Plain(problem.Detail));
@@ -245,9 +258,25 @@ public sealed class Planner(string model)
         return said.Count > 0 && !Regex.IsMatch(request, @"\b(and|then) (then )?(open|close|play|set|remind|send|turn|make|create|save|write|type|show|put|add|tell me when)\b") && said.IsSubsetOf(Words(question));
     }
 
+    /// <summary>
+    /// A watch as the user said it. "Let me know when Priya messages me" became "Priya on WhatsApp, every time" (2026-12-26): an app nobody
+    /// named would miss her on any other, and "when" is once, "whenever" is every time.
+    /// </summary>
+    public static ToolCall AsSaid(ToolCall call, string said, string request)
+    {
+        if (call.Name != "add_watch") return call;
+        var args = call.Args.ToDictionary(a => a.Key, a => a.Value);
+        if (call.Arg("when") == "notification" && call.Arg("app").Length > 0 && !Mentions(said, call.Arg("app"))
+            && call.Arg("from").Length + call.Arg("contains").Length > 0) args.Remove("app");
+        if (call.Arg("repeat").Equals("true", StringComparison.OrdinalIgnoreCase)
+            && !Regex.IsMatch(request, @"\b(whenever|every|each|always|any ?time|all|keep|jab bhi)\b", RegexOptions.IgnoreCase)) args.Remove("repeat");
+        return new(call.Name, args);
+    }
+
     async Task<string> RunToolAsync(ToolCall call, string request, ToolContext ctx, Func<string, Task<ToolResult>> quick, CancellationToken ct)
     {
         ToolResult r;
+        call = AsSaid(call, _named, request);
         if (_watchOnly && call.Name is not ("add_watch" or "list_watches" or "remove_watch"))
         {
             Log.Warning("Planner: {Name} refused — this request only sets up a watch", call.Name);

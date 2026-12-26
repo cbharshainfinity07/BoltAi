@@ -142,6 +142,7 @@ public sealed class NotifySense : ISenseSource
             try { Arrived?.Invoke(item); } catch (Exception ex) { Log.Warning(ex, "A notification watcher failed"); }
 
             if (s.DoNotDisturb) return;
+            MessageSound.Arrived(app, s);
             // same app again within a few seconds: update the card it already has, with a count
             bool group = app == _lastApp && (ts - _lastTs) < System.Diagnostics.Stopwatch.Frequency * 6;
             _groupCount = group ? _groupCount + 1 : 0;

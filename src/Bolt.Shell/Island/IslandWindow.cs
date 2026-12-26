@@ -68,6 +68,7 @@ public sealed partial class IslandWindow : IDisposable
     {
         _settings = settings;
         _ui = Dispatcher.CurrentDispatcher;
+        MessageSound.Busy = () => VoiceActive;
         _proc = WindowProc;
 
         var wc = new WNDCLASSEX

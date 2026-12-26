@@ -48,6 +48,13 @@
             <TextBlock x:Name="NotifyStatus" Opacity="0.6" TextWrapping="Wrap" Margin="0,0,0,8"/>
             <CheckBox x:Name="SenseNotifications" Content="Show notifications from other apps" Click="Notify_Click"/>
             <CheckBox x:Name="Dnd" Content="Do Not Disturb (keep them in history, don't pop)" Click="Notify_Click" Margin="0,4,0,0"/>
+            <CheckBox x:Name="MessageSound" Content="Play a soft sound when a message comes (WhatsApp, Messages, Telegram…)" Click="Notify_Click" Margin="0,4,0,0"/>
+            <StackPanel Orientation="Horizontal" Margin="22,6,0,0">
+                <Button Content="Listen" Padding="10,3" Click="MessageSoundTry_Click"/>
+                <Button Content="Choose my own sound…" Padding="10,3" Margin="8,0,0,0" Click="MessageSoundPick_Click"/>
+                <Button x:Name="MessageSoundBack" Content="Use Bolt's" Padding="10,3" Margin="8,0,0,0" Click="MessageSoundBack_Click"/>
+                <TextBlock x:Name="MessageSoundName" Opacity="0.6" VerticalAlignment="Center" Margin="10,0,0,0"/>
+            </StackPanel>
             <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
                 <TextBlock Text="Message previews:" VerticalAlignment="Center"/>
                 <ComboBox x:Name="PreviewBox" Width="240" Margin="10,0,0,0" SelectionChanged="Preview_Changed">

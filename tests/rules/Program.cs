@@ -207,6 +207,18 @@ await Steady("first two fail", async (i, t) => { await Task.Delay(5, t); return 
 await Steady("nobody answers", (i, t) => Slow(60000, "", t), "TaskCanceledException", 1300);
 await Steady("all fail", async (i, t) => { await Task.Delay(5, t); throw new System.Net.Http.HttpRequestException("reset"); }, "HttpRequestException", 600);
 await Steady("the server says no", async (i, t) => { await Task.Delay(5, t); throw new System.Net.Http.HttpRequestException("no", null, System.Net.HttpStatusCode.BadRequest); }, "HttpRequestException", 95);
+// the message sound: people's messages only, never over Bolt's own listening, once for several at a time
+void Ding(string app, bool on, bool busy, long now, long last, bool want) { all++; if (MessageSound.Wanted(app, on, busy, now, last) != want) { bad++; Console.WriteLine($"DING {app} {on} {busy}: want {want}"); } }
+Ding("WhatsApp", true, false, 9000, 0, true); Ding("Phone Link", true, false, 9000, 0, true); Ding("Google Chrome", true, false, 9000, 0, false); Ding("WhatsApp", true, true, 9000, 0, false); Ding("WhatsApp", false, false, 9000, 0, false); Ding("Telegram Desktop", true, false, 9000, 8000, false); Ding("Outlook", true, false, 9000, 0, false); Ding("Timeline", true, false, 9000, 0, false);
+// a watch keeps to what was said: no app that nobody named, once unless "whenever"
+void AsSaid(string said, string app, string repeat, string wantApp, string wantRepeat)
+{
+    all++;
+    var c = Bolt.Shell.Tools.Planner.AsSaid(new Bolt.Shell.Tools.ToolCall("add_watch", ("when", "notification"), ("from", "Priya"), ("app", app), ("repeat", repeat)), said, said);
+    if (c.Arg("app") != wantApp || c.Arg("repeat") != wantRepeat) { bad++; Console.WriteLine($"WATCH {said}: app '{c.Arg("app")}', repeat '{c.Arg("repeat")}'"); }
+}
+AsSaid("let me know when Priya messages me", "WhatsApp", "true", "", ""); AsSaid("tell me when Priya messages on WhatsApp", "WhatsApp", "false", "WhatsApp", "false");
+AsSaid("whenever Priya writes on Telegram tell me", "Telegram", "true", "Telegram", "true"); AsSaid("tell me every time Priya texts", "Messages", "true", "", "true");
 // the moon, against published times (UTC): eclipses and the quarters of April 2024
 foreach (var (kind, after, want) in new[] { (0, "2024-04-01", "2024-04-08 18:21"), (1, "2024-04-01", "2024-04-15 19:13"), (2, "2024-04-01", "2024-04-23 23:49"), (3, "2024-04-01", "2024-04-02 03:15"),
     (2, "2025-03-01", "2025-03-14 06:55"), (2, "2025-09-01", "2025-09-07 18:09"), (0, "2026-08-01", "2026-08-12 17:37"), (2, "2026-08-15", "2026-08-28 04:18"), (2, "2026-12-01", "2026-12-24 01:28") })
