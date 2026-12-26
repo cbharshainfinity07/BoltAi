@@ -330,6 +330,8 @@ def main() -> None:
     from datetime import date, timedelta
     text = re.sub(r"\{\+(\d+)d (day|weekday)\}", lambda m: (lambda d: str(d.day) if m[2] == "day" else d.strftime("%A"))(date.today() + timedelta(int(m[1]))),
                   cases_path.read_text(encoding="utf-8"))
+    left = (date(date.today().year + 1, 1, 1) - date.today()).days
+    text = text.replace("{days to new year}", f"{left}|{dict(enumerate('zero one two three four five six seven eight nine ten eleven twelve'.split())).get(left, left)}")
     text = re.sub(r"\{year-(\d+)\}", lambda m: str(date.today().year - int(m[1])), text)
     cases = [c for c in json.loads(text) if not only or c["id"] in only]
     if not log_file().exists():

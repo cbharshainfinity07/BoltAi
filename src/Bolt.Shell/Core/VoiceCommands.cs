@@ -184,8 +184,17 @@ public static partial class VoiceCommands
 
     static VoiceIntent Keys(string keys) => new(VoiceIntentKind.Tool, Call: new ToolCall("press_keys", ("keys", keys)));
 
+    /// <summary>"In too minutes", "for for hours": numbers that speech to text wrote as other words.</summary>
+    static string NumbersHeard(string raw)
+    {
+        const string unit = @"(?=(?:second|minute|hour|day|week|month)s\b)";
+        raw = Rx($@"\b(in|after|for|every|next) (?:too|to) {unit}").Replace(raw, "$1 2 ");
+        return Rx($@"\b(in|after|for|every|next) for {unit}").Replace(raw, "$1 4 ");
+    }
+
     public static VoiceIntent Parse(string raw)
     {
+        raw = NumbersHeard(raw);
         string s = Normalise(raw);
         if (s.Length == 0)   // only "Hey Bolt" was heard: the user called again because they didn't notice the wake
             return new(Rx(@"[a-z]").IsMatch(raw.ToLowerInvariant()) ? VoiceIntentKind.WakeOnly : VoiceIntentKind.Unknown);

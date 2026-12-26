@@ -27,6 +27,7 @@
 
   <ItemGroup>
     <!-- development package (gives Bolt package identity for notification access); see Package/AppxManifest.xml -->
+    <EmbeddedResource Include="..\..\agent\places.txt" LogicalName="places.txt" />
     <None Include="Package\AppxManifest.xml" Link="AppxManifest.xml" CopyToOutputDirectory="PreserveNewest" />
     <None Include="Package\Assets\*.png" Link="Assets\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>

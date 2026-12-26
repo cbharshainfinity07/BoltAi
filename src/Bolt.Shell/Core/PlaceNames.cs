@@ -41,6 +41,37 @@ public static class PlaceNames
         return hint.Length == 0 || hint.Equals("India", StringComparison.OrdinalIgnoreCase) || k.Search.Contains(hint, StringComparison.OrdinalIgnoreCase) ? k : (place, "");
     }
 
+    static readonly Lazy<string[]> Cities = new(() =>
+    {
+        using var f = typeof(PlaceNames).Assembly.GetManifestResourceStream("places.txt");
+        if (f is null) return [];
+        using var r = new System.IO.StreamReader(f);
+        return [.. r.ReadToEnd().Split('\n').Where(l => !l.StartsWith('#')).SelectMany(l => l.Split(',')).Select(p => p.Trim()).Where(p => p.Length > 0)];
+    });
+
+    /// <summary>"Hyder about" → "Hyderabad": the one well-known city whose letters are nearest to a name that no list knows; null when none is, or two are.</summary>
+    public static string? Nearest(string heard)
+    {
+        static string Letters(string s) => string.Concat(Plain(s).Where(char.IsLetter));
+        string said = Letters(heard.Split(',')[0]);
+        if (said.Length < 5) return null;
+        var near = Cities.Value.Select(c => (City: c, Off: Apart(said, Letters(c)))).Where(x => x.Off <= Math.Max(1, said.Length / 4) || Letters(x.City).StartsWith(said[..3]) && x.Off <= said.Length * 2 / 5).OrderBy(x => x.Off).Take(2).ToList();
+        return near.Count == 0 || near.Count == 2 && near[0].Off == near[1].Off ? null : near[0].City;
+    }
+
+    /// <summary>How many letters have to be added, dropped or changed to turn one into the other.</summary>
+    static int Apart(string a, string b)
+    {
+        var row = Enumerable.Range(0, b.Length + 1).ToArray();
+        for (int i = 1; i <= a.Length; i++)
+        {
+            int corner = row[0];
+            row[0] = i;
+            for (int j = 1; j <= b.Length; j++) (corner, row[j]) = (row[j], Math.Min(Math.Min(row[j], row[j - 1]) + 1, corner + (a[i - 1] == b[j - 1] ? 0 : 1)));
+        }
+        return row[b.Length];
+    }
+
     /// <summary>"Shīmla" → "shimla".</summary>
     public static string Plain(string s) => string.Concat(s.Normalize(NormalizationForm.FormD).Where(c => CharUnicodeInfo.GetUnicodeCategory(c) != UnicodeCategory.NonSpacingMark)).ToLowerInvariant().Trim();
 

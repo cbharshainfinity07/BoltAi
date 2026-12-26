@@ -86,6 +86,11 @@ public static class WeatherTools
             try
             {
                 var spot = await Find(place);
+                if (spot is null && PlaceNames.Nearest(place) is { } meant)          // speech to text splits names it doesn't know: "Hyder about"
+                {
+                    Log.Information("Weather: no place “{Heard}”, taken as {City}", place, meant);
+                    spot = await Find(meant);
+                }
                 if (spot is null)
                     return ToolResult.Fail($"I couldn't find “{place}”", "Not in the weather service's place list — check the spelling");
                 var (name, lat, lon, _) = spot.Value;

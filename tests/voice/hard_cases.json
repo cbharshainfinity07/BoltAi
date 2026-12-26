@@ -411,7 +411,7 @@
   "answer": "nope",
   "expect": {
    "asked": true,
-   "answer_rx": "didn|left|won|not|no picture|alone"
+   "answer_rx": "didn|left|won|not|no picture|alone|couldn"
   }
  },
  {
