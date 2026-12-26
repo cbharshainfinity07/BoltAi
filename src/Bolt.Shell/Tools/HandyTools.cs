@@ -9,7 +9,7 @@ namespace Bolt.Shell.Tools;
 /// <summary>Small everyday jobs around the PC: maps, reading notes and the clipboard out, the Recycle Bin, USB sticks.</summary>
 public static class HandyTools
 {
-    public static IEnumerable<ITool> All() => [new Maps(), new ReadNotes(), new ReadClipboard(), new EmptyBin(), new Eject(), new WriteMessage(), new CallNumber(), new SaveContact()];
+    public static IEnumerable<ITool> All() => [new Maps(), new ReadNotes(), new ReadClipboard(), new EmptyBin(), new Eject(), new WriteMessage(), new AddEvent(), new CallNumber(), new SaveContact()];
 
     /// <summary>"Directions to Hubli", "restaurants near me": Google Maps in the user's browser. Bolt itself sends nothing.</summary>
     sealed class Maps : ITool
@@ -61,6 +61,28 @@ public static class HandyTools
             }
             if (await Launch(url, ctx) is { } why) return ToolResult.Fail("I couldn't open the message", why);
             return new ToolResult(true, $"Your {(c.Arg("via") == "email" ? "email" : "message")} is ready, {how}", text.Length > 90 ? text[..90] + "…" : text);
+        }
+    }
+
+    /// <summary>Opens the calendar's page for a new event, filled in. The user presses Save.</summary>
+    sealed class AddEvent : ITool
+    {
+        public string Name => "add_event";
+        public string Description => "Opens a new calendar event filled in; the user presses Save. For meetings, appointments and birthdays the user wants on their calendar (not reminders).";
+        public IReadOnlyList<ToolParam> Params => [new("title", "What it is", Required: true), new("date", "yyyy-MM-dd", Required: true), new("time", "HH:mm, 24-hour; empty for the whole day", Required: false), new("minutes", "How long, 60 if not said", Required: false)];
+        public Risk RiskOf(ToolCall c) => Risk.Safe;
+
+        public async Task<ToolResult> RunAsync(ToolCall c, ToolContext ctx)
+        {
+            string title = c.Arg("title").Trim();
+            if (title.Length == 0) return ToolResult.Fail("What should the event be called?");
+            if (Watches.Day(c.Arg("date")) is not { } day) return ToolResult.Fail("Which day is it on?", "Say: add a meeting tomorrow at 5");
+            TimeSpan? time = TimeSpan.TryParse(c.Arg("time"), System.Globalization.CultureInfo.InvariantCulture, out var t) && t < TimeSpan.FromDays(1) ? t : null;
+            int minutes = int.TryParse(c.Arg("minutes"), out int m) && m is >= 5 and <= 1440 ? m : 60;
+            bool outlook = Sense.CalendarLink.Where == "Outlook";
+            if (await Launch(NewEvent.Url(title, day, time, minutes, outlook), ctx) is { } why) return ToolResult.Fail("I couldn't open the calendar", why);
+            string on = Watches.SayDay(c.Arg("date"), false, DateTime.Now).Trim(), at = time is null ? "" : $" at {DateTime.Today.Add(time.Value):h:mm tt}";
+            return new ToolResult(true, $"{title}, {on}{at}, is ready in {(outlook ? "Outlook" : "Google Calendar")}, press Save", time is null ? "The whole day" : minutes == 60 ? "For an hour" : $"For {minutes} minutes");
         }
     }
 

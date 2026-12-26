@@ -364,6 +364,7 @@ public sealed partial class IslandWindow
             Reply("When should I remind you?", what, "When should I remind you?");
             return;
         }
+        if (_phone is not null && OwnRequests.For(text, DateTime.Now)?.Name == "add_event") { Fail("I open new events on the PC, where you press Save", "Ask me for a reminder instead: that works from here"); return; }
         if (_phone is not null && Messages.Save(text) is null && (Messages.Write(text) ?? Messages.Call(text)) is { } far)
         {
             // it would open on a PC where nobody can look at it and press Send

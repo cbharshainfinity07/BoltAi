@@ -20,7 +20,7 @@ public static partial class VoiceCommands
     {
         // which file is "the last screenshot"? A search by name would look for one called "last"
         if (Rx(@"^(delete|remove|trash|recycle|bin|throw away|get rid of|move|copy|rename|duplicate)( (the|my|that|this))? (last|latest|newest|most recent|recent|previous|oldest|first|biggest|largest|smallest)\b").IsMatch(s)) return Think(s);
-        if (Rx(@"^make (the |my |this )?(text|font|letters|words|writing|icons|cursor|mouse|pointer|screen|taskbar)\b.* (bigger|larger|smaller)$").IsMatch(s)) return Think(s);
+        if (Rx(@"^make (the |my |this )?(text|font|letters|words|writing|icons|cursor|mouse|pointer|screen|taskbar)\b.* (bigger|larger|smaller)$").IsMatch(s) && !Rx(@"\b(?:text|font|letters|words|writing)\b.* (?:on|of|in) (?:my |the |this )?(?:screen|pc|laptop|computer|windows)\b").IsMatch(s)) return Think(s);
         if (Rx(@"^(close|quit|exit|shut) (all|every|the other|other)\b.*\btabs?$").IsMatch(s)) return Think(s);
 
         // the window in front

@@ -111,11 +111,5 @@ public sealed partial class IslandWindow
         Reply(r.Title, missed.Count > 1 ? $"And {missed.Count - 1} more while you were away" : r.Label, $"While you were away: {string.Join(". ", missed.Select(m => m.Title))}.");
     }
 
-    [StructLayout(LayoutKind.Sequential)] struct LastInput { public uint Size, Time; }
-    [DllImport("user32")] static extern bool GetLastInputInfo(ref LastInput i);
-    static TimeSpan Idle()
-    {
-        var i = new LastInput { Size = (uint)Marshal.SizeOf<LastInput>() };
-        return GetLastInputInfo(ref i) ? TimeSpan.FromMilliseconds(unchecked((uint)Environment.TickCount - i.Time)) : TimeSpan.Zero;
-    }
+    static TimeSpan Idle() => UserAway.Idle();
 }

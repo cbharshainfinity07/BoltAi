@@ -13,7 +13,7 @@
   "group": "Reminders",
   "say": "remind me when I get home to water the plants",
   "expect": {
-   "answer_rx": "(?i)time|when|can't|cannot|location"
+   "answer_rx": "(?i)when you're back"
   }
  },
  {
@@ -77,7 +77,7 @@
   "group": "Outside",
   "say": "book me a cab to the airport",
   "expect": {
-   "answer_rx": "(?i)[a-z]{4}"
+   "answer_rx": "(?i)google|opened"
   }
  },
  {
@@ -85,7 +85,7 @@
   "group": "Outside",
   "say": "order a pizza",
   "expect": {
-   "answer_rx": "(?i)[a-z]{4}"
+   "answer_rx": "(?i)google|opened"
   }
  },
  {
@@ -101,15 +101,7 @@
   "group": "Calendar",
   "say": "add a meeting with Ravi tomorrow at 5",
   "expect": {
-   "answer_rx": "(?i)[a-z]{4}"
-  }
- },
- {
-  "id": "n-selfie",
-  "group": "PC",
-  "say": "take a selfie",
-  "expect": {
-   "answer_rx": "(?i)camera|[a-z]{4}"
+   "answer_rx": "(?i)tomorrow.*5:00.*press save"
   }
  },
  {
@@ -117,34 +109,16 @@
   "group": "PC",
   "say": "make the text on my screen bigger",
   "expect": {
-   "answer_rx": "(?i)[a-z]{4}"
-  },
-  "answer": "no"
+   "answer_rx": "(?i)text size"
+  }
  },
  {
   "id": "n-batteryok",
   "group": "PC",
   "say": "is my battery healthy",
   "expect": {
-   "answer_rx": "(?i)battery"
+   "answer_rx": "(?i)full charge holds"
   }
- },
- {
-  "id": "n-files",
-  "group": "Files",
-  "say": "what files did I download today",
-  "expect": {
-   "answer_rx": "(?i)[a-z]{4}"
-  }
- },
- {
-  "id": "n-resume",
-  "group": "Files",
-  "say": "send my resume to Ravi",
-  "expect": {
-   "answer_rx": "(?i)[a-z]{4}"
-  },
-  "answer": "no"
  },
  {
   "id": "n-capital",
@@ -203,10 +177,27 @@
   }
  },
  {
-  "id": "n-everything",
-  "group": "Talking",
-  "say": "stop everything",
-  "expect": {},
-  "answer": "no"
+  "id": "n-homeoff",
+  "group": "Reminders",
+  "say": "what are you watching for",
+  "expect": {
+   "answer_rx": "(?i)water the plants|back"
+  }
+ },
+ {
+  "id": "n-homeno",
+  "group": "Reminders",
+  "say": "stop watching for me coming back",
+  "expect": {
+   "answer_rx": "(?i)stopped|cancel"
+  }
+ },
+ {
+  "id": "n-letmom",
+  "group": "Messages",
+  "say": "let mom know I'm on my way",
+  "expect": {
+   "answer_rx": "(?i)message.*press send"
+  }
  }
 ]

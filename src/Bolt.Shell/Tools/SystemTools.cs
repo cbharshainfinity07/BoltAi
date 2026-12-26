@@ -183,6 +183,10 @@ public static class SystemTools
     static readonly (string Words, string Page, string Label)[] Pages =
     [
         (@"night ?light|blue light", "nightlight", "Night light"),
+        (@"text size|font size", "easeofaccess-display", "Text size"),
+        (@"magnifier", "easeofaccess-magnifier", "Magnifier"),
+        (@"colou?r filters?|colou?r ?blind", "easeofaccess-colorfilter", "Color filters"),
+        (@"live captions?|captions?|subtitles", "easeofaccess-closedcaptioning", "Captions"),
         (@"display|screen|resolution|brightness|scale|scaling", "display", "Display"),
         (@"bluetooth|devices?|headphones?|earbuds|mouse pair", "bluetooth", "Bluetooth & devices"),
         (@"wi-?fi|wireless|wlan", "network-wifi", "Wi-Fi"),

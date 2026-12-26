@@ -64,9 +64,9 @@ Bolt puts a small black island at the top of your Windows screen. It shows your 
 | 🪟 **Windows** | "put Chrome on the left and Notepad on the right" · "show desktop" |
 | ⚙️ **Settings** | "dark mode" · "turn on Bluetooth" · "ugh, the screen is way too bright" |
 | 🧮 **Inside apps** | "open Calculator, work out 125 divided by 5 and tell me the answer" |
-| ⏰ **Reminders** | "wake me up at 7" (it rings until you say stop or snooze) · "set a pasta timer for 8 minutes" · "remind me every Monday at 9 to send the report" |
-| 📅 **Your day** | "good morning" (weather, calendar, reminders) · "what's on my calendar tomorrow" · "add milk and eggs to my shopping list" · "read my messages" |
-| 💬 **People** | "text mom I'm on my way" · "email Priya about the trip saying we leave at 6" · "call Ravi": Bolt gets it ready, you press Send |
+| ⏰ **Reminders** | "wake me up at 7" (it rings until you say stop or snooze) · "set a pasta timer for 8 minutes" · "remind me every Monday at 9 to send the report" · "remind me when I'm back to call the bank" |
+| 📅 **Your day** | "good morning" (weather, calendar, reminders) · "what's on my calendar tomorrow" · "add a meeting with Ravi on Friday from 3 to 4" (you press Save) · "add milk and eggs to my shopping list" · "read my messages" |
+| 💬 **People** | "tell mom I'm on my way" · "email Priya about the trip saying we leave at 6" · "call Ravi": Bolt gets it ready, you press Send |
 | 🗺️ **Out and about** | "directions to the railway station" · "petrol pumps near me" · "will it rain tomorrow" |
 | ⚡ **Quick answers** | "100 dollars in rupees" · "when does the sun set" · "18 percent tip on 2400" · "why is my laptop so slow" |
 | 🌐 **The web** | "who won the last cricket world cup" · "what's the weather near me" |
@@ -230,6 +230,7 @@ Computer voices are easier than real people in real rooms, so expect less from y
 - "Hey Bolt" doesn't always wake. Of 32 recordings of one real voice, an earlier version caught 31 as recorded, 28 with a loud fan added, but only 11 with other people talking. You can also press `Ctrl+Alt+Space` (if another app uses it, the tray menu shows the shortcut Bolt picked instead).
 - The voice agent uses about 0.7 to 1.2 GB of memory while it's running, and about 0.4 of a processor core while it waits for "Hey Bolt" (i5-13450HX). On laptops with less than 12 GB it unloads what it isn't using.
 - Groq's free tier covers roughly 40 AI requests a day. Quick commands have no limit.
+- An alarm needs the PC on or asleep, not shut down. A sleeping PC wakes for it only where Windows allows wake timers, usually when it's plugged in (not yet tried on a PC that was really asleep), so don't trust it with a flight.
 - English only. Tested on one Windows 11 laptop so far.
 
 <br>

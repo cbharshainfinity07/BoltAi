@@ -85,9 +85,14 @@ public static partial class VoiceCommands
         if (where.Success && FileWords(where.Groups["rest"].Value) is { } wf)
             return Call("show_in_folder", ("name", wf.Name), ("kind", wf.Kind));
 
+        // "order a pizza", "book me a cab to the airport": Bolt can't, and never pays for anything; the web page where the user can opens instead
+        if (Rx(@"^order(?: me| us)? (?<q>(?!by\b|the (?:files|windows|list|items|photos)\b|of\b)[a-z0-9' ]+)$").Match(s) is { Success: true } order && !Rx(@"\b(?:by (?:name|date|size|type)|files?|folders?|alphabetical(?:ly)?)\b").IsMatch(s))
+            return Google("order " + Rx(@"^(?:an? |some |the |my )").Replace(order.Groups["q"].Value, "") + (Rx(@" (?:from|near|online|on) ").IsMatch(s + " ") ? "" : " online"));
+        if (Rx(@"^(?:book|reserve|get|call|find|hire)(?: me| us)? (?:an? |some |the |my |\d+ )?(?<q>(?:cab|taxi|auto|rickshaw|ride|uber|ola|flight|train|bus|hotel|movie|cinema|concert|plane)(?: (?:tickets?|room|seats?|ride|cab))?|(?:table|tickets?|room)(?= (?:at|for|in|to|from)\b))(?<r> (?:to|from|for|in|at|on|near) .+| tomorrow.*| tonight.*| now)?$").Match(s) is { Success: true } book)
+            return Google("book " + book.Groups["q"].Value + book.Groups["r"].Value);
         // "find a flight to Delhi", "find cheap hotels in Goa": the web, not the files
         if (Rx(@"^(?:find|search for|look for|look up|show)(?: me)?(?: a| an| some| the| any)? (?<q>(?:cheap |cheapest |best |good |direct )*(?:flights?|hotels?|trains?|bus(?:es)?|tickets?|recipes?|jobs?|apartments?|rooms?|deals?)(?: (?:to|from|in|for|on|near|under|at|with) .+)?)$").Match(s) is { Success: true } net && !Rx(@"\b(?:pdf|file|files|document|folder|photo|photos|saved|download(?:s|ed)?)\b").IsMatch(s))
-            return Url("https://www.google.com/search?q=" + Uri.EscapeDataString(net.Groups["q"].Value), $"Google · {net.Groups["q"].Value}");
+            return Google(net.Groups["q"].Value);
 
         // find files: "find my resume", "search for invoice pdf", "look for photos from goa"
         var find = Rx(@"^(?<v>find|search for|search|look for|look up)( all| me)?( (my|the|a|an|any))? (?<rest>.+)$").Match(s);

@@ -312,7 +312,7 @@ internal sealed class ContentPainter : IDisposable
         "battery_below" or "battery_above" or "charger_in" or "charger_out" => IconId.Battery,
         "app_open" or "app_close" => IconId.Grid,
         "online" or "offline" => IconId.Wifi,
-        "time" => IconId.Timer,
+        "time" or "back" => IconId.Timer,
         _ => IconId.Note,
     };
 

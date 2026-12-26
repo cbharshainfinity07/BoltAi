@@ -20,7 +20,7 @@ public static class OwnRequests
         s = Rx(@"[\s,.!?]*(\b(please|for me|thanks|thank you|bolt)[\s,.!?]*)*$").Replace(s, "");
         s = Rx(@"\b([ap])\.? ?m\b\.?").Replace(s, "$1m");
         s = OwnAnswers.Digits(s);
-        return Reminder(s, now) ?? OnDay(s, now) ?? Weather(Rx(@" (?:near me|near here|around here|here|in my (?:city|town|area))(?= (?:today|tomorrow|tonight|now|this|right|on)\b|$)").Replace(s, ""), now) ?? Clock(s) ?? Money(s) ?? List(s) ?? Calendar(s, now) ?? Notifications(s) ?? AboutPc(s) ?? MyDay(s) ?? Handy(s);
+        return Reminder(s, now) ?? OnDay(s, now) ?? Weather(Rx(@" (?:near me|near here|around here|here|in my (?:city|town|area))(?= (?:today|tomorrow|tonight|now|this|right|on)\b|$)").Replace(s, ""), now) ?? NewEvent.For(s, now) ?? Clock(s) ?? Money(s) ?? List(s) ?? Calendar(s, now) ?? Notifications(s) ?? AboutPc(s) ?? MyDay(s) ?? Handy(s);
     }
 
     /// <summary>"Remind me to call the bank": what to remind about, when nothing says when. Bolt then asks for the time itself.</summary>
@@ -79,6 +79,14 @@ public static class OwnRequests
         return new ToolCall(call.Name, [.. call.Args.Where(a => a.Key != "on").Select(a => (a.Key, a.Value)), ("on", on)]);
     }
 
+    /// <summary>The day, when these words name one and nothing else: "tomorrow", "on 12 March", "next Friday".</summary>
+    internal static DateTime? Whole(string s, DateTime now)
+    {
+        string w = s.Trim().ToLowerInvariant();
+        if (w is "today" or "tomorrow") return now.Date.AddDays(w == "today" ? 0 : 1);
+        return Date(s, now) is var (date, at, length) && at == 0 && length == s.Trim().Length ? date : null;
+    }
+
     /// <summary>The first day named in the sentence, and where it stands.</summary>
     static (DateTime Date, int At, int Length)? Date(string s, DateTime now)
     {
@@ -133,6 +141,10 @@ public static class OwnRequests
 
     static ToolCall? Reminder(string s, DateTime now)
     {
+        const string back = @"(?:when|as soon as|once|after|next time|the next time) (?:i'm|i am|i|we're|we are|we) (?:back|get back|come back|return|get home|come home|reach home|home|at home|at my desk|get in)(?: again)?(?: (?:home|from [a-z ]{2,20}?|(?:to|at|on) (?:my |the |this )?(?:desk|pc|laptop|computer|room|house)))?";
+        var b = Rx($@"^remind me {back},? (?:to|that|about) (?<what>.+)$").Match(s);
+        if (!b.Success) b = Rx($@"^remind me (?:to|that|about) (?<what>.+?),? {back}$").Match(s);
+        if (b.Success) return More.IsMatch(b.Groups["what"].Value) || Rx(@"\b(?:at|in|by) \d").IsMatch(s) ? null : new ToolCall("add_watch", ("when", "back"), ("say", You(b.Groups["what"].Value.Trim(' ', ',', '.'))));
         string daily = @"(?<daily>(?:every ?day|daily|every (?:morning|evening|night)) )?(?:(?:at|for) )?";
         Match m;
         bool wake = false, alarm = true;
@@ -350,6 +362,8 @@ public static class OwnRequests
     public static string Natural(ToolCall call, string title)
     {
         if (call.Name != "add_watch" || !title.StartsWith("Watching for ")) return title;
+        if (call.Arg("when") == "back" && call.Arg("do").Length == 0 && call.Arg("say") is { Length: > 0 } what)
+            return $"OK, I'll remind you when you're back at this PC: {char.ToLowerInvariant(what[0])}{what[1..]}";
         if (call.Arg("when") != "time" || call.Arg("do").Length > 0) return title.Replace("Watching for ", "OK, watching for ");
         bool next = TimeSpan.TryParse(call.Arg("at"), out var t) && t <= DateTime.Now.TimeOfDay && call.Arg("repeat") != "true" && call.Arg("on").Length == 0;
         string say = call.Arg("say");

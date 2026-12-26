@@ -44,6 +44,15 @@ public static class Messages
     /// <summary>"Dr. Sharma" → "Dr Sharma": a full stop there doesn't end anything.</summary>
     static string Titles(string s) => Rx(@"\b(dr|mr|mrs|ms|prof)\. ").Replace(s, "$1 ");
 
+    static bool Tells(string to, string text)
+    {
+        string who = Rx("^my ").Replace(to, "");
+        bool known = Family.IsMatch(who) || Family.IsMatch(to) || NumberOf(who) is not null;
+        return (known || char.IsUpper(who[0]) && !NotAPerson.IsMatch(who))
+            && Rx(@"^(?:that )?(?:i|i'm|i'll|i've|i'd|we|we're|we'll|we've|dinner|lunch|happy|good (?:morning|night|luck)|congratulations|thanks|thank you|sorry|hi|hello)\b").IsMatch(text)
+            && !Rx(@"\?$").IsMatch(text);
+    }
+
     /// <summary>The message in this sentence as a write_message call; with no "text" when the user hasn't said what to write yet.</summary>
     public static ToolCall? Write(string raw)
     {
@@ -63,6 +72,9 @@ public static class Messages
         }
         else if (Rx($@"^tell (?<to>my {Name}|{Name}) (?:that )?(?<text>.+?) (?:on|over|via|through) whats ?app$").Match(s) is { Success: true } t)
             (app, rest) = ("whatsapp", $"{t.Groups["to"].Value} saying {t.Groups["text"].Value}");
+        // "tell Ravi I'm late", "let mom know we've landed": no app was named, so the words must sound like something one person tells another
+        else if (Rx($@"^(?:tell (?<to>my {Name}|{Name})|let (?<to>my {Name}|{Name}) know),? (?<text>.+)$").Match(s) is { Success: true } say && Tells(say.Groups["to"].Value, say.Groups["text"].Value))
+            (app, rest) = ("whatsapp", $"{say.Groups["to"].Value} saying {Rx(@"^that ").Replace(say.Groups["text"].Value, "")}");
         else return null;
 
         app = Rx("mail").IsMatch(app) ? "email" : "whatsapp";

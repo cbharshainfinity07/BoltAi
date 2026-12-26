@@ -277,7 +277,7 @@ public sealed class Planner(string model)
                 new JsonObject { ["role"] = "system", ["content"] =
                     $"Today is {DateTime.Now:dddd d MMMM yyyy}. Always search the web first, even if you think you know: the answer must " +
                     $"be current. Answer for a voice assistant that reads it out: one or two short plain sentences, 30 words at most in all (news: 45), the answer itself first (\"He is 38 years old.\"), and no more than asked. Write big numbers like 17,000. {Units} The user is in {RegionInfo.CurrentRegion.EnglishName}: give prices in its currency and usual amounts unless they name another, and if the name fits two well-known books, films or people, give both in one sentence, the one best known there first. No markdown, links or citations." },
-                new JsonObject { ["role"] = "user", ["content"] = $"{question} (asked in {RegionInfo.CurrentRegion.EnglishName})" },
+                new JsonObject { ["role"] = "user", ["content"] = $"{question} (asked by somebody in {RegionInfo.CurrentRegion.EnglishName}; if a well-known one from there has the same name, name that one first and the other after it)" },
             },
             ["tools"] = new JsonArray { new JsonObject { ["type"] = "browser_search" } },
             ["tool_choice"] = "auto",   // "required" failed with 400 when the model chose to answer directly (2026-12-08)

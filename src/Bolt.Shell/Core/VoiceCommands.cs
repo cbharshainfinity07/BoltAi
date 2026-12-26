@@ -183,12 +183,14 @@ public static partial class VoiceCommands
         if (s.Length == 0)   // only "Hey Bolt" was heard: the user called again because they didn't notice the wake
             return new(Rx(@"[a-z]").IsMatch(raw.ToLowerInvariant()) ? VoiceIntentKind.WakeOnly : VoiceIntentKind.Unknown);
 
-        if (s is "stop" or "cancel" or "never mind" or "nevermind" or "forget it" or "nothing" or "stop listening")
+        if (s is "stop" or "cancel" or "never mind" or "nevermind" or "forget it" or "nothing" or "stop listening" or "stop everything" or "stop it" or "stop that")
             return new(VoiceIntentKind.Cancel);
         if (NeedsThought(raw)) return new(VoiceIntentKind.Unknown, Arg: raw.Trim());
         if (OwnRequests.For(raw, DateTime.Now) is { } own) return new(VoiceIntentKind.Tool, Call: own);   // alarms, reminders, weather, clocks
         if (IsWatchRequest(raw)) return new(VoiceIntentKind.Unknown, Arg: raw.Trim());   // Bolt Watch: the AI sets it up, nothing runs now
 
+        // the user presses the button themself: a voice alone never takes a picture with the camera
+        if (Rx(@"^(?:take|click|shoot) (?:a |my |me a )?(?:selfie|photo|picture|pic)(?: of (?:me|us|myself))?(?: with (?:my |the )?(?:camera|webcam))?$").IsMatch(s)) return new(VoiceIntentKind.OpenApp, Arg: "camera");
         if (Everyday(s) is { } plain) return plain;
         if (SeveralApps(s)) return new(VoiceIntentKind.Unknown, Arg: raw.Trim());   // "open word and excel": two steps, not one file
 
@@ -228,7 +230,7 @@ public static partial class VoiceCommands
         if (PcAction(s) is { } pc) return pc;   // files, folders, windows (M1)
         var gs = Rx(@"^(search|google|look up)( (?:the )?(?:web|internet|google|net)(?= for\b| about\b)| up)?( for| about| up)? (.+?)( on google| on the web| online)?$").Match(s);
         if (gs.Success && !Rx(@"^(youtube|the web|online|google|chrome)$").IsMatch(gs.Groups[4].Value))
-            return Url("https://www.google.com/search?q=" + Uri.EscapeDataString(gs.Groups[4].Value), $"Google · {gs.Groups[4].Value}");
+            return Google(gs.Groups[4].Value);
         var site = Rx(@"^(go to|visit|take me to|navigate to|open up|open|show me)( the)? (.+?)( website| site| home ?page| dot com| com)?$").Match(s);
         if (site.Success && Site(site.Groups[3].Value) is { } known && !site.Groups[1].Value.StartsWith("open"))
             return known;   // "open X" stays OpenApp: an installed app of that name wins, the site is the fallback
@@ -273,7 +275,7 @@ public static partial class VoiceCommands
         var note = Rx(@"^(take a note|make a note|note|write down|remember)( to (?:self|myself))?(?: that| to)?[,:]?\s+(.+)$").Match(s);
         if (note.Success) return new(VoiceIntentKind.Note, Arg: Tidy(raw, note.Groups[3].Value));
 
-        if (Rx(@"\b(take|grab) a screenshot\b|^screenshot$|\bscreen ?shot\b|\bsnip\b").IsMatch(s)) return new(VoiceIntentKind.Screenshot);
+        if (Rx(@"\b(take|grab) a screenshot\b|^screenshot$|\bscreen ?shot\b|\bsnip\b|^(?:take|capture) (?:a )?(?:picture|photo|pic|image) of (?:my |the |this )?screen$").IsMatch(s)) return new(VoiceIntentKind.Screenshot);
         if (OtherTime(raw)) return new(VoiceIntentKind.Unknown, Arg: raw.Trim());
         if (Rx(@"\bwhat( is|'s) the time\b|\bwhat time is it\b|^time$").IsMatch(s)) return new(VoiceIntentKind.Time);
         if (Rx(@"\bwhat( is|'s) (the |today's )?date\b|\bwhat day is (it|today)\b").IsMatch(s)) return new(VoiceIntentKind.Date);
@@ -316,6 +318,8 @@ public static partial class VoiceCommands
             if (s.EndsWith(p)) s = s[..^p.Length];
         return s.Trim();
     }
+
+    static VoiceIntent Google(string q) => Url("https://www.google.com/search?q=" + Uri.EscapeDataString(q), $"Google · {q}");
 
     static VoiceIntent Url(string url, string label) => new(VoiceIntentKind.OpenUrl, Arg: url, Label: label);
 

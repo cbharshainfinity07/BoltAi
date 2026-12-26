@@ -1200,3 +1200,11 @@ Also: "will it rain this weekend", asked on a Saturday, answered for Saturday al
 **An alarm on a sleeping PC.** `Core/WakeTimer.cs` asks Windows for a wake timer 20 seconds before the next alarm (alarms only, not reminders), and keeps the PC and its screen on while it rings. The timer itself fires within 0.01 s in the rule tests and Windows accepts it as a waking one on the development laptop. NOT tested: a laptop that is really asleep. Windows' own "Allow wake timers" decides, and on that laptop it is on when plugged in and off on battery. A PC that is shut down can't be woken.
 
 From the phone, "text my wife" and "call Ravi" now say to use the phone itself, because on the PC nobody would be there to press Send.
+
+**A new event for the calendar** (`Core/NewEvent.cs`, tool `add_event`): "add a meeting with Ravi tomorrow at 5", "schedule a call with the team on Friday from 3 to 4:30 pm", "put Mom's birthday on my calendar on 12 March". The day and time are read by the same code as a reminder's. Bolt has no write access to anybody's calendar and asks for none: it opens Google Calendar's (or Outlook's) own page for a new event, filled in, and the user presses Save. "Every Monday" goes to the AI, the page can't be filled in for that.
+
+**"Remind me when I get home"** is a watch of a new kind, `back`: the user returns to this PC after five minutes without mouse or keyboard, after locking it or after it slept (`Sense/UserAway.cs`, asked every 5 s and only while such a watch exists). The PC doesn't know where the user is, so Bolt says "when you're back at this PC".
+
+**"Tell Ravi I'm late"**, "let mom know we've landed" need no app name any more; the words have to sound like one person telling another, so "tell Chrome …" and "let me know when …" stay what they were. "Take a selfie" opens the Camera app and leaves the button to the user.
+
+**Said on screen but not aloud:** "Good night (ಶುಭರಾತ್ರಿ)" was read out as "Good night", because brackets aren't read. The word in brackets is now compared with the words before it by its consonants; when they don't match, its reading goes in front: "Good night: shubharaatri (ಶುಭರಾತ್ರಿ)".

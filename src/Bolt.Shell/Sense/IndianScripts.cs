@@ -32,9 +32,31 @@ public static class IndianScripts
         [0x5E] = "f", [0x5F] = "y",
     };
 
-    /// <summary>"Good night in Kannada is ಶುಭರಾತ್ರಿ." → "Good night in Kannada is shubharaatri (ಶುಭರಾತ್ರಿ)." What already stands in brackets stays.</summary>
-    public static string Readable(string text) =>
-        Run.Replace(text, m => InBrackets(text, m.Index) || Read(m.Value) is not { Length: > 0 } r ? m.Value : $"{r} ({m.Value})");
+    /// <summary>"Good night in Kannada is ಶುಭರಾತ್ರಿ." → "Good night in Kannada is shubharaatri (ಶುಭರಾತ್ರಿ)." Brackets aren't read out, so "Good night
+    /// (ಶುಭರಾತ್ರಿ)" becomes "Good night: shubharaatri (ಶುಭರಾತ್ರಿ)", while "shubha raatri (ಶುಭ ರಾತ್ರಿ)" already says it and stays.</summary>
+    public static string Readable(string text)
+    {
+        text = Regex.Replace(text, $@" ?\((?<w>[^()]*{Letters}[^()]*)\)", m =>
+        {
+            string read = Run.Replace(m.Groups["w"].Value, x => Read(x.Value)).Trim();
+            return read.Length == 0 || SoundsLike(text[..m.Index], read) ? m.Value : $"{(m.Index == 0 ? "" : ": ")}{read}{m.Value}";
+        });
+        return Run.Replace(text, m => InBrackets(text, m.Index) || Read(m.Value) is not { Length: > 0 } r ? m.Value : $"{r} ({m.Value})");
+    }
+
+    /// <summary>Whether the words just before end with this reading, spelled a little differently ("station kahaan hai", "steshan kahaan hai").</summary>
+    static bool SoundsLike(string before, string read)
+    {
+        static string Bones(string s) => Regex.Replace(Regex.Replace(s.ToLowerInvariant().Replace('w', 'v').Replace('c', 'k').Replace('q', 'k'), "[^a-z]|[aeiouhy]", ""), @"(.)\1+", "$1");
+        string want = Bones(read), all = Bones(before);
+        if (want.Length == 0) return before.TrimEnd(' ', '.', '!', '?').EndsWith(read, StringComparison.OrdinalIgnoreCase);
+        string got = all[Math.Max(0, all.Length - want.Length - 1)..];
+        var same = new int[want.Length + 1, got.Length + 1];                  // the longest run of sounds both have, in order
+        for (int i = 1; i <= want.Length; i++)
+            for (int j = 1; j <= got.Length; j++)
+                same[i, j] = want[i - 1] == got[j - 1] ? same[i - 1, j - 1] + 1 : Math.Max(same[i - 1, j], same[i, j - 1]);
+        return same[want.Length, got.Length] >= Math.Ceiling(want.Length * 0.6);
+    }
 
     static bool InBrackets(string s, int at) => at > 0 && s.LastIndexOf('(', at - 1) is >= 0 and var open && s.IndexOf(')', open) is var close && (close < 0 || close > at);
 

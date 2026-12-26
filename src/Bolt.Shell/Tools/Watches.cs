@@ -42,6 +42,7 @@ public sealed record Watch(
         "time" => $"{Watches.SayTime(At)}{Watches.SayDay(On, Repeat, DateTime.Now)}",
         "online" => "the internet coming back",
         "offline" => "the internet going down",
+        "back" => "you coming back to this PC",
         _ => When,
     };
 }
@@ -51,7 +52,7 @@ public static class Watches
 {
     public const int Max = 20;
     public static readonly string[] Kinds =
-        ["notification", "download", "battery_below", "battery_above", "charger_in", "charger_out", "app_open", "app_close", "new_file", "time", "online", "offline"];
+        ["notification", "download", "battery_below", "battery_above", "charger_in", "charger_out", "app_open", "app_close", "new_file", "time", "online", "offline", "back"];
 
     static readonly byte[] Salt = "Bolt.Watches.v1"u8.ToArray();
     static readonly object Gate = new();
@@ -157,7 +158,7 @@ public static class Watches
     static int _pct = -1;
     static bool _plugged;
     static readonly Dictionary<string, FileSystemWatcher> Folders = new(StringComparer.OrdinalIgnoreCase);
-    static DispatcherTimer? _timeTimer, _appCheck;
+    static DispatcherTimer? _timeTimer, _appCheck, _backCheck;
     static bool _wakes;
     static IntPtr _fgHook;
     static WinEventProc? _fgProc;
@@ -203,6 +204,23 @@ public static class Watches
             fw.Renamed += (_, e) => OnNewFile(d, e.FullPath);   // browsers rename "x.crdownload" to "x.pdf"
             fw.EnableRaisingEvents = true;
             Folders[d] = fw;
+        }
+
+        // the user coming back: asked every 5 s, only while such a watch exists
+        if (Has("back") != (_backCheck is not null))
+        {
+            _backCheck?.Stop();
+            _backCheck = null;
+            if (Has("back"))
+            {
+                var user = new UserAway();
+                _backCheck = new DispatcherTimer(TimeSpan.FromSeconds(5), DispatcherPriority.Background, (_, _) =>
+                {
+                    if (!user.Returned(DateTime.Now, UserAway.Idle(), LockedPc.Now)) return;
+                    foreach (var w in All().Where(w => w.When == "back")) Fire(w, "Welcome back");
+                }, _ui);
+                _backCheck.Start();
+            }
         }
 
         // apps opening and closing: the foreground-window event (closing a window always changes it), plus a light

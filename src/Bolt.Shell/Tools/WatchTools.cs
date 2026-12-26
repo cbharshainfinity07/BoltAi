@@ -24,7 +24,7 @@ public static class WatchTools
             "\"remind me at 5:30 pm\". It keeps watching after this request ends (also after a restart), without the AI. Don't do the action now.";
         public IReadOnlyList<ToolParam> Params =>
         [
-            new("when", "What to wait for", Required: true, Choices: Watches.Kinds),
+            new("when", "What to wait for (back: the user returning to this PC, also for \"when I get home\")", Required: true, Choices: Watches.Kinds),
             new("app", "notification: the app it comes from (\"WhatsApp\"); app_open / app_close: the app (\"Chrome\", \"Euro Truck Simulator\")"),
             new("from", "notification: the sender or chat name as the notification shows it (\"Priya\")"),
             new("contains", "notification: words in it; download / new_file: part of the file name"),
@@ -240,6 +240,7 @@ public static class WatchTools
         "time" => $"it's {Watches.SayTime(w.At)}{Watches.SayDay(w.On, false, DateTime.Now)}",
         "online" => "the internet is back",
         "offline" => "the internet goes down",
+        "back" => "you're back at this PC",
         "charger_in" => "the charger is plugged in",
         "charger_out" => "the charger is unplugged",
         "new_file" => $"a new file lands in {Watches.FolderLabel(w.Folder)}",
