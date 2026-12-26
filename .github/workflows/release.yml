@@ -1,0 +1,40 @@
+name: Release the installer
+# Publishes the BoltSetup.exe that an "Installer" run has built and tried, with its SHA-256 in the notes (docs/release-notes.md).
+on:
+  workflow_dispatch:
+    inputs:
+      run:
+        description: The "Installer" run whose file to publish
+        required: true
+      tag:
+        description: Version, such as v0.1.0
+        required: true
+permissions:
+  contents: write
+  actions: read
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      RUN: ${{ inputs.run }}
+      TAG: ${{ inputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Only a run where everything worked
+        run: |
+          set -e
+          gh run view "$RUN" --json workflowName,conclusion,headSha,headBranch > run.json
+          cat run.json
+          jq -e '.workflowName == "Installer" and .conclusion == "success" and .headBranch == "main"' run.json
+      - name: Fetch the installer and write its notes
+        run: |
+          set -e
+          gh run download "$RUN" -n BoltSetup -D out
+          test "$(ls out | wc -l)" = 1 && test -f out/BoltSetup.exe
+          sha=$(sha256sum out/BoltSetup.exe | cut -d' ' -f1)
+          sed -e "s/@SHA@/$sha/" -e "s#@RUN@#https://github.com/$GITHUB_REPOSITORY/actions/runs/$RUN#" docs/release-notes.md > notes.md
+          ! grep -n "@SHA@\|@RUN@" notes.md
+          ls -l out; cat notes.md
+      - name: Publish
+        run: gh release create "$TAG" out/BoltSetup.exe --target "$(jq -r .headSha run.json)" --title "Bolt ${TAG#v}" --notes-file notes.md --latest
