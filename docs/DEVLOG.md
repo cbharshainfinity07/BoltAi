@@ -1242,3 +1242,25 @@ From the phone, "text my wife" and "call Ravi" now say to use the phone itself, 
 **The first release** (v0.1.0, 2026-12-26). `.github/workflows/release.yml` publishes the very file an Installer run built, installed, used and removed on two fresh PCs, with its SHA-256 in the notes, so nothing goes through anybody's own PC.
 
 **Listening to 30 seconds of silence.** Whisper fills every request up to 30 s. With two threads that costs 4.1 s, a 6 s window 0.46 s. Today's speech model wrote 57 of 60 requests right with short windows and 59 with 30 s (2.36 s against 0.44 s each with four threads), and two of the three misses were city names, so `agent/hearing.py` uses short windows only for a model that learned them ("bolt-speech-2" on).
+
+## Computer voices made the ear look better than it was (2026-12-26, evening)
+
+The hard test says "Hey Bolt" in 150 computer voices, and Bolt woke for 94.4% of 1,800 calls. No voice of the test was used for teaching (0 of 150, checked). But the *kind* of voice was: nearly everything the ear had learned from came out of the same speech program. So the same ear was tried on people it had never met, everything counted at 5 false alarms an hour of talk:
+
+| "Hey Bolt" from | Today's ear | A new one (its own listening half, taught in crowds) | Both added |
+|---|---|---|---|
+| computer voices, six rooms | 65% | 93% | 95% |
+| the owner's 32 recordings, five rooms | 76% | 76% | 91% |
+| 130 strangers, quiet | 52% | 55% | 75% |
+| the same, people talking at 5 dB | 35% | 51% | 79% |
+| the same, people talking as loud as they are | 18% | 54% | 79% |
+| the same, noise at 3 dB | 42% | 58% | 81% |
+
+On computer voices the new ear won easily. On the owner it was no better at all. Only the two together were, because they make different mistakes.
+
+- **Two ears** (`agent/ear.py`). The new one listens first, and today's is asked only when the first finds a call possible: 2.9% of ordinary talk. A look costs 16.2 ms instead of 18.2 ms, so the pair is no slower.
+- **Real people to learn from.** `tests/voice/real_words.py` collects "hey", "bolt" and words like them from the Multilingual Spoken Words Corpus and LibriSpeech, and `training/speech/pack_real.py` puts a "hey" and a "bolt" of like pitch together. `tests/voice/borrow_voices.py` gives a computer's "Hey Bolt" the voice of a LibriSpeech reader (kNN-VC), ten times for each of about 2,000 readers. One person in five is kept apart and only used for checks.
+- **An exam with real people** (`hard_test.py people`, `people-test.yml`): 500 calls by people who were kept apart, in eight rooms, on GitHub's PCs. The "readers" in it are two words cut from different sentences, so they sound less natural than a real call, and the numbers are on the hard side.
+- The owner's recordings stay on the owner's PC and are only used for checks.
+
+**The room decides which speech model counts more.** Weights chosen on 240 mostly loud requests got 219 instead of 210 of 300 right in loud rooms, but in calm rooms they lost 7 of 1,350 and won 1. Five of the seven came out empty, because neither model was sure of the version that won. Now the new weights are for loud rooms only (`clean.py` knows which those are), and in a calm room Bolt takes the best version that one of the models is sure of.
