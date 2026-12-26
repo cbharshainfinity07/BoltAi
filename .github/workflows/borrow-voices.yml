@@ -1,0 +1,42 @@
+# "Hey Bolt" in the voices of real readers, to teach the second ear (tests/voice/borrow_voices.py). Started by hand.
+name: Borrow real voices
+
+on:
+  workflow_dispatch:
+    inputs:
+      run:
+        description: The "Make more teaching speech" run to take the calls from
+        required: true
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  voices:
+    name: Part ${{ matrix.part }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 100
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - run: |
+          pip install torch==2.5.1 torchaudio==2.5.1 --index-url https://download.pytorch.org/whl/cpu
+          pip install "numpy<2.3" scipy soundfile pyarrow
+          for a in more-0 more-5 more-7; do gh run download "$RUN" -R "$GITHUB_REPOSITORY" -n "$a" -D "calls/$a"; done
+        env:
+          RUN: ${{ inputs.run }}
+          GH_TOKEN: ${{ github.token }}
+      - run: python -I tests/voice/borrow_voices.py calls results ${{ matrix.part }} 16
+      - if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: borrowed-${{ matrix.part }}
+          path: results
+          retention-days: 5
