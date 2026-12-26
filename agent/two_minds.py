@@ -16,10 +16,10 @@ MOST = 5           # versions that Whisper is asked about (0.15 s each), none of
 STARTS = 6.0       # added for a version that starts the way requests do
 CITY, CLEAR = 20.0, 8.0   # added for a real city ("Koeya Mator" -> Coimbatore), if it beats every other city by the second number
 WORSE = 8.0        # this much less likely than the best one for Parakeet
-# How the two are weighed. Chosen again on 2026-12-26 for the taught Whisper, on 240 requests, most of them in loud places, in voices it
-# wasn't taught with: 172 right, 27 wrong, 41 times "I didn't catch that". With the weights for the untaught one (0.75, 0.5, 1): 157, 53 and
-# 30, because Parakeet's "Yeah." out of the crowd won against "Hey Bolt, what's the weather in ..."
-FAST, WORD, OWN = 0.2, 1.0, 3.0   # Parakeet's word against Whisper's; per word, or short versions would win; Whisper's own first choice
+# How the two are weighed: Parakeet's word against Whisper's; per word, or short versions would win; Whisper's own first choice. In a loud
+# room Whisper, which was taught in crowds, counts more: Parakeet's "Yeah." out of the crowd won against "Hey Bolt, what's the weather in ..."
+# (2026-12-26, hard test: 219 instead of 210 of 300 right there, but 6 of 1,350 lost in calm rooms, where it stays as it was)
+LOUD, CALM = (0.2, 1.0, 3.0), (0.75, 0.5, 1.0)
 # In loud noise Whisper makes up a request it knows ("pause the video") and Parakeet heard nothing of the kind. If both doubt it (Parakeet
 # below the first, Whisper below the second), Bolt says that it didn't catch it: that stops 280 of 768 wrong answers and 13 of 1,426 right
 # ones. Parakeet's doubt alone isn't enough: it loses a fast or quiet "close the calculator" (25 of 1,350 in calm rooms, 2026-12-23)
@@ -166,10 +166,10 @@ def other_cities(text: str) -> list[str]:
     return ["Hey Bolt, " + t for t in with_places(without_wake(digits(text)).strip(" .?!,"))]
 
 
-def choose(asked: list, heard: list, named: int, wrote: str, weights=None, doubt=None) -> str | None:
+def choose(asked: list, heard: list, named: int, wrote: str, loud: bool = True, weights=None, doubt=None) -> str | None:
     """The best of the versions, or None if neither model is sure of it. asked: (Parakeet's log chance, text), heard: Whisper's; the last
-    `named` of them name a real city; wrote: Whisper's own first choice."""
-    fast, word, own = weights or (FAST, WORD, OWN)
+    `named` of them name a real city; wrote: Whisper's own first choice; loud: the room."""
+    fast, word, own = weights or (LOUD if loud else CALM)
     low = doubt or DOUBT
     both = [(fast * p + q + word * len(t.split()) + STARTS * starts_well(t) + own * (t == wrote), t) for (p, t), q in zip(asked, heard)]
     sure = {t: p >= low[0] or q >= low[1] for (p, t), q in zip(asked, heard)}
@@ -178,11 +178,14 @@ def choose(asked: list, heard: list, named: int, wrote: str, weights=None, doubt
     if cities and (len(cities) == 1 or cities[0][0] - cities[1][0] >= CLEAR):
         both.append((cities[0][0] + CITY, cities[0][1]))
     best = max(both)[1]
+    if not sure[best] and not loud:                              # nobody else is talking here: the best of those that one of them is sure of
+        best = max((b for b in both if sure[b[1]]), default=(0, best))[1]
     return best if sure[best] else None
 
 
-def understand(whisper, parakeet, pcm: np.ndarray, prompt: str, note: dict | None = None) -> tuple[str, str]:
-    """The request as text, and how it was decided (for the log). note: gets what the choice was made from (tests/voice/pick_test.py)."""
+def understand(whisper, parakeet, pcm: np.ndarray, prompt: str, loud: bool = True, note: dict | None = None) -> tuple[str, str]:
+    """The request as text, and how it was decided (for the log). loud: a room with noise or other voices (clean.py); note: gets what the
+    choice was made from (tests/voice/pick_test.py)."""
     from second_guess import spelled_like
     x = speech_only(pcm)
     if not len(x):
@@ -222,7 +225,7 @@ def understand(whisper, parakeet, pcm: np.ndarray, prompt: str, note: dict | Non
     heard = w.likely([t for _, t in asked])
     if note is not None:
         note.update(asked=[[round(float(p), 2), t] for p, t in asked], heard=[round(float(q), 2) for q in heard], named=len(cities), wrote=slow[0])
-    best = choose(asked, heard, len(cities), slow[0])
+    best = choose(asked, heard, len(cities), slow[0], loud)
     if best is None:
         return "", f"neither is sure: Whisper {slow[0]!r}, Parakeet {fast[0][0]!r}"
     text = digits(best)

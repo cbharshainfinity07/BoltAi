@@ -79,7 +79,7 @@ def main(cond, out, count, first=0):
         row["alone"] = ag.whisper_alone(pcm)
         t1 = time.perf_counter()
         row["vote"] = {}
-        row["now"], row["how"] = T.understand(ag.whisper, ag.parakeet, pcm, ag.prompt(), row["vote"])
+        row["now"], row["how"] = T.understand(ag.whisper, ag.parakeet, pcm, ag.prompt(), row["loud"], row["vote"])
         row["ms"] = [round((t1 - t0) * 1000), round((time.perf_counter() - t1) * 1000)]
         x = T.speech_only(pcm)
         if len(x):

@@ -465,10 +465,10 @@ class Agent:
 
     def transcribe(self, pcm: np.ndarray) -> str:
         """What was said: by both speech models together if there are two, else by Whisper."""
-        self.unsure = False
+        self.unsure = loud = False
         if self.cleaner:
             try:
-                if self.cleaner.noisy(pcm):
+                if loud := self.cleaner.noisy(pcm):
                     t0 = time.perf_counter()
                     pcm = self.cleaner(pcm)
                     log(f"a loud room: cleaned in {(time.perf_counter() - t0) * 1000:.0f} ms")
@@ -477,7 +477,7 @@ class Agent:
         if self.parakeet:
             try:
                 from two_minds import understand
-                text, how = understand(self.whisper, self.parakeet, pcm, self.prompt())
+                text, how = understand(self.whisper, self.parakeet, pcm, self.prompt(), loud)
                 log("two models:", how)
                 return text
             except Exception as e:  # noqa: BLE001
