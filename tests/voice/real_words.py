@@ -36,7 +36,7 @@ def speakers() -> dict:
     who = {}
     for m in (t := archive("splits/en/splits.tar.gz")):
         if m.isfile() and m.name.endswith(".csv"):
-            for row in csv.reader(io.TextIOWrapper(t.extractfile(m), encoding="utf-8")):
+            for row in csv.reader(line.decode("utf-8") for line in t.extractfile(m)):
                 if len(row) >= 5 and "/" in row[-5]:             # link, word, valid, speaker, gender (one file has the set in front)
                     link = row[-5].replace("/", "_")
                     if link.split("_common")[0] in CALL | NEAR:
