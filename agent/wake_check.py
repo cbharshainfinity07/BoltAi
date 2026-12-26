@@ -29,6 +29,7 @@ class Waker:
     # A normal room, with some sound in it: two more there the same afternoon, at -12.5 and -12.9. Of the 1,800 calls -11 loses 19, all from
     # across the room with other people talking; in really loud places it stays at -13
     TOGETHER_NORMAL, NORMAL_ROOM = -11.0, 0.012
+    SLOPE = 1.0                            # what the ear's word is worth next to the strict check's
     LOOK, SETTLE = 9, 2                    # frames to keep looking after a reaction; frames without a better score before deciding
 
     def __init__(self, ear, every: int | None = None):
@@ -84,7 +85,7 @@ class Waker:
     @classmethod
     def passes(cls, ear: float, check: float, room: float = 1.0) -> bool:
         together = cls.TOGETHER_QUIET if room < cls.QUIET_ROOM else cls.TOGETHER_NORMAL if room < cls.NORMAL_ROOM else cls.TOGETHER
-        return ear >= cls.YES or check + ear >= together
+        return ear >= cls.YES or check + cls.SLOPE * ear >= together
 
 
 def room_level(x: np.ndarray) -> float:
