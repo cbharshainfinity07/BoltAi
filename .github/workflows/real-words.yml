@@ -3,6 +3,10 @@ name: Real spoken words
 
 on:
   workflow_dispatch:
+    inputs:
+      from:
+        description: Empty for the word collection, "books" for audiobooks
+        default: ""
 
 permissions:
   contents: read
@@ -21,8 +25,10 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
-      - run: pip install "numpy<2.3" scipy soundfile
-      - run: python -I tests/voice/real_words.py results ${{ matrix.part }} 14
+      - run: pip install "numpy<2.3" scipy soundfile pyarrow
+      - run: python -I tests/voice/real_words.py results ${{ matrix.part }} 14 $FROM
+        env:
+          FROM: ${{ inputs.from }}
       - if: always()
         uses: actions/upload-artifact@v7
         with:

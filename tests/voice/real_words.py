@@ -1,7 +1,9 @@
 """Real people saying "hey", "bolt" and words that sound like them, out of the Multilingual Spoken Words Corpus (MLCommons, CC BY 4.0, cut from
 Mozilla Common Voice). The ear learned "Hey Bolt" from computer voices only, and that shows with a real voice (2026-12-26, docs/DEVLOG.md).
 
-    python -I tests/voice/real_words.py <out> <part> <of>
+    python -I tests/voice/real_words.py <out> <part> <of>             the word collection
+    python -I tests/voice/real_words.py <out> <part> <of> books       "bolt" (also out of "bolts", "bolted", "thunderbolt") and "hey" from audiobooks:
+                                                                      LibriSpeech with the place of every sound (CC BY 4.0, gilkeyio/librispeech-alignments)
 
 Reads its share of the 115 English archives as they come in (nothing is kept but the words below) and writes one .flac per word, a second for each
 time somebody said it, with the speakers next to it.
@@ -44,9 +46,58 @@ def speakers() -> dict:
     return who
 
 
+def books(out, part, of):
+    import re
+
+    import pyarrow.parquet as pq
+    from teach_more import Far
+    site = "https://huggingface.co/datasets/gilkeyio/librispeech-alignments/resolve/main/data/"
+    files = [f"{s}-{i:05d}-of-{n:05d}.parquet" for s, n in (("train_clean_100", 14), ("train_clean_360", 49), ("train_other_500", 66)) for i in range(n)]
+    sounds, rows, full = {}, {}, lambda p: re.sub(r"\d", "", p)
+    for f in files[part::of]:
+        try:
+            q, n = pq.ParquetFile(io.BufferedReader(Far(site + f), 1 << 20)), Counter()
+            for k in range(q.num_row_groups):
+                said = q.read_row_group(k, columns=["transcript"]).column(0).to_pylist()
+                hits = [i for i, t in enumerate(said) if re.search(r"\b(hey|hay|\w*bolt(s|ed)?)\b", t.lower())]
+                if not hits:
+                    continue
+                for r in q.read_row_group(k, columns=["id", "audio", "words", "phonemes", "sex"]).take(hits).to_pylist():
+                    a, sr = soundfile.read(io.BytesIO(r["audio"]["bytes"]), dtype="float32")
+                    for w in r["words"]:
+                        name = w["word"].lower()
+                        if not re.fullmatch(r"hey|hay|\w*bolt(s|ed)?", name):
+                            continue
+                        p = [x for x in r["phonemes"] if x["start"] >= w["start"] - .005 and x["end"] <= w["end"] + .005]
+                        if "bolt" in name:                       # only B OW L T of it
+                            at = [i for i in range(len(p) - 3) if [full(x["phoneme"]) for x in p[i:i + 4]] == ["B", "OW", "L", "T"]]
+                            if not at:
+                                continue
+                            p, name = p[at[0]:at[0] + 4], "bolt"
+                        if not p:
+                            continue
+                        x = a[max(0, int((p[0]["start"] - .015) * sr)): int((p[-1]["end"] + .03) * sr)][:15000]
+                        if len(x) < 1600:
+                            continue
+                        x = x * np.minimum(1, np.minimum(np.arange(len(x)), np.arange(len(x))[::-1]) / 160)
+                        lead = (16000 - len(x)) // 2
+                        sounds.setdefault(name, []).append(np.pad(x, (lead, 16000 - len(x) - lead)))
+                        rows.setdefault(name, []).append([f"libri{r['id'].split('-')[0]}", str(r["sex"])])
+                        n[w["word"].lower()] += 1
+            print(f, dict(n), flush=True)
+        except Exception as e:
+            print(f, "failed:", type(e).__name__, e, flush=True)
+        for word in sounds:
+            soundfile.write(out / f"{word}-b{part}.flac", (np.clip(np.concatenate(sounds[word]), -1, 1) * 32767).astype(np.int16), 16000)
+        (out / f"words-b{part}.json").write_text(json.dumps(rows), encoding="utf-8")
+
+
 def main():
     out, part, of = Path(sys.argv[1]), int(sys.argv[2]), int(sys.argv[3])
     out.mkdir(parents=True, exist_ok=True)
+    if sys.argv[4:] == ["books"]:
+        sys.path.insert(0, str(Path(__file__).parent))
+        return books(out, part, of)
     who = speakers()
     print(len(who), "times one of the words, by", len({w for w, _ in who.values()}), "people", flush=True)
     sounds, rows = {}, {}
