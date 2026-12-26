@@ -1,0 +1,64 @@
+# Makes more speech to teach Bolt with (tests/voice/teach_more.py): real people giving commands, and computer voices. Started by hand.
+name: Make more teaching speech
+
+on:
+  workflow_dispatch:
+    inputs:
+      jobs:
+        description: Only these, as a JSON list
+        default: ""
+      count:
+        description: Clips per computer voice job
+        default: "3000"
+
+permissions:
+  contents: read
+
+jobs:
+  make:
+    name: ${{ matrix.job }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    strategy:
+      fail-fast: false
+      matrix:
+        job: ${{ fromJSON(inputs.jobs || '["say libritts 0","say libritts 1","say libritts 2","say libritts 3","say libritts 4","say vctk 0","say vctk 1","say kokoro 0","say kokoro 1","say kokoro 2","slurp 0 6","slurp 1 6","slurp 2 6","slurp 3 6","slurp 4 6","slurp 5 6","timers","read clean.360/0003","read clean.360/0017","read other.500/0011"]') }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - run: |
+          sudo apt-get update -q && sudo apt-get install -yq libportaudio2
+          pip install "numpy<2.3" scipy soundfile pyarrow piper-tts==1.9.2 faster-whisper==1.2.1 sounddevice onnxruntime num2words huggingface_hub
+      - shell: bash
+        env:
+          JOB: ${{ matrix.job }}
+          COUNT: ${{ inputs.count }}
+        run: |
+          read -r kind a b <<< "$JOB"
+          HF=https://huggingface.co
+          case "$kind" in
+            say)
+              mkdir -p training/piper training/kokoro
+              case "$a" in
+                libritts) for f in onnx onnx.json; do curl -fL --retry 4 -o "training/piper/en_US-libritts_r-medium.$f" "$HF/rhasspy/piper-voices/resolve/main/en/en_US/libritts_r/medium/en_US-libritts_r-medium.$f"; done;;
+                vctk) for f in onnx onnx.json; do curl -fL --retry 4 -o "training/piper/en_GB-vctk-medium.$f" "$HF/rhasspy/piper-voices/resolve/main/en/en_GB/vctk/medium/en_GB-vctk-medium.$f"; done;;
+                kokoro)
+                  pip install -r agent/requirements.txt
+                  python agent/setup_models.py --voice || python agent/setup_models.py
+                  python -c "from huggingface_hub import snapshot_download as d; import shutil,glob; p=d('onnx-community/Kokoro-82M-v1.0-ONNX', allow_patterns='voices/*.bin'); [shutil.copy(f,'training/kokoro') for f in glob.glob(p+'/voices/*.bin')]";;
+              esac
+              python -I tests/voice/teach_more.py say "$a" "$b" results "$COUNT";;
+            slurp) python -I tests/voice/teach_more.py slurp "$a" "$b" results;;
+            timers) python -I tests/voice/teach_more.py timers results;;
+            read)
+              curl -fL --retry 4 -o talk.parquet "$HF/datasets/openslr/librispeech_asr/resolve/main/all/train.$a.parquet"
+              python -I tests/voice/teach_more.py read talk.parquet results "$(echo "$a" | tr ./ --)";;
+          esac
+      - if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: more-${{ strategy.job-index }}
+          path: results
+          retention-days: 14

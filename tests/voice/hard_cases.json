@@ -385,7 +385,7 @@
   "say": "is it hot outside right now",
   "expect": {
    "status": "done",
-   "ai_tools_any": [
+   "tools_any": [
     "weather"
    ],
    "answer_rx": "°|degrees"

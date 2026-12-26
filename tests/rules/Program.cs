@@ -185,6 +185,28 @@ Exactly("what's 20 percent off 1500", "20% off 1,500 is 1,200, you save 300"); E
 void Becomes(string q, VoiceIntentKind want, string arg = "") { all++; var i = V.Parse(q); if (i.Kind != want || arg.Length > 0 && !(i.Arg + i.Call?.Arg("page") + i.Call?.Arg("keys")).Contains(arg)) { bad++; Console.WriteLine($"KIND {q}: want {want} {arg}, got {i.Kind} {i.Arg}"); } }
 Becomes("play some music", VoiceIntentKind.Play, "popular"); Becomes("play a song", VoiceIntentKind.Play, "popular"); Becomes("play", VoiceIntentKind.Play); Becomes("play Kannada songs", VoiceIntentKind.OpenUrl, "youtube:play:kannada"); Becomes("play Shape of You by Ed Sheeran", VoiceIntentKind.OpenUrl, "youtube:play:shape"); Becomes("play the next song", VoiceIntentKind.Next);
 Becomes("play my songs", VoiceIntentKind.Unknown); Becomes("play the video in downloads", VoiceIntentKind.Unknown); Becomes("play lofi music on spotify", VoiceIntentKind.OpenUrl, "spotify:search"); Becomes("scan for viruses", VoiceIntentKind.OpenApp, "windows security"); Becomes("clean up my disk", VoiceIntentKind.Tool, "storage"); Becomes("zoom in", VoiceIntentKind.Tool, "ctrl+plus"); Becomes("open zoom", VoiceIntentKind.OpenApp, "zoom");
+Becomes("dictate", VoiceIntentKind.Tool, "win+h");
+Exactly("is 2028 a leap year", "Yes, 2028 is a leap year"); Exactly("is 2100 a leap year", "No, 2100 isn't one, 2104 is the next");
+void Map(string q, string? want) { all++; var c = OwnRequests.For(q, ten); string? got = c is { Name: "open_map" } ? $"{c.Arg("find")}{c.Arg("to")}|{c.Arg("from")}" : null; if (got != want) { bad++; Console.WriteLine($"MAP {q}: want {want}, got {got}"); } }
+Map("how long does it take to drive to Hubli", "Hubli|"); Map("how long will it take to get to the airport from here", "Airport|"); Map("how long is it to boil an egg", null); Map("how long does it take to learn guitar", null); Map("how far is Mumbai from here", "Mumbai|"); Map("how far is the moon from here", null); Map("directions to Pune from Mumbai", "Pune|Mumbai");
+Map("where can I get coffee nearby", "coffee|"); Map("where can I eat pizza near me", "pizza|"); Map("find a petrol pump near me", "petrol pump|"); Map("where can I see my files", null);
+foreach (var q in new[] { "what day is Diwali", "gold rate today", "petrol price in Pune", "what's the stock price of Apple", "how is the stock market doing today" }) { all++; if (!V.IsFactQuestion(q)) { bad++; Console.WriteLine($"FACT {q}"); } }
+foreach (var q in new[] { "what day is it", "what day is tomorrow", "check the price in my notes" }) { all++; if (V.IsFactQuestion(q)) { bad++; Console.WriteLine($"NO FACT {q}"); } }
+// tries side by side: the first answer counts, whatever happens to the others
+async Task Steady(string name, Func<int, CancellationToken, Task<string>> ask, string want, int most)
+{
+    all++;
+    var c = System.Diagnostics.Stopwatch.StartNew(); string got;
+    try { got = await SteadyHttp.FirstAsync(ask, [0, 100, 200, 300], 1); } catch (Exception e) { got = e.GetType().Name; }
+    if (got != want || c.ElapsedMilliseconds > most) { bad++; Console.WriteLine($"STEADY {name}: want {want} in {most} ms, got {got} in {c.ElapsedMilliseconds}"); }
+}
+static async Task<string> Slow(int ms, string say, CancellationToken t) { await Task.Delay(ms, t); return say; }
+await Steady("all well", (i, t) => Slow(20, $"try {i}", t), "try 0", 95);
+await Steady("first one lost", (i, t) => Slow(i == 0 ? 60000 : 20, $"try {i}", t), "try 1", 260);
+await Steady("first two fail", async (i, t) => { await Task.Delay(5, t); return i < 2 ? throw new System.Net.Http.HttpRequestException("reset") : "third"; }, "third", 400);
+await Steady("nobody answers", (i, t) => Slow(60000, "", t), "TaskCanceledException", 1300);
+await Steady("all fail", async (i, t) => { await Task.Delay(5, t); throw new System.Net.Http.HttpRequestException("reset"); }, "HttpRequestException", 600);
+await Steady("the server says no", async (i, t) => { await Task.Delay(5, t); throw new System.Net.Http.HttpRequestException("no", null, System.Net.HttpStatusCode.BadRequest); }, "HttpRequestException", 95);
 // the moon, against published times (UTC): eclipses and the quarters of April 2024
 foreach (var (kind, after, want) in new[] { (0, "2024-04-01", "2024-04-08 18:21"), (1, "2024-04-01", "2024-04-15 19:13"), (2, "2024-04-01", "2024-04-23 23:49"), (3, "2024-04-01", "2024-04-02 03:15"),
     (2, "2025-03-01", "2025-03-14 06:55"), (2, "2025-09-01", "2025-09-07 18:09"), (0, "2026-08-01", "2026-08-12 17:37"), (2, "2026-08-15", "2026-08-28 04:18"), (2, "2026-12-01", "2026-12-24 01:28") })

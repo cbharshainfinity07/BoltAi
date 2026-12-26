@@ -15,22 +15,13 @@ public static class WeatherTools
 {
     public static IEnumerable<ITool> All() => [new Weather(), new TimeIn()];
 
-    static readonly HttpClient Http = new() { Timeout = TimeSpan.FromSeconds(10) };
-
     static readonly System.Collections.Concurrent.ConcurrentDictionary<string, (DateTime At, string Text)> Kept = new();
 
     /// <summary>The service's answer, kept for ten minutes in memory (its own numbers change every fifteen): "and tomorrow?" needs no second trip.</summary>
     static async Task<string> Get(string url)
     {
         if (Kept.TryGetValue(url, out var k) && DateTime.UtcNow - k.At < TimeSpan.FromMinutes(10)) return k.Text;
-        string text;
-        try { text = await Http.GetStringAsync(url); }
-        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
-        {
-            Log.Information("Weather service: {Err}, asking once more", ex.Message);
-            await Task.Delay(300);
-            text = await Http.GetStringAsync(url);
-        }
+        string text = await SteadyHttp.GetAsync(url);
         if (Kept.Count > 30) Kept.Clear();
         Kept[url] = (DateTime.UtcNow, text);
         return text;
@@ -245,9 +236,11 @@ public static class WeatherTools
         /// <summary>"Mysuru, Karnataka" → the best match, preferring one whose state or country has the extra words.</summary>
         internal static async Task<(string Name, double Lat, double Lon, string Zone)?> Find(string place)
         {
+            string home = RegionInfo.CurrentRegion.TwoLetterISORegionName, key = $"{home} {PlaceNames.Plain(place)}";
+            if (Places.Get(key) is { } known) return (known.Name, known.Lat, known.Lon, known.Zone);
             var (search, say) = PlaceNames.For(place);
             var parts = search.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
-            string name = parts[0], hint = string.Join(" ", parts.Skip(1)).ToLowerInvariant(), home = RegionInfo.CurrentRegion.TwoLetterISORegionName;
+            string name = parts[0], hint = string.Join(" ", parts.Skip(1)).ToLowerInvariant();
             // everywhere, and in the user's own country, which a common name can push out of the first ten
             string url = $"https://geocoding-api.open-meteo.com/v1/search?name={Uri.EscapeDataString(name)}&count=10&language=en&format=json";
             var found = await Task.WhenAll(Get(url), Get($"{url}&countryCode={home}"));
@@ -259,7 +252,9 @@ public static class WeatherTools
                 .First();
             string label = string.Join(", ", new[] { best?["name"]?.ToString(), best?["admin1"]?.ToString() }.Where(s => !string.IsNullOrEmpty(s)).Distinct());
             if (say.Length > 0) label = say;
-            return (label, best!["latitude"]!.GetValue<double>(), best["longitude"]!.GetValue<double>(), best["timezone"]?.ToString() ?? "");
+            var spot = new Places.Spot(label, best!["latitude"]!.GetValue<double>(), best["longitude"]!.GetValue<double>(), best["timezone"]?.ToString() ?? "");
+            Places.Keep(key, spot);
+            return (spot.Name, spot.Lat, spot.Lon, spot.Zone);
         }
 
         /// <summary>WMO weather codes as words.</summary>

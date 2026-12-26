@@ -120,12 +120,13 @@ public static class Memory
         }
     }
 
-    /// <summary>Forgets every fact and shortcut and deletes memory.dat (Settings › Memory › Forget everything).</summary>
+    /// <summary>Forgets every fact and shortcut and deletes memory.dat (Settings › Memory › Forget everything), and the places asked about.</summary>
     public static void WipeAll()
     {
         lock (Gate)
         {
             _data = new Data([], []);
+            Places.Clear();
             try { if (File.Exists(FilePath)) File.Delete(FilePath); } catch (Exception ex) { Log.Warning(ex, "Memory: couldn't delete memory.dat"); Save(); }
             Log.Information("Memory: wiped (Settings)");
         }

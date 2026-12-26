@@ -236,7 +236,7 @@ public partial class SettingsWindow : Window
 
     void MemoryWipe_Click(object sender, RoutedEventArgs e)
     {
-        if (Core.Memory.Facts().Count + Core.Memory.Shortcuts().Count == 0) { ShowMemory(); return; }
+        if (Core.Memory.Facts().Count + Core.Memory.Shortcuts().Count == 0) { Core.Places.Clear(); ShowMemory(); return; }
         var sure = MessageBox.Show(this, "Forget every fact and voice shortcut Bolt has saved? This can't be undone.",
             "Forget everything", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No);
         if (sure != MessageBoxResult.Yes) return;

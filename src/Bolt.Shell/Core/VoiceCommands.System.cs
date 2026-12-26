@@ -125,9 +125,11 @@ public static partial class VoiceCommands
         return Rx(@"^(who('s| is| was| are| were| won| invented| wrote| discovered| painted| founded| directed| sang| sings| plays| played| built| made| owns| runs)\b" +
                   @"|how (tall|old|high|deep|big|large|far|long|heavy|fast|much (is|does|do|are|did)|many)\b" +
                   @"|when('s| did| was| were| is| does| do| will| are)\b" +
+                  @"|(what|which) (day|date) (is|was|does|did|will) (?!it\b|today|tomorrow|yesterday|the \d|\d)[a-z]" +
                   @"|(which|what) (country|city|team|movie|film|player|year|planet|state|river|company|animal|language|currency)\b" +
                   @"|(what's|what is|what are|what was|what were) the (price|cost|population|capital|height|distance|score|result|latest|speed|length|age|size|area|meaning|name|currency|record|value|history|date of|difference between|[a-z]+est)\b" +
                   @"|(what's|what is) [a-z .&'-]+ (price|stock price|share price|score|population|age|net worth)( today| now| right now)?$" +
+                  @"|((what's|what is|what are|how's|how is|how are|check) )?(the )?([a-z .&'-]+ )?((stock|share|gold|silver|petrol|diesel|fuel) (price|prices|rate|rates)|stock market|sensex|nifty)( (of|for|in) [a-z .&'-]+)?( doing)?( today| now| right now)?$" +
                   @"|(what's|what is|what are|give me|show me) (the )?((latest|today's|top|world|sports|cricket) )*(news|headlines|score)\b)").IsMatch(s);
     }
 

@@ -33,6 +33,9 @@ public static partial class VoiceCommands
 
         if (Rx(@"^(start |begin |make |take )?(a |the )?(screen recording|recording (of )?(my |the )?screen)$|^(record|capture) (my |the )?screen$").IsMatch(s)) return new(VoiceIntentKind.OpenApp, Arg: "snipping tool");
 
+        // Windows' own voice typing, in the window in front
+        if (Rx(@"^(?:start |begin |turn on |open )?(?:dictate|dictation|dictating|voice typing|voice to text|speech to text)$|^(?:i want to|let me) (?:dictate|type with my voice)$").IsMatch(s)) return Keys("win+h");
+
         // zoom, in the window in front
         if (Rx(@"^zoom (?<d>in|out)(?: a (?:bit|little)| more| here)?$|^make (?:this|the) page (?<b>bigger|smaller|larger)$").Match(s) is { Success: true } zm) return Keys(zm.Groups["d"].Value == "out" || zm.Groups["b"].Value == "smaller" ? "ctrl+minus" : "ctrl+plus");
         if (Rx(@"^(?:reset|normal|undo)(?: the)? zoom$|^zoom (?:back )?to (?:normal|100(?: ?%| percent)?)$").IsMatch(s)) return Keys("ctrl+0");

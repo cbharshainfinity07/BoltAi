@@ -288,6 +288,16 @@ public static class OwnAnswers
         if (Rx(@"^(?:(?:how do you|how do i|how to|how would you) )?spell (?:the word )?([a-z']{2,25})$|^how is ([a-z']{2,25}) spelled$").Match(s) is { Success: true } m)
             return string.Join(", ", (m.Groups[1].Value + m.Groups[2].Value).Where(char.IsLetter).Select(char.ToUpperInvariant));
         if (Rx(@"^(flip|toss) (a|the) coin$|^heads or tails$").IsMatch(s)) return Random.Shared.Next(2) == 0 ? "Heads" : "Tails";
+        if (Rx(@"^(?:roll|throw) (?:(?<n>[2-6]) (?:dice|dices|die)|a pair of dice|the dice|dice)$").Match(s) is { Success: true } many)
+        {
+            var rolls = Enumerable.Range(0, many.Groups["n"].Success ? int.Parse(many.Groups["n"].Value) : 2).Select(_ => Random.Shared.Next(1, 7)).ToList();
+            return $"{string.Join(", ", rolls.SkipLast(1))} and {rolls[^1]}, that's {rolls.Sum()}";
+        }
+        if (Rx(@"^(?:is|was|will) (?:(?:it|this|this year|(?<y>\d{4})) )(?:be )?a leap year(?: this year)?$").Match(s) is { Success: true } ly)
+        {
+            int leap = ly.Groups["y"].Success ? int.Parse(ly.Groups["y"].Value) : DateTime.Today.Year;
+            if (leap is >= 1 and <= 9999) return DateTime.IsLeapYear(leap) ? $"Yes, {leap} is a leap year" : $"No, {leap} isn't one, {Enumerable.Range(1, 8).Select(i => leap + i).First(x => x > 9999 || DateTime.IsLeapYear(x))} is the next";
+        }
         if (Rx(@"^(roll|throw) (a|the|1) (dice|die)$").IsMatch(s)) return $"You rolled a {Random.Shared.Next(1, 7)}";
         if (Rx(@"^(?:pick|choose|give me|say) (?:a |any )?(?:random )?number (?:between|from) (\d{1,9}) (?:and|to) (\d{1,9})$").Match(s) is { Success: true } n)
         {
