@@ -34,6 +34,8 @@ jobs:
           RUN: ${{ inputs.run }}
           GH_TOKEN: ${{ github.token }}
       - run: python -I tests/voice/borrow_voices.py calls results ${{ matrix.part }} 16
+        env:
+          GITHUB_TOKEN: ${{ github.token }}      # or torch.hub is refused when many machines ask at once
       - if: always()
         uses: actions/upload-artifact@v7
         with:
