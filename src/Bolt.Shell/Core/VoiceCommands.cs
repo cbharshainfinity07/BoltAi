@@ -57,12 +57,19 @@ public static partial class VoiceCommands
     public static bool PointsBack(string raw) =>
         Rx(@"^(now |then |and |please |ok )*(close|open|minimi[sz]e|maximi[sz]e|restore|delete|rename|move|copy|put|restart|find|show me)\s+(that one|the other one|the same|it|that|them|those)(?= (to|in|into|on|onto|with|as|from|for me|please|again|now|too|also|back|up|down|there|here|instead|and|then)\b|$)").IsMatch(Normalise(raw));
 
+    /// <summary>
+    /// "Actually no, put the name back", "change it back", "undo that": the last change is to go. Left to the AI, which hadn't been told what came
+    /// before, "put the name back" renamed another file of the user's and undid that (2026-12-26).
+    /// </summary>
+    public static bool TakesBack(string raw) => Back.IsMatch(raw.Replace('’', '\'').Trim());
+    static readonly Regex Back = new(@"^\W*(?:(?:hey|ok|okay|oh|bolt|actually|no|nope|wait|sorry|please|that's wrong|not that|i changed my mind)[\s,.!]+)*(?:(?:put|change|move|rename|bring) (?:it|that|them|(?:the|its|that) (?:old |original )?(?:name|file|folder|files|folders)|everything)(?: name)? back(?: again)?(?: to (?:how|what|where|the way) it was(?: before)?| to the (?:old|original) (?:name|place|folder))?|(?:undo|revert|reverse) (?:it|that|this|the (?:last )?(?:change|rename|move|rename|renaming)|what you (?:just )?did)|(?:give it|bring back|restore) (?:its|the) (?:old|original|previous) name(?: back)?|i want the (?:old|original) name back)(?: please)?[\s.!]*$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+
     /// <summary>A request that leans on the one before: "and tomorrow?", "what about Mumbai", "make it 40", or just a word or two.</summary>
     public static bool IsFollowUp(string raw)
     {
         string s = Normalise(raw);
         return PointsBack(raw) || s.Split(' ').Length <= 3
-            || Rx(@"^(and|also|what about|how about|now|then|but|no|nope|yes|same|again|why|really|are you sure|what else|the other)\b").IsMatch(s)
+            || Rx(@"^(and|also|what about|how about|now|then|but|no|nope|yes|actually|wait|sorry|i meant?|not that|same|again|why|really|are you sure|what else|the other)\b").IsMatch(s)
             || s.Split(' ').Length <= 8 && Rx(@"\b(it|that|them|there|those|these|he|she|they|his|her|its|their|instead|again|too|as well|the same)\b").IsMatch(s);
     }
 
@@ -185,10 +192,12 @@ public static partial class VoiceCommands
 
         if (s is "stop" or "cancel" or "never mind" or "nevermind" or "forget it" or "nothing" or "stop listening" or "stop everything" or "stop it" or "stop that")
             return new(VoiceIntentKind.Cancel);
+        if (TakesBack(raw)) return Call("undo_last");
         if (NeedsThought(raw)) return new(VoiceIntentKind.Unknown, Arg: raw.Trim());
         if (OwnRequests.For(raw, DateTime.Now) is { } own) return new(VoiceIntentKind.Tool, Call: own);   // alarms, reminders, weather, clocks
         if (IsWatchRequest(raw)) return new(VoiceIntentKind.Unknown, Arg: raw.Trim());   // Bolt Watch: the AI sets it up, nothing runs now
 
+        if (NamedSite(raw) is { } named) return Site(named) ?? Url("https://" + named, named);
         // the user presses the button themself: a voice alone never takes a picture with the camera
         if (Rx(@"^(?:take|click|shoot) (?:a |my |me a )?(?:selfie|photo|picture|pic)(?: of (?:me|us|myself))?(?: with (?:my |the )?(?:camera|webcam))?$").IsMatch(s)) return new(VoiceIntentKind.OpenApp, Arg: "camera");
         if (Everyday(s) is { } plain) return plain;
@@ -373,9 +382,21 @@ public static partial class VoiceCommands
     static bool StartsWithVerb(string part) => Rx(@"^(play|search|find|put on|look up|watch)\b").IsMatch(Normalise(part));
 
     /// <summary>A known website by spoken name ("youtube", "you tube dot com"), or null.</summary>
+    static readonly Regex Domain = new(@"^\W*(?:(?:hey|ok|okay) )?(?:bolt\W+)?(?:(?:please|can you|could you)\W+)*(?:open|go to|visit|launch|show(?: me)?|take me to)(?: the)?(?: website| site| page)? (?:https?://)?(?:www\.)?(?<d>(?:[a-z0-9-]{1,40}\.){1,3}(?:com|org|net|in|io|co|gov|edu|ai|app|dev|tv|me|uk|us|au|ca|info))(?:/)?(?: (?:website|site|page))?(?: please)?[.!?]?\s*$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+
+    /// <summary>"open flipkart.com", "go to flipkart dot com": the address that was said, or null.</summary>
+    public static string? NamedSite(string raw) => Domain.Match(Rx(@"\s+dot\s+").Replace(raw, ".")) is { Success: true } m ? m.Groups["d"].Value.ToLowerInvariant() : null;
+
+    /// <summary>
+    /// "I'm bored", "I had a long day": the user is only talking. The AI once put music on for "I'm feeling stressed today" (2026-12-26), so for
+    /// these it gets no tools: it answers, and may offer something.
+    /// </summary>
+    public static bool IsSmallTalk(string raw) => Talk.IsMatch(raw.Replace('’', '\'').Trim().TrimEnd('.', '!', ' '));
+    static readonly Regex Talk = new(@"^(?:(?:oh|well|ugh|hey|hi|bolt|man|god|honestly|okay|ok)[ ,]+)*(?:(?:i'm|i am|i feel|we're|i've been|i was|today was|it was|my day was|today has been|feeling)(?: (?:so|very|really|a bit|a little|feeling|just|kind of|kinda|too|quite|pretty|not|still|all|been))* (?:bored|boring|sad|stressed(?: out)?|tired|sleepy|lonely|alone|happy|excited|angry|mad|upset|anxious|nervous|worried|depressed|sick|ill|down|low|well|unwell|exhausted|scared|afraid|good|great|fine|okay|ok|proud|frustrated|overwhelmed|heartbroken|awful|terrible|horrible|amazing|a (?:bad|rough|long|hard|tough|good|great|terrible|busy|boring) (?:day|week|night))|i (?:had|have had|am having|'m having) a (?:very |really )?(?:bad|rough|long|hard|tough|good|great|terrible|busy|boring) (?:day|week|night)|i (?:can't|cannot) sleep|i miss (?:my )?[a-z]+|(?:nobody|no one) (?:likes|loves|understands) me)(?: (?:today|tonight|right now|now|lately|again|at the moment|these days|(?:about|because|of|with) .{1,60}))*$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+
     public static VoiceIntent? Site(string spoken)
     {
-        string k = Rx(@"( dot com|\.com| website| site)$").Replace(spoken.Trim().ToLowerInvariant(), "");
+        string k = Rx(@"( dot com|[. ]com| website| site)$").Replace(spoken.Trim().ToLowerInvariant(), "");
         return Sites.TryGetValue(k, out var v) ? Url(v.Url, v.Label) : null;
     }
 

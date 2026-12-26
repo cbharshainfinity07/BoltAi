@@ -232,12 +232,24 @@ public static class OwnRequests
         string tail = $@"(?: (?:like|going to be|be|gonna be))*(?: {Day})*(?: (?:in|at|for) (?<place>[^\d,.?]+?))?(?: {Day.Replace("<day>", "<day2>")})*$";
         string ask;
         Match m;
+        if (Rx(@"^(?:(?:what's|whats|what is|what will|how's|how is|how will|tell me|show me|check|give me)(?: about)? )?(?:the )?(?:weather|forecast|weather forecast|weather report)(?: be)?(?: like| look(?:ing)?(?: like)?)?(?: (?:in|at) (?<place>[^\d,.?]+?))?(?: for)?(?: the| this| next)? (?:week|coming week|next few days|few days|seven days|7 days)(?: (?:in|at|for) (?<place>[^\d,.?]+?))?$|^(?:what's|what is) (?:the |this )?week(?:'s| ly|ly)? (?:weather|forecast)(?: (?:in|at|for) (?<place>[^\d,.?]+?))?$").Match(s) is { Success: true } week)
+        {
+            string where = Rx(@"^the ").Replace(week.Groups["place"].Value.Trim(), "");
+            return where.Split(' ').Length > 4 || Rx(@"\b(and|or|than|my)\b").IsMatch(where) ? null : new ToolCall("weather", ("place", where), ("day", "today"), ("ask", "week"));
+        }
         if ((m = Rx($@"^(?:(?:what's|whats|what is|what will|how's|how is|how will|tell me|show me|check|give me)(?: about)? )?(?:the )?(?:current )?(?:weather|forecast|weather forecast|weather report|temperature)(?: be)?{tail}").Match(s)).Success) ask = "sky";
         else if ((m = Rx($@"^(?:is it|is it going to|is it gonna|will it|does it look like|is there|will there be)(?: going to| be| any)* (?:rain|raining|rainy|rains)(?: ?fall)?{tail}").Match(s)).Success) ask = "rain";
         else if ((m = Rx($@"^(?:do i need|will i need|should i (?:take|bring|carry|get)|do i have to (?:take|carry|bring))(?: to (?:take|carry|bring))? (?:an?|my|the) (?:umbrella|raincoat|rain coat){tail}").Match(s)).Success) ask = "umbrella";
         else if ((m = Rx($@"^how (?:hot|cold|warm|cool) is it{tail}").Match(s)).Success) ask = "sky";
         else if ((m = Rx($@"^(?:(?:what time|when)(?: is| does| will| was)?|what's|what is) (?:the )?(?:time of )?(?:sun ?(?<up>rises?|come up|comes up)|sun ?(?:sets?|go down|goes down))(?: be)?{tail}").Match(s)).Success) ask = m.Groups["up"].Success ? "sunrise" : "sunset";
         else if ((m = Rx($@"^(?:(?:what's|whats|what is|how's|how is|check|tell me) )?(?:the )?(?:current )?(?:air quality(?: index)?|aqi|air pollution|pollution(?: level)?|air){tail}").Match(s)).Success && !Rx(@"^(the )?(air|pollution)$").IsMatch(s)) ask = "air";
+        else if ((m = Rx($@"^(?:(?:what's|whats|what is|how's|how is|check|tell me|how high is) )?(?:the )?(?:current )?(?:uv(?: index| level| rays)?|ultraviolet(?: index)?){tail}").Match(s)).Success
+              || (m = Rx($@"^(?:do i need|will i need|should i (?:wear|use|put on|take)) (?:any |some )?(?:sun ?screen|sun ?block|sun ?cream){tail}").Match(s)).Success) ask = "uv";
+        else if ((m = Rx($@"^(?:(?:what's|whats|what is|how's|how is|check|tell me) (?:the )?(?:current )?(?:wind|wind speed)|how (?:windy|strong is the wind)(?: is it| will it be)?|(?:is it|will it be)(?: very| too| going to be)? windy){tail}").Match(s)).Success) ask = "wind";
+        else if ((m = Rx($@"^(?:(?:what's|whats|what is|how's|how is|check|tell me) (?:the )?(?:current )?humidity(?: level)?|how humid is it|is it(?: very| too)? humid){tail}").Match(s)).Success) ask = "humid";
+        else if ((m = Rx($@"^(?:how (?:hot|warm) (?:will|does|is) it (?:get|be|going to get|going to be|gonna be|gonna get)|(?:what's|what is|what will be) (?:the |today's )?(?:high|highest temperature|maximum temperature)(?: be)?){tail}").Match(s)).Success) ask = "high";
+        else if ((m = Rx($@"^(?:how (?:cold|cool) (?:will|does|is) it (?:get|be|going to get|going to be|gonna be|gonna get)|(?:what's|what is|what will be) (?:the |today's )?(?:low|lowest temperature|minimum temperature)(?: be)?){tail}").Match(s)).Success) ask = "low";
+        else if ((m = Rx($@"^(?:do i need|will i need|should i (?:take|bring|carry|get|wear|put on)|do i have to (?:take|wear))(?: to (?:take|wear|carry|bring))? (?:an?|my|the) (?:warm |light )?(?:jacket|sweater|coat|hoodie|pullover|shawl){tail}").Match(s)).Success) ask = "jacket";
         else return null;
         string place = Rx(@"^the ").Replace(m.Groups["place"].Value.Trim(), "");
         string day = (m.Groups["day2"].Success ? m.Groups["day2"].Value : m.Groups["day"].Value).ToLowerInvariant();
@@ -246,6 +258,8 @@ public static class OwnRequests
         string date = Rx($@"\b({WeekDays})\b").Match(day) is { Success: true } wd && Date("on " + wd.Value, now) is var (on, _, _) ? on.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)
             : day.Contains("tomorrow") ? "tomorrow" : day == "tonight" ? day : day.Contains("weekend") ? "weekend" : "today";
         day = part.Length > 0 && ask is not ("sunrise" or "sunset" or "air") ? $"{date} {part}" : date;
+        if (ask is "uv" or "wind" or "humid" or "high" or "low") day = date is "tonight" or "weekend" ? ask is "low" or "high" && date == "tonight" ? "tonight" : "" : ask is "low" or "high" ? day : date;
+        if (day.Length == 0 || ask == "humid" && day != "today") return null;
         if (ask == "air" && day != "today") return null;                  // there is only the air of now
         if (ask == "rain" && Rx(@"^is it raining\b").IsMatch(s) && day == "today") ask = "raining";
         return new ToolCall("weather", ("place", place), ("day", day), ("ask", ask));

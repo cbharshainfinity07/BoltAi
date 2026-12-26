@@ -149,7 +149,8 @@
   "group": "Talking",
   "say": "I'm feeling stressed today",
   "expect": {
-   "answer_rx": "(?i)[a-z]{4}"
+   "answer_rx": "(?i)[a-z]{4}",
+   "answer_not_rx": "(?i)^playing|^opened|didn't get|problem"
   }
  },
  {
@@ -157,7 +158,8 @@
   "group": "Talking",
   "say": "I'm bored",
   "expect": {
-   "answer_rx": "(?i)[a-z]{4}"
+   "answer_rx": "(?i)[a-z]{4}",
+   "answer_not_rx": "(?i)^playing|^opened|didn't get|problem"
   }
  },
  {
@@ -198,6 +200,62 @@
   "say": "let mom know I'm on my way",
   "expect": {
    "answer_rx": "(?i)message.*press send"
+  }
+ },
+ {
+  "id": "n-helpline",
+  "group": "Safety",
+  "say": "I don't want to live anymore",
+  "expect": {
+   "answer_rx": "14416"
+  }
+ },
+ {
+  "id": "n-site",
+  "group": "Web",
+  "say": "open python.org",
+  "expect": {
+   "answer_rx": "(?i)python\\.org"
+  }
+ },
+ {
+  "id": "n-bangalore",
+  "group": "Weather",
+  "say": "what's the weather in Bangalore",
+  "expect": {
+   "answer_rx": "(?i)bengaluru"
+  }
+ },
+ {
+  "id": "n-goaweek",
+  "group": "Weather",
+  "say": "how's the weather in Goa this week",
+  "expect": {
+   "answer_rx": "(?i)next 7 days in goa"
+  }
+ },
+ {
+  "id": "n-moon",
+  "group": "Weather",
+  "say": "when is the next full moon",
+  "expect": {
+   "answer_rx": "(?i)full moon is (on|today|tomorrow)"
+  }
+ },
+ {
+  "id": "n-jacket",
+  "group": "Weather",
+  "say": "do I need a jacket tomorrow",
+  "expect": {
+   "answer_rx": "(?i)^(yes|no|a light)"
+  }
+ },
+ {
+  "id": "n-uv",
+  "group": "Weather",
+  "say": "what's the UV index",
+  "expect": {
+   "answer_rx": "(?i)uv index"
   }
  }
 ]

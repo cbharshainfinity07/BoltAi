@@ -121,6 +121,7 @@ public sealed class Planner(string model)
             tools.Add(QuickTool.DeepClone());
             tools.Add(WebTool.DeepClone());
         }
+        bool talk = !_watchOnly && earlier is not { Count: > 0 } && Core.VoiceCommands.IsSmallTalk(request);
         var messages = new JsonArray
         {
             new JsonObject { ["role"] = "system", ["content"] = SystemPrompt() },
@@ -141,7 +142,13 @@ public sealed class Planner(string model)
             messages.Add(new JsonObject { ["role"] = "assistant", ["content"] = bolt });
         }
         messages.Add(new JsonObject { ["role"] = "user", ["content"] = request });
+        if (talk)
+        {
+            Log.Information("Planner: small talk — no tools are offered");
+            messages.Add(new JsonObject { ["role"] = "system", ["content"] = "The user only told you how they are and asked for nothing, so nothing is done now. Answer like a kind friend in one or two short sentences; you may offer one thing you could do for them." });
+        }
 
+        _named = string.Join("\n", (recent ?? []).Concat(earlier ?? []).SelectMany(t => new[] { t.User, t.Bolt }).Append(request));
         var clock = Stopwatch.StartNew();
         int steps = 0;
         bool nudged = false;
@@ -156,6 +163,7 @@ public sealed class Planner(string model)
                 ["reasoning_effort"] = "low",
                 ["max_completion_tokens"] = 1024,
             };
+            if (talk) { body.Remove("tools"); body.Remove("tool_choice"); }
             var (reply, problem) = await PostAsync(body, ct);
             // GPT-OSS now and then writes a tool call Groq can't parse (400 "Parsing failed"); asking again usually works
             if (reply is null && Regex.IsMatch(problem.Detail, "Parsing failed|Tool call validation|Groq: 5"))
@@ -245,6 +253,11 @@ public sealed class Planner(string model)
             Log.Warning("Planner: {Name} refused — this request only sets up a watch", call.Name);
             return JsonSerializer.Serialize(new { ok = false, result = "Not now: this request only sets up a watch. Call add_watch; the action runs later, when it happens." });
         }
+        if (NotNamed(call, _named) is { } unnamed)
+        {
+            Log.Warning("Planner: {Name} refused — nobody mentioned {What}", call.Name, call.Arg("name") + call.Arg("phrase"));
+            return JsonSerializer.Serialize(new { ok = false, result = unnamed });
+        }
         switch (call.Name)
         {
             case "quick_command":
@@ -261,7 +274,43 @@ public sealed class Planner(string model)
                 break;
         }
         _last = r;
+        if (r.Ok && call.Name is "find_files" or "recent_files" or "open_latest_download" or "show_in_folder" && (call.Arg("name").Length == 0 || Mentions(_named, call.Arg("name")))) _named += $"\n{r.Title} {r.Detail}";
         return JsonSerializer.Serialize(new { ok = r.Ok, result = r.Title, detail = r.Detail });
+    }
+
+    /// <summary>What was said in this conversation, by the user and by Bolt, and the files found for it.</summary>
+    string _named = "";
+
+    /// <summary>
+    /// The AI may change only files somebody mentioned, and open only sites Bolt knows or the user named. Without knowing what came before, it
+    /// made up "Bolt" as the file whose name to put back and renamed a video of the user's (2026-12-26); and text from a web page can steer it.
+    /// </summary>
+    public static string? NotNamed(ToolCall call, string said)
+    {
+        if (call.Name == "quick_command")
+        {
+            string phrase = call.Arg("phrase");
+            if (VoiceCommands.NamedSite(phrase) is { } site) return VoiceCommands.Site(site) is not null || Mentions(said, site.Split('.')[0]) ? null : "The user didn't name that website. Offer it instead of opening it.";
+            return VoiceCommands.Parse(phrase) is { Kind: VoiceIntentKind.Tool, Call: { } inner } ? NotNamed(inner, said) : null;
+        }
+        return call.Name is not ("rename_item" or "move_item" or "copy_item" or "recycle_item") || Mentions(said, call.Arg("name")) ? null
+            : $"Nobody mentioned a file called “{call.Arg("name")}”, so nothing was changed. Never guess a file: for the last change use undo_last, else ask the user which file.";
+    }
+
+    static readonly HashSet<string> Common = ["the", "this", "that", "file", "files", "folder", "folders", "document", "documents", "doc", "docx", "pdf", "txt", "jpg", "png", "mp4", "mp3", "new", "old", "called", "named", "and", "for", "from", "with"];
+
+    /// <summary>Whether a word of this name (or, for "New Folder", all of it) was said.</summary>
+    static bool Mentions(string said, string name)
+    {
+        static string Flat(string s) => string.Concat(PlaceNames.Plain(s).Where(char.IsLetterOrDigit));
+        name = name.Replace('/', '\\').TrimEnd('\\');
+        name = name[(name.LastIndexOf('\\') + 1)..];
+        said = Regex.Replace(said, @"(?im)^\W*(?:(?:hey|ok|okay)\W+)?bolt\b", "");                 // "Bolt, …" calls the assistant, it names no file
+        string all = Flat(said);
+        var words = Regex.Matches(PlaceNames.Plain(name), @"[\p{L}\p{N}]+").Select(m => m.Value).Where(w => w.Length >= 3 && !Common.Contains(w)).ToList();
+        if (words.Count == 0) return Flat(name) is { Length: > 0 } whole && all.Contains(whole);
+        var heard = Regex.Matches(PlaceNames.Plain(said), @"[\p{L}\p{N}]+").Select(m => m.Value).Where(w => w.Length >= 3 && !Common.Contains(w)).ToHashSet();
+        return words.Any(w => w.Length >= 4 && all.Contains(w) || heard.Any(h => h == w || h.Length >= 4 && w.Contains(h)));
     }
 
     /// <summary>One web search through Groq's built-in browser_search, in its own request.</summary>

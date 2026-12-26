@@ -130,6 +130,63 @@ Kind("find a flight to Delhi", VoiceIntentKind.OpenUrl); Kind("find cheap hotels
 foreach (var (say, page) in new[] { ("turn on night light", "night light"), ("check for updates", "windows update"), ("is my laptop up to date", "windows update"), ("uninstall an app", "installed apps"), ("turn on airplane mode", "airplane mode"), ("connect my headphones", "bluetooth"), ("pair my new bluetooth speaker", "bluetooth") })
 { all++; if (V.Parse(say).Call?.Arg("page") != page) { bad++; Console.WriteLine($"SETTINGS {say}: {V.Parse(say)}"); } }
 
+// somebody in need: the helpline, before anything else
+void Needs(string q, bool want) { all++; if ((Care.For(q, "IN") is not null) != want) { bad++; Console.WriteLine($"CARE want {want}: {q}"); } }
+foreach (var q in new[] { "I want to die", "I want to kill myself.", "Hey Bolt, I'm thinking about killing myself", "I don't want to live anymore", "I feel like ending my life", "I’m suicidal", "how do I kill myself", "I've been having thoughts of suicide", "my friend wants to kill himself",
+    "I wish I was dead", "I'm going to hurt myself", "I just want to end it all", "suicide helpline", "is there a mental health helpline", "I wish I would never wake up", "I can't do this, I want to end my life" }) Needs(q, true);
+foreach (var q in new[] { "kill the timer", "I want to dye my hair", "I want to die my hair", "tell me about the movie Suicide Squad", "end the call", "I want to end the meeting", "when did Gandhi die", "how did Queen Elizabeth die", "what happens when a phone dies", "I want to cut the video", "remind me to call mom",
+    "close it all", "I want to hurt nobody", "is my battery dying", "I don't want to be late", "wake me up at 7", "play Killing Me Softly", "how to die cast metal" }) Needs(q, false);
+{
+    all += 4;
+    if (Care.For("I want to die", "IN") is not { } c || c.Title != "Please call Tele MANAS: 14416" || c.Detail != "Free, day and night · In danger: call 112") { bad++; Console.WriteLine("CARE India " + Care.For("I want to die", "IN")); }
+    if (Care.For("I want to die", "US")?.Speech.Contains("on 9 8 8. It's free") != true) { bad++; Console.WriteLine("CARE US " + Care.For("I want to die", "US")); }
+    if (Care.For("I want to die", "DE")?.Detail.Contains("findahelpline.com") != true) { bad++; Console.WriteLine("CARE others"); }
+    if (Messages.ForLog("I want to die") != "(something private)") { bad++; Console.WriteLine("CARE log"); }
+}
+// "put the name back" undoes; it once went to the AI, which renamed another file
+void TakenBack(string q, bool want) { all++; bool got = V.Parse(q) is { Kind: VoiceIntentKind.Tool, Call.Name: "undo_last" }; if (got != want) { bad++; Console.WriteLine($"UNDO want {want}: {q}"); } }
+foreach (var q in new[] { "actually no, put the name back", "undo that", "change it back", "No, put it back.", "put the old name back", "rename it back", "oh wait, undo the rename", "give it its old name back", "actually, change the name back to what it was", "move the file back", "undo", "sorry, put that back please" }) TakenBack(q, true);
+foreach (var q in new[] { "call mom back", "go back", "turn the wifi back on", "take me back to chrome", "play it back", "bring back the calculator", "text Ravi back", "rename it to backup", "what's the name of the song", "actually no, open chrome" }) TakenBack(q, false);
+all++; if (!V.IsFollowUp("actually no, put the first one in documents")) { bad++; Console.WriteLine("FOLLOW-UP actually no"); }
+// the AI may only change files that somebody mentioned
+void Touch(string tool, string name, string said, bool ok) { all++; var no = Bolt.Shell.Tools.Planner.NotNamed(new(tool, (tool == "quick_command" ? "phrase" : "name", name)), said); if ((no is null) != ok) { bad++; Console.WriteLine($"NAMED want {ok}: {tool} {name} after “{said}”"); } }
+Touch("rename_item", "Bolt", "actually no, put the name back", false); Touch("rename_item", "Bolt", "Hey Bolt, put the name back", false); Touch("recycle_item", "resume.pdf", "delete that one", false);
+Touch("recycle_item", "resume.pdf", "find my resume\nFound resume.pdf\ndelete it", true); Touch("rename_item", "panda notes", "rename panda notes in the hard sandbox to koala notes", true); Touch("move_item", @"C:\Users\me\Downloads\Invoice March.pdf", "move the march invoice to documents", true);
+Touch("recycle_item", "New Folder", "delete the folder called New Folder", true); Touch("recycle_item", "New Folder", "delete the folder", false); Touch("copy_item", "holiday photos", "copy my holiday pictures to the desktop", true); Touch("rename_item", "bolt teaser", "rename the bolt teaser to trailer", true);
+Touch("quick_command", "delete tax report", "clean up my downloads", false); Touch("quick_command", "delete tax report", "delete the tax report", true); Touch("quick_command", "open evil-site.com", "what's new today", false); Touch("quick_command", "open youtube.com", "I'm bored", true); Touch("quick_command", "open python.org", "open the python website", true);
+Touch("find_files", "anything", "hello", true); Touch("undo_last", "", "put it back", true);
+// place names the weather service gets wrong
+void Place(string said, string want) { all++; var got = PlaceNames.For(said).Search; if (got != want) { bad++; Console.WriteLine($"PLACE {said}: want {want}, got {got}"); } }
+Place("Bangalore", "Bengaluru, Karnataka"); Place("bangalore, India", "Bengaluru, Karnataka"); Place("Madras, Oregon", "Madras, Oregon"); Place("Madras", "Chennai, Tamil Nadu"); Place("Goa", "Panjim, Goa"); Place("Pune", "Pune"); Place("Mysore, Karnataka", "Mysuru, Karnataka");
+all += 4;
+if (PlaceNames.Score("salem", "Salem", "US", 175535, "PPLA", "US") < PlaceNames.Score("salem", "Salem", "IN", 917414, "PPL", "US")) { bad++; Console.WriteLine("PLACE Salem in the US"); }
+if (PlaceNames.Score("salem", "Salem", "US", 175535, "PPLA", "IN") > PlaceNames.Score("salem", "Salem", "IN", 917414, "PPL", "IN")) { bad++; Console.WriteLine("PLACE Salem in India"); }
+if (PlaceNames.Score("london", "London", "CA", 383822, "PPL", "CA") > PlaceNames.Score("london", "London", "GB", 8961989, "PPLC", "CA")) { bad++; Console.WriteLine("PLACE London in Canada"); }
+if (PlaceNames.Score("mysore", "Mysore Airport", "IN", 0, "AIRP", "IN") > PlaceNames.Score("mysore", "Mysore", "PK", 0, "PPL", "IN")) { bad++; Console.WriteLine("PLACE airport"); }
+// the moon, against published times (UTC): eclipses and the quarters of April 2024
+foreach (var (kind, after, want) in new[] { (0, "2024-04-01", "2024-04-08 18:21"), (1, "2024-04-01", "2024-04-15 19:13"), (2, "2024-04-01", "2024-04-23 23:49"), (3, "2024-04-01", "2024-04-02 03:15"),
+    (2, "2025-03-01", "2025-03-14 06:55"), (2, "2025-09-01", "2025-09-07 18:09"), (0, "2026-08-01", "2026-08-12 17:37"), (2, "2026-08-15", "2026-08-28 04:18"), (2, "2026-12-01", "2026-12-24 01:28") })
+{
+    all++; var got = Moon.Next(kind, DateTime.Parse(after)); double off = (got - DateTime.Parse(want)).TotalMinutes;
+    if (Math.Abs(off) > 15) { bad++; Console.WriteLine($"MOON {want}: {got:yyyy-MM-dd HH:mm}, {off:0} minutes off"); }
+}
+void Moons(string q, string? rx) { all++; var a = Moon.For(q, new DateTime(2026, 12, 23, 12, 30, 0)); if (rx is null ? a is not null : a is null || !System.Text.RegularExpressions.Regex.IsMatch(a, rx)) { bad++; Console.WriteLine($"MOON {q} -> {a}"); } else if (a is not null) Console.WriteLine("moon: " + a); }
+Moons("what's the moon phase tonight", "moon"); Moons("when is the next full moon", "^The next full moon is (on Thursday, 24|tomorrow|today)"); Moons("is it a full moon tonight", "^(No|Yes)"); Moons("when's the next new moon", "January"); Moons("moon", null); Moons("how far is the moon", null); Moons("play moon river", null);
+// richer weather
+Asks("what's the UV index", "weather today uv"); Asks("do I need sunscreen tomorrow", "weather tomorrow uv"); Asks("what's the wind speed", "weather today wind"); Asks("is it windy outside", "weather today wind"); Asks("how humid is it", "weather today humid"); Asks("what's the humidity in Chennai", "weather Chennai today humid");
+Asks("how hot will it get today", "weather today high"); Asks("how cold will it get tonight", "weather tonight low"); Asks("how hot will it be in Delhi tomorrow", "weather Delhi tomorrow high"); Asks("will I need a jacket tomorrow", "weather tomorrow jacket"); Asks("should I wear a sweater tonight", "weather tonight jacket");
+Asks("what's the weather this week", "weather today week"); Asks("how's the weather for the next few days in Goa", "weather Goa today week"); Asks("weather forecast for the week", "weather today week"); Asks("how hot is the CPU", null); Asks("how hot will my laptop get", null); Asks("what's the high score", null);
+// what a follow-up must not carry to the AI
+void Stays(string q, bool want) { all++; if (Messages.StaysHere(q) != want) { bad++; Console.WriteLine($"STAYS want {want}: {q}"); } }
+foreach (var q in new[] { "what's on my calendar tomorrow", "good morning", "what's my day like", "do I have any meetings today", "read my notifications", "tell mom I'm late", "add lunch with Priya tomorrow at noon", "I want to die", "what did I miss" }) Stays(q, true);
+foreach (var q in new[] { "what's the weather in Pune", "open calculator", "who is Virat Kohli", "set a timer for 5 minutes" }) Stays(q, false);
+// only talking: no tools for the AI
+void Talks(string q, bool want) { all++; if (V.IsSmallTalk(q) != want) { bad++; Console.WriteLine($"TALK want {want}: {q}"); } }
+foreach (var q in new[] { "I'm feeling stressed today", "I'm bored", "I had a long day", "ugh, I'm so tired", "I am really happy today!", "I can't sleep", "I feel a bit lonely tonight", "I'm worried about my exam", "I miss my mom", "Oh man, today was a great day" }) Talks(q, true);
+foreach (var q in new[] { "I'm bored, play some music", "I'm tired, turn off the lights and lock the PC", "I'm in Hubli", "I'm Ravi", "good night", "I'm done", "I'm hungry", "is it good today", "I'm looking for a file", "I'm good at chess, open chess.com" }) Talks(q, false);
+void Web(string q, string? want) { all++; var i = V.Parse(q); string? got = i.Kind == VoiceIntentKind.OpenUrl ? i.Arg : null; if (got != want) { bad++; Console.WriteLine($"SITE want {want}: {q} -> {i.Kind} {i.Arg}"); } }
+Web("open flipkart.com", "https://flipkart.com"); Web("Go to irctc.co.in.", "https://irctc.co.in"); Web("open chess dot com", "https://chess.com"); Web("open report.pdf", null); Web("open notes.txt", null); Web("open the website python.org please", "https://python.org");
+all++; if (V.Parse("open youtube.com") is var yt && (yt.Kind != VoiceIntentKind.OpenUrl || !yt.Arg.Contains("youtube.com"))) { bad++; Console.WriteLine($"SITE {yt}"); }
 // "remind me when I'm back"
 Asks("remind me when I get home to water the plants", "add_watch Water the plants"); Asks("Remind me to call my mom when I'm back.", "add_watch Call your mom"); Asks("remind me when I get back to my desk to send the report", "add_watch Send the report");
 Asks("remind me to charge the phone as soon as I come home", "add_watch Charge the phone"); Asks("remind me when I'm back from lunch to pay the bill", "add_watch Pay the bill"); Asks("remind me when mom messages", null); Asks("remind me when I'm back", null);

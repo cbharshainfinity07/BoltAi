@@ -20,7 +20,7 @@ public static class OwnAnswers
         string s = Rx(@"^\W*((hey|hi|okay|ok) )?(bolt\W+)?((please|so|and|can you tell me|could you tell me|tell me|do you know)\W+)*").Replace(raw.ToLowerInvariant().Replace('’', '\''), "");
         s = Digits(Rx(@"(?<=\d),(?=\d{2,3}\b)").Replace(s, "").TrimEnd('.', '!', '?', ' '));
         s = Rx(@"(?<!from) (please|for me|right now|now|at the moment|currently)$").Replace(s, "");
-        return Sum(s) ?? Convert(s) ?? Day(s) ?? Until(s) ?? Battery(s) ?? Space(s) ?? Chat(s);
+        return Sum(s) ?? Convert(s) ?? Day(s) ?? Until(s) ?? Moon.For(s, DateTime.Now) ?? Battery(s) ?? Space(s) ?? Chat(s);
     }
 
     /// <summary>What the user told Bolt about themselves: "what's my name", "where do I live", "what's my favourite team". It stays on this PC.</summary>

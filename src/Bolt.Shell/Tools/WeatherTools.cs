@@ -23,7 +23,14 @@ public static class WeatherTools
     static async Task<string> Get(string url)
     {
         if (Kept.TryGetValue(url, out var k) && DateTime.UtcNow - k.At < TimeSpan.FromMinutes(10)) return k.Text;
-        string text = await Http.GetStringAsync(url);
+        string text;
+        try { text = await Http.GetStringAsync(url); }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
+        {
+            Log.Information("Weather service: {Err}, asking once more", ex.Message);
+            await Task.Delay(300);
+            text = await Http.GetStringAsync(url);
+        }
         if (Kept.Count > 30) Kept.Clear();
         Kept[url] = (DateTime.UtcNow, text);
         return text;
@@ -96,7 +103,7 @@ public static class WeatherTools
                 bool metric = RegionInfo.CurrentRegion.IsMetric;
                 string url = $"https://api.open-meteo.com/v1/forecast?latitude={lat.ToString(CultureInfo.InvariantCulture)}&longitude={lon.ToString(CultureInfo.InvariantCulture)}" +
                     "&current=temperature_2m,apparent_temperature,relative_humidity_2m,wind_speed_10m,weather_code" +
-                    "&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max,weather_code,sunrise,sunset&hourly=temperature_2m,precipitation_probability,weather_code&forecast_days=8&timezone=auto" +
+                    "&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max,weather_code,sunrise,sunset,uv_index_max,wind_speed_10m_max,apparent_temperature_min&hourly=temperature_2m,precipitation_probability,weather_code&forecast_days=8&timezone=auto" +
                     (metric ? "" : "&temperature_unit=fahrenheit&wind_speed_unit=mph");
                 var j = JsonNode.Parse(await Get(url));
                 string t = metric ? "°C" : "°F", w = metric ? "km/h" : "mph";
@@ -147,6 +154,44 @@ public static class WeatherTools
                         rain = Math.Max(rain, sunday);
                         if (both) return $"{(rain >= 55 ? yes : rain >= 25 ? maybe : no)}: {saturday}% chance of rain on Saturday and {sunday}% on Sunday in {where}";
                         return $"{(rain >= 55 ? yes : rain >= 25 ? maybe : no)}: {rain}% chance of rain in {where} {when}";
+                    }
+                    if (ask == "humid")
+                    {
+                        int wet = R(cur?["relative_humidity_2m"]);
+                        return $"It's {(wet >= 75 ? "humid" : wet >= 40 ? "not too humid" : "dry")} in {where} now, at {wet}%";
+                    }
+                    if (ask == "wind")
+                    {
+                        int blows = R(d == 0 ? cur?["wind_speed_10m"] : day?["wind_speed_10m_max"]?[d]), most = R(day?["wind_speed_10m_max"]?[d]);
+                        double kmh = metric ? blows : blows * 1.609;
+                        string how = kmh < 12 ? "calm" : kmh < 29 ? "a bit windy" : kmh < 50 ? "windy" : "very windy";
+                        return d == 0 ? $"It's {how} in {where}: {blows} {w} now, up to {Math.Max(blows, most)} today" : $"It will be {how} in {where} {date}, with up to {blows} {w}";
+                    }
+                    if (ask == "uv")
+                    {
+                        int uv = R(day?["uv_index_max"]?[d]);
+                        string word = uv < 3 ? "low, no sunscreen needed" : uv < 6 ? "moderate, sunscreen helps" : uv < 8 ? "high, wear sunscreen" : uv < 11 ? "very high, wear sunscreen and stay in the shade at noon" : "extreme, stay out of the sun at noon";
+                        return $"The UV index in {where} goes up to {uv} {date}: {word}";
+                    }
+                    if (ask is "high" or "low")
+                    {
+                        int top = part.Length > 0 ? Hi() : R(day?["temperature_2m_max"]?[d]), bottom = part.Length > 0 ? Lo() : R(day?["temperature_2m_min"]?[d]);
+                        return ask == "high" ? $"It gets up to {top} {t} in {where} {when}" : $"It goes down to {bottom} {t} in {where} {when}";
+                    }
+                    if (ask == "jacket")
+                    {
+                        int low = part.Length > 0 ? Lo() : R(day?["temperature_2m_min"]?[d]);
+                        double c0 = metric ? low : (low - 32) / 1.8;
+                        return $"{(c0 < 15 ? "Yes, take one" : c0 < 20 ? "A light one could help" : "No, you won't need one")}: it goes down to {low} {t} in {where} {when}{(rain >= 55 ? $", and rain is likely ({rain}%)" : "")}";
+                    }
+                    if (ask == "week")
+                    {
+                        int low = Enumerable.Range(0, 7).Min(i => R(day?["temperature_2m_min"]?[i])), top = Enumerable.Range(0, 7).Max(i => R(day?["temperature_2m_max"]?[i]));
+                        string sky = Enumerable.Range(0, 7).GroupBy(i => Sky(R(day?["weather_code"]?[i]))).OrderByDescending(g => g.Count()).First().Key;
+                        var wetDays = Enumerable.Range(0, 7).Where(i => R(day?["precipitation_probability_max"]?[i]) >= 50).Select(i => i == 0 ? "today" : i == 1 ? "tomorrow" : first.AddDays(i).ToString("dddd", CultureInfo.InvariantCulture)).ToList();
+                        string rains = wetDays.Count switch { 0 => "no rain expected", 7 => "rain likely every day", 1 => $"rain likely {(wetDays[0][0] is 't' ? "" : "on ")}{wetDays[0]}", _ => $"rain likely {string.Join(", ", wetDays.SkipLast(1))} and {wetDays[^1]}" };
+                        if ((metric ? low : (low - 32) / 1.8) < 1) rains = rains.Replace("rain", "rain or snow");
+                        return $"The next 7 days in {where}: {low} to {top} {t}, mostly {sky}, {rains}";
                     }
                     if (asked.Contains("weekend")) return $"{where}: {forecast[..forecast.LastIndexOf(", sunrise")]}";
                     if (part.Length > 0) return $"{where} {whenPart}: {Sky(R(j?["hourly"]?["weather_code"]?[hours[hours.Count / 2]]))}, {Lo()} to {Hi()} {t}, {Wet()}% chance of rain";
@@ -200,16 +245,20 @@ public static class WeatherTools
         /// <summary>"Mysuru, Karnataka" → the best match, preferring one whose state or country has the extra words.</summary>
         internal static async Task<(string Name, double Lat, double Lon, string Zone)?> Find(string place)
         {
-            var parts = place.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
-            string name = parts[0], hint = string.Join(" ", parts.Skip(1)).ToLowerInvariant();
-            var j = JsonNode.Parse(await Get(
-                $"https://geocoding-api.open-meteo.com/v1/search?name={Uri.EscapeDataString(name)}&count=10&language=en&format=json"));
-            if (j?["results"] is not JsonArray { Count: > 0 } list) return null;
+            var (search, say) = PlaceNames.For(place);
+            var parts = search.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
+            string name = parts[0], hint = string.Join(" ", parts.Skip(1)).ToLowerInvariant(), home = RegionInfo.CurrentRegion.TwoLetterISORegionName;
+            // everywhere, and in the user's own country, which a common name can push out of the first ten
+            string url = $"https://geocoding-api.open-meteo.com/v1/search?name={Uri.EscapeDataString(name)}&count=10&language=en&format=json";
+            var found = await Task.WhenAll(Get(url), Get($"{url}&countryCode={home}"));
+            var list = found.SelectMany(t => JsonNode.Parse(t)?["results"] as JsonArray ?? []).ToList();
+            if (list.Count == 0) return null;
             var best = list.OrderByDescending(r =>
                     hint.Length > 0 && $"{r?["admin1"]} {r?["country"]}".ToLowerInvariant().Contains(hint) ? 1 : 0)
-                .ThenByDescending(r => r?["population"]?.GetValue<double>() ?? 0)
+                .ThenByDescending(r => PlaceNames.Score(name, r?["name"]?.ToString() ?? "", r?["country_code"]?.ToString() ?? "", r?["population"]?.GetValue<double>() ?? 0, r?["feature_code"]?.ToString() ?? "", home))
                 .First();
             string label = string.Join(", ", new[] { best?["name"]?.ToString(), best?["admin1"]?.ToString() }.Where(s => !string.IsNullOrEmpty(s)).Distinct());
+            if (say.Length > 0) label = say;
             return (label, best!["latitude"]!.GetValue<double>(), best["longitude"]!.GetValue<double>(), best["timezone"]?.ToString() ?? "");
         }
 

@@ -18,8 +18,18 @@ public static class Messages
     static readonly Regex PrivateKey = new(@"\b(numbers?|phone|mobile|e-?mails?|mail id)$", RegexOptions.IgnoreCase);
     public static bool IsPrivate(Memory.Fact f) => PrivateKey.IsMatch(f.Key) || Phone(f.Value) is not null || f.Value.Contains('@');
 
+    static readonly Regex KeepOut = new(@"\b(whats ?app|text|sms|messages?|e-?mails?|number|call|note|notes|type|write|remember|forget|password|clipboard|copied|copy" +
+        @"|calendar|schedule|agenda|meetings?|appointments?|events?|notifications?|alerts?)\b", RegexOptions.IgnoreCase);
+
+    /// <summary>
+    /// The AI gets the last requests and answers with a follow-up. These it never sees: messages, notes, the clipboard, and what Bolt read out
+    /// from the calendar or notifications ("good morning" does so too).
+    /// </summary>
+    public static bool StaysHere(string said) => KeepOut.IsMatch(said) || Care.Needed(said)
+        || OwnRequests.For(said, DateTime.Now)?.Name is "calendar" or "my_day" or "read_notifications" or "read_notes" or "read_clipboard" or "add_event" or "write_message" or "call_number" or "save_contact";
+
     /// <summary>What the log may keep: never the words of a message, or a number.</summary>
-    public static string ForLog(string heard) => !Show && (Save(heard) ?? Write(heard) ?? Call(heard)) is { } c ? $"({c.Name}, {heard.Length} characters)" : heard;
+    public static string ForLog(string heard) => Care.Needed(heard) ? "(something private)" : !Show && (Save(heard) ?? Write(heard) ?? Call(heard)) is { } c ? $"({c.Name}, {heard.Length} characters)" : heard;
     public static bool IsPersonal(ToolCall c) => !Show && c.Name is ("write_message" or "save_contact" or "call_number");
     /// <summary>"Mom's number is 98450 12345" → "Mom's number is …".</summary>
     public static string Masked(string said) => Show ? said : Regex.Replace(said, @"\+?\d[\d ]{6,}\d|\S+@\S+", "…");

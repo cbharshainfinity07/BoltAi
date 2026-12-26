@@ -270,7 +270,6 @@ public sealed partial class IslandWindow
     // The last few finished requests, for "and tomorrow?" or "close it" said soon after. Kept in memory only, for three minutes, and
     // only sent along when the new request sounds like a follow-up. Notes, typed text and things to remember are never kept here.
     readonly List<(DateTime At, string User, string Bolt)> _recent = [];
-    static readonly Regex KeepOut = new(@"\b(whats ?app|text|sms|messages?|e-?mails?|number|call|note|notes|type|write|remember|forget|password|clipboard|copied|copy)\b", RegexOptions.IgnoreCase);
     string _said = "";    // the whole answer, for _recent
 
     List<(string User, string Bolt)> Recent()
@@ -283,7 +282,7 @@ public sealed partial class IslandWindow
     {
         var turns = _talk.Count > 0 ? [.. _talk] : new List<(string User, string Bolt)> { (_heard, _said.Length > 0 ? _said : $"{title}. {detail}".Trim()) };
         foreach (var (user, bolt) in turns)
-            if (user.Length > 0 && !KeepOut.IsMatch(user) && !Private.IsMatch(user)) _recent.Add((DateTime.UtcNow, user, Clip(bolt, 300)));
+            if (user.Length > 0 && !Private.IsMatch(user) && !Messages.StaysHere(user)) _recent.Add((DateTime.UtcNow, user, Clip(bolt, 300)));
         while (_recent.Count > 3) _recent.RemoveAt(0);
         if (turns.Any(t => Regex.IsMatch(t.User, @"\bforget\b", RegexOptions.IgnoreCase))) _recent.Clear();   // "forget everything" means this too
         _said = "";
@@ -317,6 +316,13 @@ public sealed partial class IslandWindow
         if (!_ai) return;
         Log.Information("Voice: heard {Text} (speech to text {Ms} ms)", _message is null || Messages.Show ? Messages.ForLog(text) : $"(a message, {text.Length} characters)", ms);
         bool locked = !_devSession && _phone is null && LockedPc.Now;       // whoever is asking may be anybody
+        if (Care.For(text) is { } care)                  // before everything else, whatever was going on
+        {
+            if (_ask is not null) Answer("no");
+            _followUp = false; _remindAbout = null; _whichTimer = null; _message = null;
+            Reply(care.Title, care.Detail, care.Speech);
+            return;
+        }
         if (_ask is not null && locked && !_askCountdown)
         {
             Log.Information("Voice: the PC is locked, so this answer doesn't count");
