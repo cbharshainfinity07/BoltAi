@@ -187,7 +187,7 @@ def listener():
     B.send = lambda **m: got.update(m) if m.get("t") == "heard" else None
     ag = B.Agent.__new__(B.Agent)
     ag.whisper = hearing.load(AGENT / "models" / "whisper-small.en", os.cpu_count() or 4)
-    ag.vad, ag.lock, ag._rest = get_vad_model(), threading.Lock(), lambda: None
+    ag.vad, ag.lock, ag.words, ag._rest = get_vad_model(), threading.Lock(), threading.Lock(), lambda: None
     if os.environ.get("PARAKEET", "1") == "1" and (AGENT / "models" / "parakeet").exists():          # as on a PC with 12 GB or more
         ag.load_parakeet()
         import platform
