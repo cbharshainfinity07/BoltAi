@@ -21,16 +21,20 @@ on:
       head:
         description: Test another second ear, a file in this repository or "release:tag file"
         default: ""
+      marks:
+        description: Other limits for waking, as "YES ASK TOGETHER NOTICE" (wake_check.py)
+        default: ""
 
 permissions:
   contents: read
   actions: read
 
 concurrency:
-  group: hard-${{ github.ref }}-${{ inputs.taught }}-${{ inputs.small }}-${{ inputs.head }}-${{ inputs.hush }}
+  group: hard-${{ github.ref }}-${{ inputs.taught }}-${{ inputs.small }}-${{ inputs.head }}-${{ inputs.marks }}-${{ inputs.hush }}
   cancel-in-progress: true
 
 env:
+  MARKS: ${{ inputs.marks }}
   PARAKEET: ${{ inputs.small && '0' || '1' }}
   EVERY: ${{ inputs.small && '3' || '1' }}
 

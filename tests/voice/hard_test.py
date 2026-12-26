@@ -63,6 +63,9 @@ class Listener:
         from ear import Ear
         from wake_check import WakeCheck, Waker
         self.checker = WakeCheck.load(AGENT / "models", threads)
+        if m := os.environ.get("MARKS"):                                     # other limits, to choose them for a new ear: "YES ASK TOGETHER NOTICE"
+            Waker.YES, Waker.ASK, Waker.TOGETHER, Waker.NOTICE = map(float, m.split())
+            Waker.TOGETHER_NORMAL, Waker.TOGETHER_QUIET = Waker.TOGETHER + 2, Waker.TOGETHER + 3
         self.waker = Waker(Ear(self.checker.w, AGENT / "models" / "hey_bolt_ear.onnx"), every=int(os.environ.get("EVERY", "1")))
 
     def feed(self, top, get):
