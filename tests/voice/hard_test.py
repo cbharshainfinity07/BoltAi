@@ -2,6 +2,7 @@ r"""The hard voice test: hundreds of voices in bad conditions, and hours of real
 
     python -I tests/voice/hard_test.py wake <condition> <out> [voices]      does it wake, and does it hear right?
     python -I tests/voice/hard_test.py talk <LibriSpeech .tar.gz> <out>     how often does ordinary talk wake it?
+    python -I tests/voice/hard_test.py people <folder> <out> <part> <of>    does it wake for real people? (people-test.yml)
     python -I tests/voice/hard_test.py report <folder with every out>
 
 .github/workflows/hard-tests.yml runs it on GitHub's free PCs. The sound goes through Bolt's own
@@ -132,7 +133,7 @@ def background(kind, size, g, voices):
 
 
 def make(voices, cond, text, speaker, seed):
-    _, speed, loud, x = CONDITIONS[cond]
+    _, speed, _, x = CONDITIONS[cond]
     g = np.random.default_rng(seed)
     speed *= g.uniform(0.9, 1.1)
     wake = "[[ h\u02c8e\u026a b\u02c8\u0254\u02d0t ]]" if x.get("soft") else "Hey Bolt!"
@@ -141,7 +142,12 @@ def make(voices, cond, text, speaker, seed):
     else:
         pitch = x.get("pitch", 1.0)
         speech = np.concatenate([voices.say(wake, speaker, speed, pitch), np.zeros(int(g.uniform(0.15, 0.6) * SR)), voices.say(text + ".", speaker, speed, pitch)])
-    a = np.concatenate([np.zeros(int(1.5 * SR)), speech, np.zeros(int(2.5 * SR))])
+    return place(np.concatenate([np.zeros(int(1.5 * SR)), speech, np.zeros(int(2.5 * SR))]), cond, g, voices)
+
+
+def place(a, cond, g, voices):
+    """The sound a as it is heard in that room."""
+    _, _, loud, x = CONDITIONS[cond]
     if x.get("echo"):
         rt, t = g.uniform(0.3, 0.7), np.arange(int(0.7 * SR)) / SR
         tail = g.normal(0, 1, len(t)) * 10 ** (-3 * t / rt)
@@ -253,6 +259,59 @@ def test_wake(cond, out, count=150):
     (out / f"wake-{cond}.json").write_text(json.dumps(rows), encoding="utf-8")
 
 
+PEOPLE_ROOMS = ["normal", "quiet", "far", "music", "noise", "people", "badmic", "worst"]
+
+
+def _people(args):
+    """One process: some of the calls of real people, in every room. Only waking is measured."""
+    import soundfile
+    calls, todo = args
+    oww, lis, rows = wake_model(models()), Listener(1), []
+    voices = functools.cache(Voices)
+    for i, cond in todo:
+        f = Path("clips") / f"real-{cond}-{i:03d}.flac"
+        if f.exists():
+            a = soundfile.read(f, dtype="int16")[0]
+        else:
+            g = np.random.default_rng(50000 + i)
+            parts = [np.zeros(int(1.5 * SR)), calls[i][1] / 32768]
+            if i % 2:                                                         # half of them go on talking, the others wait for the island
+                parts += [np.zeros(int(g.uniform(0.15, 0.6) * SR)), 0.3 * voices().say(SAY[i % len(SAY)] + ".", g.integers(SPEAKERS))]
+            a = place(np.concatenate([*parts, np.zeros(SR)]), cond, g, voices())
+            f.parent.mkdir(exist_ok=True)
+            soundfile.write(f, a, SR)
+        fr, tops, events = frames(a), [], []
+        oww.reset()
+        lis.waker.reset()
+        for k, x in enumerate(fr):
+            tops.append(float(max(oww.predict(x).values())))
+            if e := lis.feed(tops[-1], lambda n: fr[max(0, k + 1 - n): k + 1]):
+                events.append(e | {"at": k})
+        rows.append({"i": i, "who": calls[i][0], "cond": cond, "top": round(max(tops), 4), "events": events, "woke": any(e["ok"] for e in events)})
+    return rows
+
+
+def test_people(folder, out, part=0, of=1):
+    """people.flac: real people saying "Hey Bolt", one after the other; people.json: [whose voice, length] of each. Nobody in it was ever used
+    for teaching. "reader": put together from their own "hey" and "bolt" (Common Voice, LibriSpeech); "borrowed": a computer's "Hey Bolt" in a
+    LibriSpeech reader's voice. Computer voices alone made Bolt's waking look better than it was (docs/DEVLOG.md, 2026-12-26)."""
+    import soundfile
+    out.mkdir(parents=True, exist_ok=True)
+    a, sr = soundfile.read(folder / "people.flac", dtype="int16")
+    assert sr == SR
+    calls, at = [], 0
+    for who, n in json.loads((folder / "people.json").read_text(encoding="utf-8")):
+        calls.append((who, a[at:at + n]))
+        at += n
+    todo, n, t0 = [(i, c) for i in range(part, len(calls), of) for c in PEOPLE_ROOMS], os.cpu_count() or 4, time.time()
+    with ProcessPoolExecutor(n) as ex:
+        rows = [r for rs in ex.map(_people, [(calls, todo[k::n]) for k in range(n)]) for r in rs]
+    (out / f"people-{part}.json").write_text(json.dumps(rows), encoding="utf-8")
+    print(f"{len(rows)} calls in {time.time() - t0:.0f}s")
+    for who in dict.fromkeys(r["who"] for r in rows):
+        print(who, "|", " | ".join(f"{c} {np.mean([r['woke'] for r in rows if (r['who'], r['cond']) == (who, c)]):.0%}" for c in PEOPLE_ROOMS))
+
+
 def _talk(args):
     """One process: a list of real recordings, end to end. Returns every moment the first listener fired, with its strict check score."""
     import soundfile
@@ -353,6 +412,8 @@ if __name__ == "__main__":
     what, args = sys.argv[1], sys.argv[2:]
     if what == "wake":
         test_wake(args[0], Path(args[1]).resolve(), *map(int, args[2:3]))
+    elif what == "people":
+        test_people(Path(args[0]).resolve(), Path(args[1]).resolve(), *map(int, args[2:4]))
     elif what == "talk":
         test_talk(Path(args[0]).resolve(), Path(args[1]).resolve())
     else:
