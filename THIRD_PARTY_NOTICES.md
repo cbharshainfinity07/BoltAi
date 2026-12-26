@@ -14,7 +14,7 @@ Check this list before adding anything new.
 |---|---|---|---|
 | Kokoro-82M v1.0 (int8 ONNX) and its voices | natural spoken replies | Apache-2.0 | hexgrad/Kokoro-82M, onnx-community/Kokoro-82M-v1.0-ONNX |
 | g2p_en checkpoint20 (weights only) | guessing how names are pronounced | Apache-2.0 | Kyubyong/g2p (Kyubyong Park, Jongseok Kim) |
-| Whisper small.en (faster-whisper conversion) | speech to text | MIT | openai/whisper, Systran/faster-whisper-small.en |
+| Whisper small.en (changed: taught to follow one voice in noise and crowds, then made smaller; `bolt-speech-1`) | speech to text | MIT, like Whisper | openai/whisper-small.en; taught with a Piper voice (`en_US-libritts_r-medium`, trained on LibriTTS-R, CC BY 4.0) and LibriSpeech readings (CC BY 4.0) |
 | Whisper base (faster-whisper conversion) | hearing "Hey Bolt" through noise, and the strict last check on it | MIT | openai/whisper, Systran/faster-whisper-base |
 | Parakeet TDT 0.6B v2 (int8 ONNX conversion, unmodified) | a second speech to text opinion, on PCs with 12 GB of memory or more | CC BY 4.0 | NVIDIA, nvidia/parakeet-tdt-0.6b-v2; istupakov/parakeet-tdt-0.6b-v2-onnx |
 | Hush (`agent/models/hush.onnx`, included with Bolt; changed: made into one ONNX file by `training/hush/export.py`) | taking other voices and noise out in a loud room | Apache-2.0, `agent/models/hush-LICENSE.txt` | weya-ai/hush, pulp-vision/Hush; built on DeepFilterNet (Hendrik Schröter and others, MIT/Apache-2.0) |

@@ -4,7 +4,7 @@ r"""One-time model download for Bolt Voice (run once; everything afterwards work
   python\python setup_models.py --only-parakeet      (what Bolt's installer runs on a PC with enough memory)
 
 Downloads into agent/models:
-  whisper-small.en/      faster-whisper speech-to-text (~485 MB)
+  whisper-small.en/      speech-to-text: Whisper small.en, taught by Bolt to follow one voice in noise and crowds (~250 MB)
   whisper-base/          hears "Hey Bolt" through noise, and checks it (~145 MB)
   parakeet/              NVIDIA Parakeet TDT 0.6B v2, int8 ONNX (~650 MB): a second speech-to-text opinion. Only
                          downloaded on PCs with 12 GB of memory or more ("--parakeet" gets it anyway)
@@ -15,7 +15,7 @@ Downloads into agent/models:
                          + g2p_en's pronunciation guesser for names (~3 MB). Without it Bolt
                          speaks with a voice built into Windows.
 """
-import os, sys, urllib.request
+import hashlib, os, shutil, sys, urllib.request, zipfile
 from pathlib import Path
 
 M = Path(__file__).resolve().parent / "models"
@@ -25,9 +25,25 @@ def whisper_base():
     from huggingface_hub import snapshot_download
     snapshot_download("Systran/faster-whisper-base", local_dir=M / "whisper-base")
 
+SPEECH = "bolt-speech-1"
+SPEECH_SHA = "12c6bcc76b8fec0b689f622aaedb7341375311000dfa0f8405634b833c0fc77f"
+
 def whisper():
-    from huggingface_hub import snapshot_download
-    snapshot_download("Systran/faster-whisper-small.en", local_dir=M / "whisper-small.en")
+    d, new = M / "whisper-small.en", M / "speech-new"
+    if (d / "bolt-speech.txt").exists() and (d / "bolt-speech.txt").read_text().strip() == SPEECH:
+        return
+    z = M / f"{SPEECH}.zip"
+    urllib.request.urlretrieve(f"https://github.com/cbharshainfinity07/BoltAi/releases/download/speech-1/{SPEECH}.zip", z)
+    with open(z, "rb") as f:
+        if hashlib.file_digest(f, "sha256").hexdigest() != SPEECH_SHA:
+            sys.exit("The speech model that arrived isn't the right one. Try again.")
+    shutil.rmtree(new, ignore_errors=True)
+    with zipfile.ZipFile(z) as f:
+        f.extractall(new)
+    (new / "whisper-small.en" / "bolt-speech.txt").write_text(SPEECH + "\n")
+    shutil.rmtree(d, ignore_errors=True)
+    os.replace(new / "whisper-small.en", d)
+    new.rmdir(); z.unlink()
 
 def parakeet():
     sys.path.insert(0, str(M.parent))
@@ -63,7 +79,7 @@ def minilm():
     for f in ("onnx/model.onnx", "tokenizer.json"):
         hf_hub_download("sentence-transformers/all-MiniLM-L6-v2", f, local_dir=M / "minilm")
 
-ALL = (("Sentence model (all-MiniLM-L6-v2)", minilm), ("openWakeWord features", oww), ("Kokoro natural voices", kokoro), ("Whisper base", whisper_base), ("Whisper small.en", whisper), ("Parakeet (second speech model)", parakeet))
+ALL = (("Sentence model (all-MiniLM-L6-v2)", minilm), ("openWakeWord features", oww), ("Kokoro natural voices", kokoro), ("Whisper base", whisper_base), ("speech to text (Whisper small.en, taught by Bolt)", whisper), ("Parakeet (second speech model)", parakeet))
 for name, fn in ALL[-1:] if "--only-parakeet" in sys.argv else ALL:
     print("Downloading", name, "...", flush=True)
     fn()

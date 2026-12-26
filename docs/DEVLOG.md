@@ -1152,3 +1152,5 @@ something to hear, so a silent room hid it, and the tests looked at speed and me
 
 The full exam with these limits (run 51574251786): 1,699 of 1,800 woke, as worked out beforehand; woke and heard right 1,553 (86.3%): 1,331 of 1,350 in the nine
 easier conditions, 222 of 450 with loud noise or other people talking.
+
+**The taught speech model is out** (2026-12-26, the owner said yes). It is a release of its own, `speech-1` (`bolt-speech-1.zip`, 204 MB), and `agent/setup_models.py` fetches it instead of the original Whisper small.en, checked by its SHA-256. An older `whisper-small.en` folder is replaced. The file has the MIT licence, what it was taught with (a Piper voice and LibriSpeech, both CC BY 4.0) and no recordings of the owner. Bolt's download is about 235 MB smaller for it.
