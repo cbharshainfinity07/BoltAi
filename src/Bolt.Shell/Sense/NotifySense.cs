@@ -26,7 +26,14 @@ public sealed class NotifySense : ISenseSource
     /// <summary>Every notification Bolt reads, also during Do Not Disturb (Bolt Watch matches on it).</summary>
     public static event Action<NotifyItem>? Arrived;
     /// <summary>Why notifications aren't showing, if they aren't (shown in Settings).</summary>
-    public static string Status { get; private set; } = "Not started";
+    static string _status = "Not started";
+    /// <summary>"On", or why not. While Bolt listens, Windows' own switch is read each time: the user can turn it on or off at any moment.</summary>
+    public static string Status
+    {
+        get => _status != "On" ? _status : WindowsNotificationsOff()
+            ? "Listening, but notifications are turned off in Windows (Settings › System › Notifications), so apps send none" : "On";
+        private set => _status = value;
+    }
 
     static readonly object Gate = new();
     static readonly List<NotifyItem> _history = new();
@@ -82,9 +89,7 @@ public sealed class NotifySense : ISenseSource
             catch (Exception ex) { Log.Information("Notifications: couldn't read the notification centre: {Msg}", ex.Message); }
             _listener.NotificationChanged += OnChanged;
             _hooked = true;
-            Status = WindowsNotificationsOff()
-                ? "Listening, but notifications are turned off in Windows (Settings › System › Notifications), so apps send none"
-                : "On";
+            Status = "On";
             Log.Information("Notifications: listening (event-driven){Off}", Status == "On" ? "" : "; Windows notifications are turned off");
         }
         catch (Exception ex)

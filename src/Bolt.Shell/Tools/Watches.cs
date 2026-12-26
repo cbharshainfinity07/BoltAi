@@ -24,7 +24,8 @@ public sealed record Watch(
     string Id, string Spoken, string When,
     string App = "", string From = "", string Contains = "", int Percent = 0, string Folder = "", string Kind = "", string At = "",
     string Say = "", string Do = "", string FileAction = "", string To = "",
-    bool Repeat = false, bool Approved = false, DateTime Created = default, DateTime? LastFired = null, int Fired = 0)
+    bool Repeat = false, bool Approved = false, DateTime Created = default, DateTime? LastFired = null, int Fired = 0,
+    string On = "")      // time: "2026-12-28" = that day; "mon,thu" = on those days; empty = the next time the clock shows At
 {
     /// <summary>"Priya on WhatsApp", "battery at 20%": short, for lists and the island.</summary>
     public string Short => When switch
@@ -38,7 +39,7 @@ public sealed record Watch(
         "app_open" => $"{App} opening",
         "app_close" => $"{App} closing",
         "new_file" => $"new {(Kind.Length > 0 ? Kind + " " : "")}files in {Watches.FolderLabel(Folder)}",
-        "time" => $"{Watches.SayTime(At)}{(Repeat ? " every day" : "")}",
+        "time" => $"{Watches.SayTime(At)}{Watches.SayDay(On, Repeat, DateTime.Now)}",
         "online" => "the internet coming back",
         "offline" => "the internet going down",
         _ => When,
@@ -350,15 +351,50 @@ public static class Watches
         _timeTimer?.Stop();
         var now = DateTime.Now;
         foreach (var w in All().Where(w => w.When == "time"))
-            if (NextTime(w) is { } at && at <= now.AddSeconds(1)) Fire(w, $"It's {SayTime(w.At)}");
+            if (NextTime(w) is { } at && at <= now.AddSeconds(1))
+                Fire(w, now - at > TimeSpan.FromMinutes(10) ? $"This was for {SayTime(w.At)}{(at.Date == now.Date ? "" : $" on {at:dddd d MMMM}")}, but the PC was off or asleep" : $"It's {SayTime(w.At)}");
         Rearm();
     }
 
+    public static DateTime? Day(string on) =>
+        DateTime.TryParseExact(on, "yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out var d) ? d : null;
+
+    /// <summary>"mon,thu" → Monday and Thursday.</summary>
+    public static HashSet<DayOfWeek> Days(string on) =>
+        Day(on) is not null ? [] : [.. Enum.GetValues<DayOfWeek>().Where(d => Regex.IsMatch(on, $@"\b{d.ToString()[..3]}", RegexOptions.IgnoreCase))];
+
+    /// <summary>" tomorrow", " on Friday", " on Friday 8 January", " every Monday and Thursday"; empty when it's simply the next time.</summary>
+    public static string SayDay(string on, bool repeat, DateTime now)
+    {
+        if (Day(on) is { } d)
+        {
+            int ahead = (d - now.Date).Days;
+            return ahead switch { 0 => " today", 1 => " tomorrow", > 1 and < 7 => $" on {d:dddd}", _ => $" on {d:dddd d MMMM}{(d.Year == now.Year || ahead is > 0 and < 60 ? "" : $" {d.Year}")}" };
+        }
+        var days = Days(on);
+        if (days.Count is 0 or 7) return repeat ? " every day" : "";
+        bool weekend = days.Contains(DayOfWeek.Saturday) && days.Contains(DayOfWeek.Sunday);
+        if (days.Count == 5 && !days.Contains(DayOfWeek.Saturday) && !days.Contains(DayOfWeek.Sunday)) return " on weekdays";
+        if (days.Count == 2 && weekend) return " on weekends";
+        var names = days.OrderBy(x => ((int)x + 6) % 7).Select(x => x.ToString()).ToList();
+        return " every " + (names.Count == 1 ? names[0] : string.Join(", ", names.SkipLast(1)) + " and " + names[^1]);
+    }
+
     /// <summary>When a time watch is next due: today at At, or tomorrow if that's gone (or it fired today already).</summary>
-    static DateTime? NextTime(Watch w)
+    public static DateTime? NextTime(Watch w)
     {
         if (!TimeSpan.TryParse(w.At, out var t) || t < TimeSpan.Zero || t >= TimeSpan.FromDays(1)) return null;
+        if (Day(w.On) is { } day) return day + t;
         var today = DateTime.Today + t;
+        if (Days(w.On) is { Count: > 0 } days)
+        {
+            for (int i = 0; i <= 7; i++)
+            {
+                var at = today.AddDays(i);
+                if (days.Contains(at.DayOfWeek) && at >= w.Created.AddSeconds(-30) && !(i == 0 && w.LastFired?.Date == DateTime.Today)) return at;
+            }
+            return null;
+        }
         bool firedToday = w.LastFired is { } f && f.Date == DateTime.Today && f.TimeOfDay >= t - TimeSpan.FromMinutes(1);
         if (firedToday) return today.AddDays(1);
         if (today < w.Created.AddSeconds(-30)) return today.AddDays(1);   // made after that time today: tomorrow

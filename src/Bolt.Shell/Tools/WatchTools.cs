@@ -32,6 +32,7 @@ public static class WatchTools
             new("folder", "new_file: the folder (\"downloads\", \"desktop\", or a full path); default Downloads"),
             new("kind", "download / new_file: pdf, image, video, music, document, zip, installer, or an extension"),
             new("at", "time: 24-hour HH:mm in the user's local time (\"17:30\"); for \"in 20 minutes\" work it out from the current time"),
+            new("on", "time: the day as yyyy-MM-dd, unless it is simply the next time the clock shows \"at\"; for weekly ones the days (\"mon,thu\") with repeat true"),
             new("say", "What to tell the user when it happens, if not just the event (\"Time to leave for the gym\")"),
             new("do", "A command to run when it happens, written as the user would say it (\"turn on do not disturb and close chrome\"); empty to only tell"),
             new("file_action", "download / new_file only: move, copy or open the new file", Choices: ["move", "copy", "open"]),
@@ -78,8 +79,10 @@ public static class WatchTools
                    at = c.Arg("at"), say = c.Arg("say"), doIt = c.Arg("do"), fa = c.Arg("file_action").ToLowerInvariant(), to = c.Arg("to");
             int.TryParse(Regex.Match(c.Arg("percent"), @"\d+").Value, out int pct);
             bool repeat = c.Arg("repeat").Equals("true", StringComparison.OrdinalIgnoreCase);
+            string on = when == "time" ? c.Arg("on").Trim().ToLowerInvariant() : "";
+            if (Watches.Day(on) is null && Watches.Days(on).Count == 0) on = "";
 
-            if (Memory.Secret.IsMatch($"{say} {doIt} {contains}")) { problem = ToolResult.Fail("I won't watch for or type passwords, PINs or card details"); return null; }
+            if (Memory.Secret.IsMatch($"{say} {doIt} {contains}") && !(when == "time" && doIt.Length == 0 && !say.Any(char.IsDigit)))      // "remind me to change my password" is fine { problem = ToolResult.Fail("I won't watch for or type passwords, PINs or card details"); return null; }
             if (doIt.Length > 300 || say.Length > 200) { problem = ToolResult.Fail("That's too long", "Keep it to one short sentence"); return null; }
             if (Regex.IsMatch(doIt, @"\b(watch|tell me when|whenever|remind me)\b", RegexOptions.IgnoreCase)) { problem = ToolResult.Fail("A watch can't make another watch"); return null; }
             switch (when)
@@ -100,6 +103,8 @@ public static class WatchTools
                     problem = ToolResult.Fail($"I can't find the {folder} folder"); return null;
                 case "time" when !TimeSpan.TryParse(at, out var t) || t < TimeSpan.Zero || t >= TimeSpan.FromDays(1):
                     problem = ToolResult.Fail("What time?", "Say a time like 5:30 pm"); return null;
+                case "time" when Watches.Day(on) is { } past && past + TimeSpan.Parse(at) < DateTime.Now.AddSeconds(-30):
+                    problem = ToolResult.Fail("That time is already over", $"{Watches.SayTime(at)}{Watches.SayDay(on, false, DateTime.Now)}"); return null;
             }
             if (fa.Length > 0 && when is not ("download" or "new_file")) { problem = ToolResult.Fail("Only new files can be moved, copied or opened"); return null; }
             if (fa is "move" or "copy" && to.Length == 0) { problem = ToolResult.Fail($"{char.ToUpper(fa[0])}{fa[1..]} it where?"); return null; }
@@ -110,8 +115,8 @@ public static class WatchTools
             if (when == "new_file" && folder.Length == 0) folder = "downloads";
             string spoken = ToolRegistry.CurrentRequest;
             return new Watch(Guid.NewGuid().ToString("N")[..8], spoken, when, app, from, contains, pct, folder, kind, at, say, doIt, fa, to,
-                repeat || (when == "time" && Regex.IsMatch(spoken, @"\bevery ?day|daily|every (morning|evening|night)\b", RegexOptions.IgnoreCase)),
-                approved && PowerDo.IsMatch(doIt), DateTime.Now);
+                (repeat || Watches.Days(on).Count > 0) && Watches.Day(on) is null || (when == "time" && on.Length == 0 && Regex.IsMatch(spoken, @"\bevery ?day|daily|every (morning|evening|night)\b", RegexOptions.IgnoreCase)),
+                approved && PowerDo.IsMatch(doIt), DateTime.Now, On: on);
         }
 
         /// <summary>The folder a new file should go to: a full path, a known folder, or a folder of that name in the usual places.</summary>
@@ -148,7 +153,7 @@ public static class WatchTools
                     case "app_close" when WindowTools.Find(w.App, titles: false) is null:
                         return $"{w.App} isn't open now";
                     case "time":
-                        return $"at {Watches.SayTime(w.At)}";
+                        return $"at {Watches.SayTime(w.At)}{Watches.SayDay(w.On, w.Repeat, DateTime.Now)}";
                     case "online" or "offline":
                         return "";
                 }
@@ -162,12 +167,20 @@ public static class WatchTools
     {
         public string Name => "list_watches";
         public string Description => "List what Bolt Watch is waiting for.";
-        public IReadOnlyList<ToolParam> Params => [];
+        public IReadOnlyList<ToolParam> Params => [new("kind", "alarm or reminder, if the user asked only about those", Choices: ["alarm", "reminder"])];
         public Risk RiskOf(ToolCall c) => Risk.Safe;
 
         public Task<ToolResult> RunAsync(ToolCall c, ToolContext ctx)
         {
             var all = Watches.All();
+            if (c.Arg("kind") is "alarm" or "reminder")
+            {
+                bool alarm = c.Arg("kind") == "alarm";
+                var mine = all.Where(w => w.When == "time" && w.Do.Length == 0 && IsAlarm(w) == alarm && Watches.NextTime(w) is not null).OrderBy(Watches.NextTime).ToList();
+                if (mine.Count == 0) return Task.FromResult(new ToolResult(true, $"You have no {c.Arg("kind")}s", alarm ? "Say: wake me up at 7" : "Say: remind me at 5 to call mom"));
+                var said = mine.Take(4).Select(w => $"{(alarm || w.Say is "" or "Your reminder" ? "" : Lower(w.Say) + " at ")}{Watches.SayTime(w.At)}{(w.On.Length > 0 || w.Repeat ? Watches.SayDay(w.On, w.Repeat, DateTime.Now) : Watches.NextTime(w)!.Value.Date > DateTime.Today ? " tomorrow" : " today")}").ToList();
+                return Task.FromResult(new ToolResult(true, $"You have {(mine.Count == 1 ? alarm ? "an alarm" : "one reminder" : $"{mine.Count} {c.Arg("kind")}s")}{(alarm && mine.Count == 1 ? " at" : ":")} {string.Join("; ", said)}{(mine.Count > 4 ? $"; and {mine.Count - 4} more" : "")}"));
+            }
             if (all.Count == 0) return Task.FromResult(new ToolResult(true, "I'm not watching for anything", "Say \"tell me when …\""));
             var each = all.Select(w => w.Short + (w.Repeat && w.When != "time" ? " (every time)" : "") + (w.When == "time" && w.Say.Length > 0 ? $", {Lower(w.Say)}" : "")).ToList();
             string count = all.Count == 1 ? "Watching for 1 thing" : $"Watching for {all.Count} things";
@@ -196,7 +209,7 @@ public static class WatchTools
             // "cancel my alarm", "delete all my reminders"
             var kind = Regex.Match(which, @"^(all )?(alarm|reminder)(s)?$", RegexOptions.IgnoreCase);
             var hits = kind.Success
-                ? Watches.All().Where(w => w.When == "time" && w.Do.Length == 0 && (w.Say is "Your alarm" or "Time to wake up") == kind.Groups[2].Value.StartsWith("a", StringComparison.OrdinalIgnoreCase)).ToList()
+                ? Watches.All().Where(w => w.When == "time" && w.Do.Length == 0 && IsAlarm(w) == kind.Groups[2].Value.StartsWith("a", StringComparison.OrdinalIgnoreCase)).ToList()
                 : Watches.Matching(which);
             if (kind.Success && hits.Count == 0) return Task.FromResult(ToolResult.Fail($"You have no {kind.Groups[2].Value.ToLowerInvariant()}s"));
             if (kind.Success && hits.Count > 1 && (kind.Groups[1].Success || kind.Groups[3].Success))
@@ -210,9 +223,12 @@ public static class WatchTools
             var gone = Watches.Remove(hits[0].Id)!;
             UndoStack.Push($"watch for {gone.Short} again", () => Task.FromResult(Watches.Add(gone).Ok
                 ? new ToolResult(true, $"Watching for {gone.Short} again") : ToolResult.Fail("Couldn't undo")));
-            return Task.FromResult(new ToolResult(true, $"Stopped watching for {gone.Short}"));
+            bool timed = gone.When == "time" && gone.Do.Length == 0;
+            return Task.FromResult(new ToolResult(true, !timed ? $"Stopped watching for {gone.Short}" : $"{(IsAlarm(gone) ? "Alarm" : "Reminder")} for {gone.Short} cancelled", timed && !IsAlarm(gone) ? gone.Say : ""));
         }
     }
+
+    public static bool IsAlarm(Watch w) => w.Say is "Your alarm" or "Time to wake up";
 
     static string Event(Watch w) => w.When switch
     {
@@ -221,7 +237,7 @@ public static class WatchTools
         "battery_above" => $"the battery charges to {w.Percent}%",
         "app_open" => $"{w.App} opens",
         "app_close" => $"{w.App} closes",
-        "time" => $"it's {Watches.SayTime(w.At)}",
+        "time" => $"it's {Watches.SayTime(w.At)}{Watches.SayDay(w.On, false, DateTime.Now)}",
         "online" => "the internet is back",
         "offline" => "the internet goes down",
         "charger_in" => "the charger is plugged in",

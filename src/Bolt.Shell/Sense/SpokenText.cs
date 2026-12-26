@@ -62,17 +62,30 @@ public static class SpokenText
     static readonly Regex Range = new(@"(?<=\d)\s?[-–‑—]\s?(?=\d+(?:\.\d+)?\s?(?:°|º|℃|℉|km|cm|mm|kg|%|mph|C\b|F\b))", I);
     static readonly Regex Time = new(@"\b(?<h>[01]?\d|2[0-3]):(?<m>[0-5]\d)(?:\s?(?<ap>a\.?\s?m\.?|p\.?\s?m\.?)(?![\p{L}]))?(?![\d:])", I);
     static readonly Regex HourAmPm = new(@"\b(?<h>1[0-2]|[1-9])\s?(?<ap>a\.?m\.?|p\.?m\.?)(?![\p{L}])", I);
-    static readonly Regex Rupees = new(@"(?:₹|(?<![\p{L}])(?:Rs\.?|INR))\s?(?<n>\d[\d,]*(?:\.\d+)?)", I);
-    static readonly Regex Dollars = new(@"\$\s?(?<n>\d[\d,]*(?:\.\d+)?)", I);
+    static readonly Regex Rupees = new(@"(?:₹|(?<![\p{L}])(?:Rs\.?|INR))\s?" + Sum + @"(?:\s?(?:INR|rupees?)\b)?", I);
+    static readonly Regex Dollars = new(@"(?:US|USD\s?)?\$\s?" + Sum + @"(?:\s?(?:USD|US dollars?|dollars?)\b)?", I);
+    static readonly Regex Euros = new(@"€\s?" + Sum + @"(?:\s?(?:EUR|euros?)\b)?", I);
+    static readonly Regex Pounds = new(@"£\s?" + Sum + @"(?:\s?(?:GBP|pounds?)\b)?", I);
+    const string Sum = @"(?<n>\d[\d,]*(?:\.\d+)?)(?:\s?(?<k>thousand|million|billion|trillion|lakhs?|crores?)\b)?";
+
+    static string Money(Match m, string one, string many)
+    {
+        string n = m.Groups["n"].Value, k = m.Groups["k"].Value;
+        return $"{n}{(k.Length > 0 ? " " + k : "")} {(k.Length == 0 && IsOne(n) ? one : many)}";
+    }
 
     public static string For(string text)
     {
         if (string.IsNullOrWhiteSpace(text)) return text;
-        string s = Range.Replace(text, " to ");
+        string s = Range.Replace(OtherScript.Replace(text, ""), " to ");
+        // "17 000 runs" with one of the narrow spaces that the web likes was read as "seventeen, zero"
+        s = Regex.Replace(s, @"(?<=\d)[\u00A0\u2007\u2009\u202F](?=\d{3}(?!\d))", "");
         s = Time.Replace(s, m => SayTime(int.Parse(m.Groups["h"].Value), int.Parse(m.Groups["m"].Value), m.Groups["ap"].Value));
         s = HourAmPm.Replace(s, m => $"{Words(int.Parse(m.Groups["h"].Value))} {AmPm(m.Groups["ap"].Value)}");
-        s = Rupees.Replace(s, m => $"{m.Groups["n"].Value} {(IsOne(m.Groups["n"].Value) ? "rupee" : "rupees")}");
-        s = Dollars.Replace(s, m => $"{m.Groups["n"].Value} {(IsOne(m.Groups["n"].Value) ? "dollar" : "dollars")}");
+        s = Rupees.Replace(s, m => Money(m, "rupee", "rupees"));
+        s = Dollars.Replace(s, m => Money(m, "dollar", "dollars"));
+        s = Euros.Replace(s, m => Money(m, "euro", "euros"));
+        s = Pounds.Replace(s, m => Money(m, "pound", "pounds"));
         for (int i = 0; i < Units.Length; i++)
         {
             var (_, one, many, _) = Units[i];
@@ -85,6 +98,9 @@ public static class SpokenText
         }
         return s;
     }
+
+    // "station kahaan hai? (स्टेशन कहाँ है?)": the card shows both, the English voice says the first
+    static readonly Regex OtherScript = new(@"\s*[(\[（][^()\[\]（）]*[\u0370-\u1DFF\u2E80-\uD7FF\uF900-\uFDFF\uFE70-\uFEFF][^()\[\]（）]*[)\]）]", RegexOptions.CultureInvariant);
 
     static bool IsOne(string n) => n.TrimStart('-') is "1" or "1.0";
 

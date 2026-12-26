@@ -63,6 +63,8 @@ public interface ITool
     /// <summary>One sentence for the AI planner (M2): what it does and when to use it.</summary>
     string Description { get; }
     IReadOnlyList<ToolParam> Params { get; }
+    /// <summary>False for a tool that only Bolt's own rules may use, because its result must not go to the AI.</summary>
+    bool ForAi => true;
     Risk RiskOf(ToolCall call);
     Task<ToolResult> RunAsync(ToolCall call, ToolContext ctx);
 }
@@ -77,7 +79,7 @@ public static class ToolRegistry
 
     static ToolRegistry()
     {
-        foreach (var t in FileTools.All().Concat(WindowTools.All()).Concat(ChangeTools.All()).Concat(SystemTools.All()).Concat(UiTools.All()).Concat(MemoryTools.All()).Concat(ScreenTools.All()).Concat(WeatherTools.All()).Concat(WatchTools.All())) Tools[t.Name] = t;
+        foreach (var t in FileTools.All().Concat(WindowTools.All()).Concat(ChangeTools.All()).Concat(SystemTools.All()).Concat(UiTools.All()).Concat(MemoryTools.All()).Concat(ScreenTools.All()).Concat(WeatherTools.All()).Concat(EverydayTools.All()).Concat(WatchTools.All())) Tools[t.Name] = t;
     }
 
     public static IEnumerable<ITool> All => Tools.Values;
@@ -135,7 +137,10 @@ public static class ToolRegistry
     /// A free Groq key allows 8,000 tokens a minute, so this is kept short: what many tools share ("app", "kind", "in", "what") is
     /// explained once, in <see cref="Shared"/>.
     /// </remarks>
-    public static string Schema() => JsonSerializer.Serialize(Tools.Values.Select(t => new
+    /// <summary>The AI sometimes writes null for something it leaves out, and Groq refused the whole answer for that (400, 2026-12-26).</summary>
+    static object Text(ToolParam p) => p.Required ? "string" : new[] { "string", "null" };
+
+    public static string Schema() => JsonSerializer.Serialize(Tools.Values.Where(t => t.ForAi).Select(t => new
     {
         type = "function",
         function = new
@@ -146,10 +151,10 @@ public static class ToolRegistry
             {
                 type = "object",
                 properties = t.Params.ToDictionary(p => p.Name, p => t.Name != "add_watch" && (p.Name is "app" or "kind" or "in" or "what" || p.Description.StartsWith("Words from the file"))
-                    ? new { type = "string" }
+                    ? new { type = Text(p) }
                     : p.Choices is { } c
-                    ? (object)new { type = "string", description = p.Description, @enum = c }
-                    : new { type = "string", description = p.Description }),
+                    ? (object)new { type = Text(p), description = p.Description, @enum = p.Required ? c : [.. c, null!] }
+                    : new { type = Text(p), description = p.Description }),
                 required = t.Params.Where(p => p.Required).Select(p => p.Name).ToArray(),
             },
         },

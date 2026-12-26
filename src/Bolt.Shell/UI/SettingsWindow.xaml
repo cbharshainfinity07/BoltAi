@@ -71,8 +71,14 @@
             <CheckBox x:Name="UtilShelf" Content="File shelf (drop files on the island)" Click="Util_Click" Margin="0,4,0,0"/>
             <CheckBox x:Name="UtilDownloads" Content="Finished downloads" Click="Util_Click" Margin="0,4,0,0"/>
             <CheckBox x:Name="UtilScreenshots" Content="New screenshots" Click="Util_Click" Margin="0,4,0,0"/>
-            <CheckBox x:Name="UtilCalendar" Content="Calendar reminders (Windows calendar)" Click="Util_Click" Margin="0,4,0,0"/>
+            <CheckBox x:Name="UtilCalendar" Content="Calendar reminders" Click="Util_Click" Margin="0,4,0,0"/>
             <TextBlock x:Name="CalendarStatus" Opacity="0.6" TextWrapping="Wrap" Margin="24,2,0,0"/>
+            <StackPanel Orientation="Horizontal" Margin="24,6,0,0">
+                <TextBlock Text="Calendar link" VerticalAlignment="Center" Margin="0,0,10,0"/>
+                <PasswordBox x:Name="CalendarLinkBox" Width="260"/>
+                <Button x:Name="CalendarLinkButton" Content="Connect" Margin="8,0,0,0" Padding="10,2" Click="CalendarLink_Click"/>
+            </StackPanel>
+            <TextBlock x:Name="CalendarLinkText" Opacity="0.6" TextWrapping="Wrap" Margin="24,4,0,0"/>
             <CheckBox x:Name="UtilClipboard" Content="Clipboard history (text, memory only, off by default)" Click="Util_Click" Margin="0,4,0,0"/>
             <TextBlock Opacity="0.6" TextWrapping="Wrap" Margin="0,8,0,0"
                        Text="Open them from the clock (click the island) or the tray menu. Switching one off stops it and removes its button."/>

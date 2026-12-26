@@ -68,7 +68,9 @@ they are not shipped with Bolt.
 
 | Service | Used for | Terms | Notes |
 |---|---|---|---|
-| Open-Meteo (open-meteo.com) | weather (`Tools/WeatherTools.cs`) | free for non-commercial use, no key; data CC BY 4.0, credit: "Weather data by Open-Meteo.com" | only the place name and its coordinates are sent |
+| Open-Meteo (open-meteo.com) | weather, sunrise and sunset, air quality (`Tools/WeatherTools.cs`) | free for non-commercial use, no key; data CC BY 4.0, credit: "Weather data by Open-Meteo.com" | only the place name and its coordinates are sent |
+| Frankfurter (frankfurter.dev) | exchange rates (`Tools/EverydayTools.cs`) | free, no key, also for commercial use; rates of central banks | only the two currency codes are sent, not the amount |
+| The user's own calendar link (Google, Outlook, iCloud) | reading their calendar (`Sense/CalendarLink.cs`) | the user's own account | only if the user pastes the link; read only, straight to this PC |
 | Groq (the user's own key) | the AI planner, web answers, vision | the user's own Groq account | see docs/architecture-pc-control.md for what is sent |
 
 ## Data used only to train the "Hey Bolt" wake word (not shipped)

@@ -40,7 +40,7 @@ public static partial class VoiceCommands
             or VoiceIntentKind.VolumeUp or VoiceIntentKind.VolumeDown or VoiceIntentKind.VolumeSet or VoiceIntentKind.Mute or VoiceIntentKind.Unmute
             or VoiceIntentKind.Time or VoiceIntentKind.Date => true,
         VoiceIntentKind.Play => i.Arg.Length == 0,       // go on playing, not "play X", which opens a website or an app
-        VoiceIntentKind.Tool => i.Call?.Name is "time_in" or "weather" or "lock_pc"
+        VoiceIntentKind.Tool => i.Call?.Name is "time_in" or "weather" or "convert_money" or "my_day" or "lock_pc"
             || i.Call is { Name: "add_watch" } w && w.Arg("when") == "time" && w.Arg("do").Length == 0,          // an alarm or a reminder
         _ => false,
     };
@@ -101,16 +101,75 @@ public static partial class VoiceCommands
         if (Rx(@"^(don't|do not|dont|never) (you )?(dare )?(ever )?(open|close|delete|remove|shut|restart|reboot|cancel|stop|mute|unmute|play|pause|send|change|set|move|rename|turn|switch|log|lock|empty|start|touch|do)\b").IsMatch(s)
             && !Rx(@"[,.;]|\b(but|and|instead|until|till|unless|if|when|after|before|just|only|let)\b").IsMatch(s))
             return "OK, I won't";
-        if (Rx(@"\btimer\b").IsMatch(s) && Rx(@"^(how (much|long|many)\b.*\b(left|remaining|remain|to go|more|longer|until|till)\b|how long (is|does|until|till)\b|(what's|is there|what is) .*\b(left|remaining)\b|when (does|will|is) )").IsMatch(s))
+        if (Rx(@"^(?:what|which|how many|list|show(?: me)?|tell me|are there(?: any)?|do i have(?: any)?|is there)(?: (?:my|the|all|a|any))* timers?(?: (?:do i have|are (?:there|running|set|on|going|left)|have i set|is running|running|i have|set|on|going|left|now|right now|still))*$|^how are my timers(?: doing)?$").IsMatch(s)
+            || Rx(@"\btimers?\b").IsMatch(s) && Rx(@"^(how (much|long|many)\b.*\b(left|remaining|remain|to go|more|longer|until|till)\b|how long (is|does|until|till)\b|(what's|is there|what is) .*\b(left|remaining)\b|when (does|will|is) )").IsMatch(s))
         {
-            if (CountdownTimer.Latest is not { Active: true } t) return "No timer is running";
+            var going = CountdownTimer.Going;
+            if (going.Count == 0) return "No timer is running";
+            if (going.Count > 1)
+            {
+                if (TimersMeant(s, going) is { Count: 1 } meant) return $"{meant[0].Title}: {TimeLeft(meant[0])}";
+                return $"You have {going.Count} timers. {string.Join(". ", going.Take(5).Select(x => $"{x.Title}: {TimeLeft(x)}"))}";
+            }
+            return TimeLeft(going[0]);
+        }
+        return null;
+    }
+
+    static string TimeLeft(CountdownTimer t)
+    {
             var left = t.Remaining;
             var parts = new[] { (left.Days * 24 + left.Hours, "hour"), (left.Minutes, "minute"), (left.TotalHours >= 1 ? 0 : left.Seconds, "second") }
                 .Where(x => x.Item1 > 0).Select(x => $"{x.Item1} {x.Item2}{(x.Item1 == 1 ? "" : "s")}").ToList();
             return parts.Count == 0 ? "The timer is just finishing" : $"{string.Join(" ", parts)} left{(t.State == TimerState.Paused ? ", and it's paused" : "")}";
-        }
-        return null;
     }
+
+    // ------------------------------------------------------------------ several timers
+
+    const string Spans = @"\bhalf an hour\b|\ban hour and a half\b|\b\S+ ?(?:hours?|hrs?|minutes?|mins?|seconds?|secs?)\b(?: and a half\b)?";
+
+    /// <summary>"set a pasta timer for 8 minutes", "10 minute timer for the pizza", "a timer for 5 minutes to check the oven" → what it is for; else empty.</summary>
+    public static string TimerName(string raw)
+    {
+        string s = Rx(@"\s+").Replace(Rx(Spans).Replace(Normalise(raw), " "), " ").Trim();
+        var m = Rx(@"\btimer(?: (?:for|of|to|and|on|from now|from|please|now|called|named|labell?ed)(?![\w']))*(?: (?:the|my|a|an|some))?(?: (?<n>.+))?$").Match(s);
+        string n = m.Groups["n"].Value;
+        if (n.Length == 0)
+            n = Rx(@"^(?:set|start|create|make|give|get|put|add|begin|run|i need|i want|i'd like|need)?(?: me)?(?: on| up| going)?(?: ?\b(?:another|an?|the|my|one more|new|second|third|quick|little|short|countdown|minute|kitchen)\b)*(?: ?(?<n>\b.+?))? timer\b").Match(s).Groups["n"].Value;
+        n = Rx(@"^(?:for|of|to|the|my|an?) | (?:please|now|for|of|and)$").Replace(n.Trim(), "").Trim();
+        return n.Length is < 2 or > 28 || n.Split(' ').Length > 5 || Number(n) is not null || Rx(@"\d|%|\b(and|then|timer|minutes?|hours?|seconds?|when|if|it|that|this|long|set|start)\b").IsMatch(n) ? "" : n;
+    }
+
+    /// <summary>Which of the running timers a sentence is about: by name, by "all", or by the time it was set for ("the 10 minute timer"). Empty when that doesn't settle it.</summary>
+    public static List<CountdownTimer> TimersMeant(string s, IReadOnlyList<CountdownTimer> going, bool bySpan = true)
+    {
+        s = " " + Normalise(s) + " ";
+        if (Rx(@"\b(all|every|both|everything)\b").IsMatch(s) || Rx(@"^ (cancel|stop|end|clear|delete|remove|pause|resume) (?:(?:the|my) )?timers $").IsMatch(s)) return [.. going];
+        var named = going.Where(t => t.Name.Length > 0 && s.Contains($" {t.Name} ", StringComparison.OrdinalIgnoreCase)).ToList();
+        if (named.Count > 0) return named;
+        if (bySpan && Duration(s) is > 0 and var secs && going.Where(t => Math.Abs(t.Duration.TotalSeconds - secs) < 1).ToList() is { Count: > 0 } same) return same;
+        if (Rx(@"\b(first|next|shortest)\b").IsMatch(s)) return [.. going.Take(1)];
+        if (Rx(@"\b(last|longest)\b").IsMatch(s)) return [.. going.TakeLast(1)];
+        return going.Count == 1 ? [.. going] : [];
+    }
+
+    // ------------------------------------------------------------------ while an alarm or a timer rings
+
+    /// <summary>"snooze", "snooze for 5 minutes", "ten more minutes" → minutes; null when it's about something else.</summary>
+    public static int? Snooze(string raw)
+    {
+        // "ten more minutes" → "ten minutes"
+        string s = Rx(@"\b(more|another|extra|longer|please|just|only|again|the alarm|my alarm|the timer|alarm|it|that|a bit|a little|now)\b").Replace(Normalise(raw), " ");
+        s = Rx(@"\s+").Replace(s, " ").Trim();
+        bool plain = Rx(@"^(?:(?:snooze|snooz|snoozed|let me (?:sleep|snooze)|(?:remind me |tell me |ask me )?later)(?: (?:for|in))*|give me)?(?: ?(?:for|in)? ?(?:an?|half an|\S+) (?:minutes?|mins?|hours?))?$").IsMatch(s);
+        int secs = Duration(s);
+        if (!plain || s.Length == 0 || secs == 0 && !Rx(@"snooz|sleep|later").IsMatch(s)) return null;
+        return Math.Clamp(secs == 0 ? 10 : (secs + 59) / 60, 1, 180);
+    }
+
+    /// <summary>"stop", "OK", "I'm up": the ringing should end, and nothing else is wanted.</summary>
+    public static bool StopsRing(string raw) =>
+        Rx(@"^(?:(?:ok|okay|alright|all right|yes|yeah|no) )?(?:stop|cancel|dismiss|quiet|be quiet|silence|shut up|shush|hush|enough|that's enough|off|done|got it|i heard(?: you)?|i'm (?:up|awake|here|coming)|i am (?:up|awake|here)|ok|okay|alright|yes|yeah|thanks|thank you|(?:turn|switch|shut) (?:off|it off|that off|(?:the|my) (?:alarm|timer|sound|noise) off)(?: (?:it|that|the alarm|the timer|my alarm|my timer))?|(?:stop|cancel|dismiss|end|mute|silence) (?:it|that|this|ringing|the ringing|the alarm|the timer|my alarm|my timer|the noise|the sound|alarm|timer|beeping|the beeping))(?: (?:now|please|thanks|thank you|bolt))*$").IsMatch(Normalise(raw));
 
     static VoiceIntent Keys(string keys) => new(VoiceIntentKind.Tool, Call: new ToolCall("press_keys", ("keys", keys)));
 
@@ -130,17 +189,18 @@ public static partial class VoiceCommands
         if (SeveralApps(s)) return new(VoiceIntentKind.Unknown, Arg: raw.Trim());   // "open word and excel": two steps, not one file
 
         // timer / stopwatch
-        if (Rx(@"\b(cancel|stop|end|clear) (the )?timer\b").IsMatch(s)) return new(VoiceIntentKind.StopTimer);
-        if (Rx(@"^(pause|hold) (the |my )?timer$").IsMatch(s)) return new(VoiceIntentKind.PauseTimer);
-        if (Rx(@"^(resume|continue|unpause|restart) (the |my )?timer$").IsMatch(s)) return new(VoiceIntentKind.ResumeTimer);
-        if (Rx(@"^(add|give me|put) .*\b(to|on|onto) (the |my )?timer$|^(extend|increase) (the |my )?timer by ").IsMatch(s) && Duration(s) is > 0 and var more)
-            return new(VoiceIntentKind.AddTimer, Seconds: more);
+        const string which = @"(?:(?:the|my|all|both|every|of|those|these) )*(?:[\w' ]{1,30} )?timers?";
+        if (Rx(@"\b(cancel|stop|end|clear) (the )?timer\b").IsMatch(s) || Rx($@"^(cancel|stop|end|clear|delete|remove|turn off|kill) {which}$").IsMatch(s)) return new(VoiceIntentKind.StopTimer, Arg: s);
+        if (Rx($@"^(pause|hold) {which}$").IsMatch(s)) return new(VoiceIntentKind.PauseTimer, Arg: s);
+        if (Rx($@"^(resume|continue|unpause|restart) {which}$").IsMatch(s)) return new(VoiceIntentKind.ResumeTimer, Arg: s);
+        if (Rx($@"^(add|give me|put) .*\b(to|on|onto) {which}$|^(extend|increase) {which} by ").IsMatch(s) && Duration(s) is > 0 and var more)
+            return new(VoiceIntentKind.AddTimer, Seconds: more, Arg: s);
         if (Rx(@"\b(stop|reset|end|cancel) (the )?stop ?watch\b").IsMatch(s)) return new(VoiceIntentKind.StopStopwatch);
         if (Rx(@"\bstop ?watch\b").IsMatch(s)) return new(VoiceIntentKind.Stopwatch);
         if (Rx(@"\btimer\b|\bremind me in\b|\bcount ?down\b").IsMatch(s) || Rx(@"^(\S+ )?(minutes?|seconds?|hours?) timer").IsMatch(s))
         {
             int secs = Duration(s);
-            return secs > 0 ? new(VoiceIntentKind.Timer, Seconds: secs) : new(VoiceIntentKind.Timer);
+            return secs > 0 ? new(VoiceIntentKind.Timer, Seconds: secs, Label: TimerName(raw)) : new(VoiceIntentKind.Timer);
         }
 
         // browser tabs (sent as keys to the browser window, see Browser.cs)

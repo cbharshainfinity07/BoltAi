@@ -213,13 +213,13 @@ public sealed partial class IslandWindow
             // Dev test only: stands in for the microphone so the whole flow can be checked without speaking.
             Log.Warning("Voice: DEV TEST transcript from voice-test.txt: {Text}", test);
             ShowAi(IslandStateId.AiListening);
-            var t = new DispatcherTimer { Interval = TimeSpan.FromSeconds(2) };
+            var t = new DispatcherTimer { Interval = TimeSpan.FromSeconds(0.4) };
             t.Tick += (_, _) =>
             {
                 t.Stop();
                 if (!_ai) return;
                 ShowAi(IslandStateId.AiUnderstanding, "Understanding…");
-                var t2 = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1.2) };
+                var t2 = new DispatcherTimer { Interval = TimeSpan.FromSeconds(0.3) };
                 t2.Tick += (_, _) => { t2.Stop(); OnHeard(test, 0); };
                 t2.Start();
             };
@@ -308,6 +308,7 @@ public sealed partial class IslandWindow
         DropAsk();
         _aiEnd?.Stop();
         HookEsc(true);
+        _ringer?.Stop();              // someone is talking: quiet. It goes on afterwards if that didn't stop it
     }
 
     void OnHeard(string text, int ms)
@@ -325,6 +326,7 @@ public sealed partial class IslandWindow
         // silence heard after the question already ended (a watch countdown that went ahead): not a new request
         if (string.IsNullOrWhiteSpace(text) && _content.Id is not (IslandStateId.AiWake or IslandStateId.AiListening or IslandStateId.AiUnderstanding)) return;
         if (_followUp && locked) { _followUp = false; Locked(); return; }
+        if (!_followUp && !_watchRun && !string.IsNullOrWhiteSpace(text) && HeardWhileRinging(text)) return;       // "stop", "snooze"
         locked &= !_watchRun;
         if (_followUp) { FollowUp(text); return; }        // the reply to the AI's question ("Hyderabad")
         if (Memory.ShortcutFor(text) is { } cut)                // a saved shortcut: "work mode" → "open VS Code and Chrome"
@@ -333,11 +335,31 @@ public sealed partial class IslandWindow
             text = cut.Does;
         }
         _heard = text;
-        if (string.IsNullOrWhiteSpace(text)) { Fail("I didn't catch that", "Nothing was heard — click to try again"); return; }
+        if (string.IsNullOrWhiteSpace(text))
+        {
+            // someone spoke, but the words were too unsure to act on (a loud room): ask once, and listen without another "Hey Bolt"
+            if (ms > 0 && _relistens < 1 && _phone is null && _agent is { Ready: true } again)
+            {
+                _relistens++;
+                Log.Information("Voice: speech without clear words — asking to say it again");
+                again.Listen();
+                ShowAi(IslandStateId.AiListening, "Say that again?");
+                return;
+            }
+            Fail("I didn't catch that", "Nothing was heard — click to try again");
+            return;
+        }
 
         // "open chrome and go to my youtube profile": run as steps, but only if every part is understood
         // (so "search rock and roll" is not cut in two). Parts the patterns don't know go to the meaning matcher.
-        if ((VoiceCommands.OwnAnswer(text) ?? OwnAnswers.For(text)) is { } own) { Reply(own, "", own + "."); return; }
+        if ((VoiceCommands.OwnAnswer(text) ?? OwnAnswers.For(text) ?? (locked ? null : OwnAnswers.Known(text))) is { } own) { Reply(own, "", own + "."); return; }
+        if (OwnRequests.WithoutTime(text) is { } what)
+        {
+            Log.Information("Voice: a reminder without a time — asking for it");
+            _remindAbout = what; _followUp = true;
+            Reply("When should I remind you?", what, "When should I remind you?");
+            return;
+        }
         bool back = VoiceCommands.PointsBack(text) && Recent().Count > 0;   // "close it", right after "open calculator"
         var whole = back ? new VoiceIntent(VoiceIntentKind.Unknown, Arg: text) : VoiceCommands.Parse(text);
         // "search rock and roll on youtube" is one search; "when I say lights down, set brightness to 30 and switch to dark
@@ -429,9 +451,20 @@ public sealed partial class IslandWindow
     }
 
     CancellationTokenSource? _planCts;
+    string? _remindAbout;      // Bolt asked "When should I remind you?" about this
+    VoiceIntent? _whichTimer;  // Bolt asked "Which timer?" for this
+
+    void WhichTimer(VoiceIntent i, IReadOnlyList<CountdownTimer> going)
+    {
+        _whichTimer = i; _followUp = true;
+        string names = string.Join(", ", going.Take(4).Select(t => t.Title));
+        int last = names.LastIndexOf(", ");
+        if (last > 0) names = names[..last] + " or " + names[(last + 2)..];
+        Reply("Which timer?", names, $"Which one? {names}?");
+    }
 
     /// <summary>Never sent to the cloud AI: requests about passwords, cards, banking or one-time codes.</summary>
-    static readonly Regex Private = new(@"\b(passwords?|passcodes?|pin (code|number)|otp|one[- ]time code|cvv|credit card|debit card|card number|bank( account)?|banking|upi|net ?banking|ifsc|aadhaar|pan card)\b",
+    static readonly Regex Private = new(@"\b(passwords?|passcodes?|pin (code|number)|otp|one[- ]time code|cvv|credit card|debit card|card number|bank (account|balance|details?|statement|login|transfer|card|pin)s?|(my|the) bank'?s? (number|password)|banking|upi|net ?banking|ifsc|aadhaar|pan card)\b",
         RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
     /// <summary>The smart path (M2): Groq plans the steps, Bolt runs them, the answer is spoken.</summary>
@@ -503,9 +536,22 @@ public sealed partial class IslandWindow
     void FollowUp(string text)
     {
         _followUp = false;
+        string? about = _remindAbout;
+        var forTimer = _whichTimer;
+        _remindAbout = null; _whichTimer = null;
         if (string.IsNullOrWhiteSpace(text)) { Fail("No answer heard", "Say \"Hey Bolt\" to ask again"); return; }
         if (VoiceCommands.Parse(text).Kind == VoiceIntentKind.Cancel) { Cancelled("voice"); return; }
         _heard = text;
+        if (forTimer is not null && VoiceCommands.TimersMeant(text, CountdownTimer.Going) is { Count: > 0 })
+        {
+            Run(forTimer with { Arg = text }, text);
+            return;
+        }
+        if (about is not null)
+        {
+            if (OwnRequests.WithTime(about, text, DateTime.Now) is { } call) { Run(new VoiceIntent(VoiceIntentKind.Tool, Call: call), $"Remind me to {about}, {text}"); return; }
+            _talk.Add(($"Remind me to {about}", "When should I remind you?"));
+        }
         RunPlanner(text);
     }
 
@@ -821,19 +867,25 @@ public sealed partial class IslandWindow
             case VoiceIntentKind.Timer:
             {
                 var d = TimeSpan.FromSeconds(i.Seconds);
-                _timer.Start(d); _utilFront = UtilKind.Timer; ArmUtil();
-                Log.Information("Voice: timer {D}", d);
-                Reply("Timer set", Spoken(d), $"Timer set for {Spoken(d)}.");
+                if (CountdownTimer.Going.Count >= CountdownTimer.Max) { Fail("That's too many timers", $"{CountdownTimer.Max} at most", "That's too many timers."); return; }
+                var t = CountdownTimer.Go(d, i.Label); _utilFront = UtilKind.Timer; ArmUtil();
+                Log.Information("Voice: timer {D} {Name}", d, i.Label);
+                string name = t.Name.Length > 0 ? $"{t.Title} timer" : "Timer";
+                Reply($"{name} set", CountdownTimer.Going.Count > 1 ? $"{Spoken(d)} · {CountdownTimer.Going.Count} timers" : Spoken(d), $"{name} set for {Spoken(d)}.");
                 return;
             }
             case VoiceIntentKind.AddTimer or VoiceIntentKind.PauseTimer or VoiceIntentKind.ResumeTimer:
             {
-                if (!_timer.Active) { Fail("No timer is running", "Say: set a timer for 5 minutes"); return; }
-                if (i.Kind == VoiceIntentKind.AddTimer) _timer.Add(TimeSpan.FromSeconds(i.Seconds));
-                else if (i.Kind == VoiceIntentKind.PauseTimer) _timer.Pause();
-                else _timer.Resume();
+                var going = CountdownTimer.Going;
+                if (going.Count == 0) { Fail("No timer is running", "Say: set a timer for 5 minutes"); return; }
+                var meant = VoiceCommands.TimersMeant(i.Arg, going, bySpan: i.Kind != VoiceIntentKind.AddTimer);
+                if (meant.Count == 0) { WhichTimer(i, going); return; }
+                foreach (var t in meant)
+                    if (i.Kind == VoiceIntentKind.AddTimer) t.Add(TimeSpan.FromSeconds(i.Seconds));
+                    else if (i.Kind == VoiceIntentKind.PauseTimer) t.Pause();
+                    else t.Resume();
                 _utilFront = UtilKind.Timer; ArmUtil();
-                string left = $"{Spoken(TimeSpan.FromSeconds(Math.Round(_timer.Remaining.TotalSeconds)))} left";
+                string left = $"{(going.Count > 1 ? meant[0].Title + ": " : "")}{Spoken(TimeSpan.FromSeconds(Math.Round(meant[0].Remaining.TotalSeconds)))} left";
                 string did = i.Kind switch { VoiceIntentKind.AddTimer => "Added", VoiceIntentKind.PauseTimer => "Timer paused", _ => "Timer running" };
                 Reply(did, left, $"{did}. {left}.");
                 return;
@@ -843,10 +895,17 @@ public sealed partial class IslandWindow
                 Reply(np.Title, np.Artist, np.Artist.Length > 0 ? $"{np.Title}, by {np.Artist}." : $"{np.Title}.");
                 return;
             case VoiceIntentKind.StopTimer:
-                if (!_timer.Active && _timer.State != TimerState.Done) { Fail("No timer is running", ""); return; }
-                _timer.Cancel(); ArmUtil();
-                Reply("Timer cancelled", "", "Timer cancelled.");
+            {
+                var going = CountdownTimer.Going;
+                if (going.Count == 0) { Fail("No timer is running", ""); return; }
+                var meant = VoiceCommands.TimersMeant(i.Arg, going);
+                if (meant.Count == 0) { WhichTimer(i, going); return; }
+                foreach (var t in meant) t.Cancel();
+                ArmUtil();
+                string gone = meant.Count > 1 ? $"{meant.Count} timers cancelled" : going.Count > 1 || meant[0].Name.Length > 0 ? $"{meant[0].Title} timer cancelled" : "Timer cancelled";
+                Reply(gone, "", gone.Replace(" min timer", " minute timer") + ".");
                 return;
+            }
 
             case VoiceIntentKind.Stopwatch or VoiceIntentKind.StopStopwatch when !s.UtilStopwatch:
                 Fail("The stopwatch is off", "Turn it on in Settings › Utilities"); return;

@@ -119,6 +119,8 @@ public static partial class VoiceCommands
         (string Name, string Kind, string What) Item(string raw, bool folder)
         {
             var fw = FileWords(raw);
+            // "delete the file taxes": the word itself isn't part of the name
+            if (Rx(@"^(?<w>file|folder|document)s? (called |named )?(?=\S)(?!(called|named)$)").Match(raw) is { Success: true } said) { raw = raw[said.Length..]; folder |= said.Groups["w"].Value == "folder"; fw = FileWords(raw); if (!folder && said.Groups["w"].Value == "file") return (fw?.Name is { Length: > 0 } x ? x : raw.Trim(), fw?.Kind ?? "", "file"); }
             string what = folder ? "folder" : Rx(@"\bfiles?\b").IsMatch(raw) || (fw?.Kind.Length ?? 0) > 0 ? "file" : "";
             return (fw?.Name is { Length: > 0 } n ? n : raw.Trim(), fw?.Kind ?? "", what);
         }

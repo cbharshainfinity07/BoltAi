@@ -91,6 +91,20 @@ public sealed class Planner(string model)
     {
         if (!GroqKeys.Any) return new(false, "I need a Groq key for that", 0, "Add your own key in Settings › Bolt AI");
 
+        // a plain question about the world goes straight to the web search: planning first would only add a second or three, and use up the free limit
+        if (earlier is not { Count: > 0 } && recent is not { Count: > 0 } && VoiceCommands.IsFactQuestion(request))
+        {
+            var clock0 = Stopwatch.StartNew();
+            step(1, new ToolCall("web_answer", ("question", request)));
+            var (fact, _) = await WebAnswerAsync(request, ct);
+            Log.Information("Planner: web answer for {Q} → {A}", request, fact ?? "nothing");
+            if (fact is not null)
+            {
+                Log.Information("Planner: done after 1 step(s) in {Ms} ms, no second one needed: {Title}", clock0.ElapsedMilliseconds, fact);
+                return new(true, fact, 1);
+            }
+        }
+
         var tools = JsonNode.Parse(ToolRegistry.Schema())!.AsArray();
         // Bolt Watch: "when X opens, set the brightness to 50" must make a watch, never act now. The AI once opened the
         // app and set the brightness straight away (2026-12-09), so for these it is only given the watch tools.
@@ -143,9 +157,9 @@ public sealed class Planner(string model)
             };
             var (reply, problem) = await PostAsync(body, ct);
             // GPT-OSS now and then writes a tool call Groq can't parse (400 "Parsing failed"); asking again usually works
-            if (reply is null && problem.Detail.Contains("Parsing failed"))
+            if (reply is null && Regex.IsMatch(problem.Detail, "Parsing failed|Tool call validation|Groq: 5"))
             {
-                Log.Information("Planner: Groq couldn't parse the model's output — asking once more");
+                Log.Information("Planner: Groq couldn't use the model's output — asking once more");
                 (reply, problem) = await PostAsync(body, ct);
             }
             if (reply is null) return new(false, problem.Title, steps, problem.Detail);
@@ -204,13 +218,22 @@ public sealed class Planner(string model)
     {
         if (r is not { Ok: true } || r.Title.Length == 0) return false;
         string s = request.ToLowerInvariant();
+        if (call.Name == "web_answer" && Covers(call.Arg("question"), s)) return true;      // "what can I cook with eggs and tomatoes" is one question
         if (Regex.IsMatch(s, @"\b(and|then|also|after|afterwards|before|plus|both|all|each|every|everything|two|three|side by side|aur|phir)\b|[,;:]|[.?!]\s+\w")) return false;
-        if (call.Name == "web_answer") return true;
+        if (call.Name is "web_answer" or "convert_money" or "my_list" or "time_in") return true;      // their results are whole sentences
         if (Regex.IsMatch(s, @"^\W*(how|what|what's|which|who|where|when|why|is|are|do|does|did|was|were|will|should|tell me|explain|read)\b")) return false;   // a question wants an answer
         return call.Name is "set_brightness" or "set_theme" or "set_radio" or "open_settings" or "open_file" or "show_in_folder" or "recent_files"
             or "open_latest_download" or "minimize_window" or "maximize_window" or "restore_window" or "snap_window" or "show_desktop" or "restore_windows"
             or "rename_item" or "move_item" or "copy_item" or "create_folder" or "recycle_item" or "close_app" or "lock_pc" or "undo_last"
             or "remember" or "forget" or "add_shortcut" or "remove_shortcut" or "add_watch" or "remove_watch";
+    }
+
+    /// <summary>Whether the question asked holds everything that the user said.</summary>
+    static bool Covers(string question, string request)
+    {
+        static HashSet<string> Words(string s) => [.. Regex.Matches(s.ToLowerInvariant(), @"[a-z0-9]{3,}").Select(m => m.Value).Where(w => w is not ("the" or "what" or "and" or "are" or "can" or "you" or "tell" or "please" or "for" or "how" or "who" or "does" or "did" or "bolt" or "hey"))];
+        var said = Words(request);
+        return said.Count > 0 && !Regex.IsMatch(request, @"\b(and|then) (then )?(open|close|play|set|remind|send|turn|make|create|save|write|type|show|put|add|tell me when)\b") && said.IsSubsetOf(Words(question));
     }
 
     async Task<string> RunToolAsync(ToolCall call, string request, ToolContext ctx, Func<string, Task<ToolResult>> quick, CancellationToken ct)
@@ -252,7 +275,7 @@ public sealed class Planner(string model)
             {
                 new JsonObject { ["role"] = "system", ["content"] =
                     $"Today is {DateTime.Now:dddd d MMMM yyyy}. Always search the web first, even if you think you know: the answer must " +
-                    $"be current. Answer for a voice assistant: one to three short plain sentences with the key facts. {Units} No markdown, links or citations." },
+                    $"be current. Answer for a voice assistant that reads it out: one or two short plain sentences, 30 words at most in all (news: 45), the answer itself first (\"He is 38 years old.\"), and no more than asked. Write big numbers like 17,000. {Units} The user is in {RegionInfo.CurrentRegion.EnglishName}: give prices in its currency and usual amounts unless they name another. No markdown, links or citations." },
                 new JsonObject { ["role"] = "user", ["content"] = question },
             },
             ["tools"] = new JsonArray { new JsonObject { ["type"] = "browser_search" } },
@@ -260,10 +283,19 @@ public sealed class Planner(string model)
             ["reasoning_effort"] = "low",   // Groq's advice: higher effort means longer browsing
             ["max_completion_tokens"] = 1024,
         };
-        var (reply, problem) = await PostAsync(body, ct);
-        if (reply is null) return (null, problem.Title);
-        var m = reply["choices"]?[0]?["message"];
-        Log.Information("Planner: web search {Did}", m?["executed_tools"] is JsonArray { Count: > 0 } ex ? $"ran ({ex.Count} tool use)" : "did NOT run (answered from memory)");
+        JsonNode? m = null;
+        for (int once = 0; ; once++)
+        {
+            var (reply, problem) = await PostAsync(body, ct);
+            if (reply is null) { if (m is not null) break; return (null, problem.Title); }
+            m = reply["choices"]?[0]?["message"];
+            bool ran = m?["executed_tools"] is JsonArray { Count: > 0 };
+            Log.Information("Planner: web search {Did}", ran ? $"ran ({m!["executed_tools"]!.AsArray().Count} tool use)" : "did NOT run (answered from memory)");
+            if (ran || once == 1) break;
+            // from memory this small model said that a banana has 21 kcal (2026-12-26)
+            body = body.DeepClone().AsObject();
+            body["messages"]!.AsArray().Add(new JsonObject { ["role"] = "system", ["content"] = "You must call browser_search before you answer." });
+        }
         string text = Speakable(m?["content"]?.GetValue<string>() ?? "");
         return text.Length > 0 ? (text, "") : (null, "The web search found nothing");
     }
@@ -328,7 +360,7 @@ public sealed class Planner(string model)
                 if (soonest is null) last = ("Your Groq keys didn't work", "Check them in Settings › Bolt AI");
                 return (null, last);
             }
-            var (reply, problem, status, wait) = await PostOnceAsync(pick.Key, pick.Number, body, ct);
+            (pick, var (reply, problem, status, wait)) = await PostOrSecond(pick, model, body, ct);
             if (status == HttpStatusCode.TooManyRequests)
             {
                 var rest = wait ?? TimeSpan.FromSeconds(60);
@@ -347,6 +379,42 @@ public sealed class Planner(string model)
             return (reply, problem);
         }
         return (null, last);
+    }
+
+    /// <summary>
+    /// One call; if there is no answer after a few seconds, the same question also goes to the next key, and then to a third. The first answer counts.
+    /// Of 630 answers 99% came within 2.9 s, but one took 11.7 s and another 28.9 s (2026-12-26): nobody waits that long for a voice assistant.
+    /// </summary>
+    static async Task<((string Key, int Number) Pick, (JsonNode? Reply, (string Title, string Detail) Problem, HttpStatusCode? Status, TimeSpan? Wait) Answer)> PostOrSecond(
+        (string Key, int Number) pick, string model, JsonObject body, CancellationToken ct)
+    {
+        using var over = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        var patience = TimeSpan.FromSeconds(model == WebModel ? 7 : model == VisionModel ? 8 : 3);      // a web search reads pages first
+        var asked = new List<((string Key, int Number) Pick, Task<(JsonNode? Reply, (string Title, string Detail) Problem, HttpStatusCode? Status, TimeSpan? Wait)> Answer)>
+            { (pick, PostOnceAsync(pick.Key, pick.Number, body, over.Token)) };
+        while (true)
+        {
+            var open = asked.Where(a => !a.Answer.IsCompleted).Select(a => (Task)a.Answer).ToList();
+            bool more = asked.Count < 3 && open.Count > 0;
+            if (open.Count > 0) await Task.WhenAny(more ? [.. open, Task.Delay(patience, ct)] : open);
+            ct.ThrowIfCancellationRequested();
+            var good = asked.FirstOrDefault(a => a.Answer is { IsCompletedSuccessfully: true, Result.Reply: not null });
+            if (good.Answer is not null)
+            {
+                over.Cancel();
+                foreach (var (_, late) in asked) _ = late.ContinueWith(t => _ = t.Exception, TaskScheduler.Default);
+                return (good.Pick, await good.Answer);
+            }
+            // no answer among those that are back (a limit, an error): wait for the others, or say what the first one said
+            if (asked.All(a => a.Answer.IsCompleted)) return (pick, await asked[0].Answer);
+            if (!more || asked.Any(a => a.Answer.IsCompleted) || GroqKeys.Next(model, out _) is not { } other || asked.Any(a => a.Pick.Key == other.Key))
+            {
+                await Task.WhenAny(asked.Where(a => !a.Answer.IsCompleted).Select(a => a.Answer));
+                continue;
+            }
+            Log.Information("Planner: key {N} is slow today — asking key {M} too", asked[^1].Pick.Number, other.Number);
+            asked.Add((other, PostOnceAsync(other.Key, other.Number, body, over.Token)));
+        }
     }
 
     static async Task<(JsonNode? Reply, (string Title, string Detail) Problem, HttpStatusCode? Status, TimeSpan? Wait)> PostOnceAsync(string key, int number, JsonObject body, CancellationToken ct)
@@ -397,7 +465,7 @@ public sealed class Planner(string model)
     /// places are metric; the US is not.
     /// </summary>
     static string Units => System.Globalization.RegionInfo.CurrentRegion.IsMetric
-        ? "Use metric units only (°C, km, km/h, kg)."
+        ? "Use metric units (°C, km, km/h, kg), but calories for food."
         : "Use US units (°F, miles, mph, lb).";
 
     /// <summary>
@@ -416,7 +484,8 @@ public sealed class Planner(string model)
             - {ToolRegistry.Shared}
             - The clock in another place: time_in. Another day's date: work it out from Now below.
             - For facts, news, scores, prices or anything you aren't sure of, use web_answer. Never make up facts. If a name fits several things, take the one best known in the user's country ({RegionInfo.CurrentRegion.EnglishName}); for a book or film, say which one you mean.
-            - Reply in one or two short plain sentences: no markdown, lists, links or emoji. {Units} If asked how to spell a word, say its letters one by one: "R, H, Y, T, H, M".
+            - Reply in one or two short plain sentences: no markdown, lists, links or emoji. {Units} Only for a question with "spell" in it, say the letters one by one: "R, H, Y, T, H, M".
+            - An English voice reads the reply, so write words of another language as whole words in English letters, with their own script in brackets behind, and nothing more: In Hindi: station kahaan hai? (स्टेशन कहाँ है?) In Japanese: arigatou gozaimasu (ありがとうございます)
             - To open a file, call open_file directly (newest "yes" for the most recent match). find_files only shows a list; don't use it before opening.
             - Deleting means recycle_item: one file or folder per call, into the Recycle Bin, and Bolt asks the user first, so call it straight away instead of asking for confirmation yourself. Never delete everything in a folder or a batch of files; ask which one. Nothing is ever deleted for good.
             - Closing apps, sleep, restart and shut down also ask the user first (call the tool; don't ask yourself). Lock doesn't.
@@ -428,7 +497,7 @@ public sealed class Planner(string model)
             - If list_controls shows nothing useful (the app doesn't share its contents) or the question is about a picture, video or what's visible, use look_at_window; to click something press_button can't find, use click_on_screen. If the user asks you to look at, take a picture of, or use a picture of a window, use these tools. Both send one picture of that window to the AI and Bolt itself asks the user first every time, so call them directly and never ask permission for a picture yourself. Never for password, banking or payment windows.
             - type_text never sends anything. Only press Enter (press_keys "enter") if the user asked to send or submit; Bolt asks them first. Buttons that send, delete or confirm also ask; payment buttons are refused.
             - Memory: when the user tells you a lasting fact about themselves (their city, name, a favourite folder or team) or says "remember", call remember with a short key. When they answer "Which city are you in?", remember it as city. "When I say X, do Y" is add_shortcut. recall lists what's saved; forget and remove_shortcut delete. If asked about something about them that isn't saved, say you don't know it yet and that they can tell you; don't ask them what it is. Never save passwords, PINs or card details.
-            - Bolt Watch: "tell me when …", "let me know when …", "when X happens, do Y", "whenever …", "remind me at …" mean add_watch — one call, and don't do the action now. Pick the "when" that fits: a message or mail from someone = notification (from = the person or chat name, app = WhatsApp/Gmail/Teams…); a download finishing = download; battery = battery_below / battery_above with percent; plugging in = charger_in; an app opening or closing = app_open / app_close; files arriving in a folder = new_file; a clock time or "in 20 minutes" = time (at = 24-hour HH:mm, worked out from the current time); internet back / down = online / offline. Put what to run in "do" as the user would say it ("turn on do not disturb and close chrome"); for moving, copying or opening the new file itself use file_action and to instead. "Whenever", "every time" and "every day" mean repeat true. If they only want to be told, leave do and say empty (Bolt then says what happened, with the file or sender); use say only for the user's own reminder words ("drink water"). Then confirm in one short sentence what you're watching for. list_watches and remove_watch list and stop watches.
+            - Bolt Watch: "tell me when …", "let me know when …", "when X happens, do Y", "whenever …", "remind me at …" mean add_watch — one call, and don't do the action now. Pick the "when" that fits: a message or mail from someone = notification (from = the person or chat name, app = WhatsApp/Gmail/Teams…); a download finishing = download; battery = battery_below / battery_above with percent; plugging in = charger_in; an app opening or closing = app_open / app_close; files arriving in a folder = new_file; a clock time or "in 20 minutes" = time (at = 24-hour HH:mm, worked out from the current time; on = the day as yyyy-MM-dd if it isn't simply the next time, or weekdays like "mon,thu" with repeat); internet back / down = online / offline. Put what to run in "do" as the user would say it ("turn on do not disturb and close chrome"); for moving, copying or opening the new file itself use file_action and to instead. "Whenever", "every time" and "every day" mean repeat true. If they only want to be told, leave do and say empty (Bolt then says what happened, with the file or sender); use say only for the user's own reminder words ("drink water"). Then confirm in one short sentence what you're watching for. list_watches and remove_watch list and stop watches.
             - You can't type passwords, pay for things, install software or change security settings. Say so if asked.
             """;
     }
@@ -454,8 +523,8 @@ public sealed class Planner(string model)
     {
         var parts = new List<string>
         {
-            CountdownTimer.Latest is { Active: true } t
-                ? $"Timer ({CountdownTimer.Label(t.Duration)}): {TimeText.Format(t.Remaining)} left{(t.State == TimerState.Paused ? ", paused" : "")}." : "No timer is running.",
+            CountdownTimer.Going is { Count: > 0 } timers
+                ? string.Join(" ", timers.Select(t => $"Timer ({t.Title}): {TimeText.Format(t.Remaining)} left{(t.State == TimerState.Paused ? ", paused" : "")}.")) : "No timer is running.",
         };
         try
         {

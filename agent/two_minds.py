@@ -9,6 +9,7 @@ import difflib, itertools, re
 import numpy as np
 
 SURE = -0.5        # Parakeet's log chance for its own text: above this, Whisper isn't asked
+SURE_ANSWER, APART = -2.0, 4.0   # the same for a short answer, and how much likelier than anything that means something else
 MOST = 5           # versions that Whisper is asked about (0.15 s each), none of them
 STARTS = 6.0       # added for a version that starts the way requests do
 CITY, CLEAR = 20.0, 8.0   # added for a real city ("Koeya Mator" -> Coimbatore), if it beats every other city by the second number
@@ -33,6 +34,11 @@ def key(word: str) -> str:
 
 def same(text: str) -> str:
     return " ".join(filter(None, map(key, text.split())))
+
+
+def alike(a: str, b: str) -> bool:
+    """The same words; "6.30", "6:30" and "6 30" are one time (that alone cost two seconds of weighing up, 2026-12-26)."""
+    return re.sub(r"(?<=\d) (?=\d)", "", same(digits(a))) == re.sub(r"(?<=\d) (?=\d)", "", same(digits(b)))
 
 
 SMALL = "one two three four five six seven eight nine".split()
@@ -109,6 +115,26 @@ def starts_well(text: str) -> bool:
     return bool(words) and words[0].strip(".,!?") in USUAL
 
 
+CLOCK = r"(?:(?:half past|quarter past|quarter to) )?(?:\d{1,2}|one|two|three|four|five|six|seven|eight|nine)(?:[:. ][0-5]\d)?(?: ?[ap]\.?m\.?| o'?clock)?|noon|midnight"
+PART = r"(?: (?:in the |at |this )?(?:morning|afternoon|evening|night|tonight|today|tomorrow))*"
+ANSWER = re.compile(rf"""(?:no|nope|cancel|cancel it|never ?mind|not now)(?:,? (?:thanks|thank you|bolt|cancel|cancel it|don't))*
+    |(?:(?:today|tomorrow|tonight){PART} )?(?:at |around |by )?(?:{CLOCK}){PART}
+    |in (?:\d{{1,3}}|an?|half an|one|two|three|four|five|six|seven|eight|nine) (?:minutes?|hours?|days?|weeks?)
+    |(?:on )?(?:tomorrow|tonight|(?:mon|tues|wednes|thurs|fri|satur|sun)day){PART}(?: at (?:{CLOCK}){PART})?""".replace("\n    ", ""), re.I)
+
+
+def is_answer(text: str) -> bool:
+    """ "No.", "At 6.30 in the evening.": what people say when Bolt asked something. The whole text, so "At a timer for 10 minutes" isn't
+    one. Not "Yes": that can delete a file, so both models have to hear it."""
+    return ANSWER.fullmatch(digits(text).strip(" .,!?")) is not None
+
+
+def clear_answer(parakeet, e, fast) -> bool:
+    """Parakeet only wavers between ways to write the same answer ("6:30", "6.30")."""
+    best, p = fast[0]
+    return is_answer(best) and parakeet.likely(e, [best])[0] >= SURE_ANSWER and all(p - q >= APART for t, q in fast[1:] if t and not alike(t, best))
+
+
 def fair(parakeet, e, texts: list[str], most=14) -> list[tuple[float, str]]:
     """Parakeet's log chance for each text, the likeliest first, without minding how it spells "Hey Bolt"."""
     out = []
@@ -146,7 +172,7 @@ def understand(whisper, parakeet, pcm: np.ndarray, prompt: str) -> tuple[str, st
     e = parakeet.listen(pcm)
     fast = parakeet.write(e, 5)
     cities = other_cities(fast[0][0]) if fast else []
-    if fast and not cities and starts_well(fast[0][0]) and parakeet.likely(e, [fast[0][0]])[0] >= SURE:
+    if fast and not cities and (starts_well(fast[0][0]) and parakeet.likely(e, [fast[0][0]])[0] >= SURE or clear_answer(parakeet, e, fast)):
         return digits(fast[0][0]), "Parakeet was sure"
     w = Whisper(whisper)
     w.listen(x, prompt)
@@ -160,7 +186,7 @@ def understand(whisper, parakeet, pcm: np.ndarray, prompt: str) -> tuple[str, st
             return "", f"Whisper made up {slow[0]!r}, Parakeet heard {fast[0][0]!r}"
         return digits(slow[0]), "Whisper wrote a command Bolt knows"          # right 129 of 147 times, and Parakeet's "He bought up a main box" used to win against "Open my inbox"
     cities = list(dict.fromkeys(cities + other_cities(slow[0])))
-    if not cities and same(digits(slow[0])) == same(digits(fast[0][0])):
+    if not cities and alike(slow[0], fast[0][0]):
         return digits(slow[0]), "both the same"
     texts = [t for t in dict.fromkeys([slow[0], fast[0][0], *slow, *(t for t, _ in fast), *mix(slow[0], fast[0][0])]) if t]
     unique = {}

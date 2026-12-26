@@ -18,7 +18,104 @@ public static class OwnRequests
         s = Rx(@"[\s,.!?]*(\b(please|for me|thanks|thank you|bolt)[\s,.!?]*)*$").Replace(s, "");
         s = Rx(@"\b([ap])\.? ?m\b\.?").Replace(s, "$1m");
         s = OwnAnswers.Digits(s);
-        return Reminder(s, now) ?? Weather(s) ?? Clock(s);
+        return Reminder(s, now) ?? OnDay(s, now) ?? Weather(s, now) ?? Clock(s) ?? Money(s) ?? List(s) ?? Calendar(s, now) ?? Notifications(s) ?? AboutPc(s) ?? MyDay(s);
+    }
+
+    /// <summary>"Remind me to call the bank": what to remind about, when nothing says when. Bolt then asks for the time itself.</summary>
+    public static string? WithoutTime(string raw)
+    {
+        string s = Rx(@"^\W*((hey|hi|okay|ok) )?(bolt\W+)?((please|so|and|can you|could you|will you|would you|bolt)\W+)*").Replace(raw.Replace('’', '\'').Trim(), "").TrimEnd('.', '!', '?', ' ');
+        var m = Rx(@"^(?:remind me|(?:set|put|create|make|add)(?: me)? (?:a|another) reminder) (?:to|that|about|for) (?<what>.+)$").Match(s);
+        string what = m.Groups["what"].Value;
+        return !m.Success || More.IsMatch(what) || Rx(@"\b(at|in|by|before|after|around) (\d|an? (hour|minute)|half|noon|midnight|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)|\b(today|later|soon|morning|afternoon|evening|night|o'?clock|week|month)\b|\d ?(am|pm)\b").IsMatch(what) ? null : what;
+    }
+
+    /// <summary>The answer to "When should I remind you?": "at 6:30 in the evening", "tomorrow", "in an hour", "on Friday at 5".</summary>
+    public static ToolCall? WithTime(string what, string when, DateTime now)
+    {
+        when = Rx(@"^\W*(remind me |make it |let's say |say |maybe |how about )?").Replace(when.Trim().TrimEnd('.', '!', '?', ' '), "");
+        return For($"remind me {when} to {what}", now) ?? For($"remind me at {when} to {what}", now);
+    }
+
+    // ------------------------------------------------------------------ another day
+
+    const string WeekDays = "monday|tuesday|wednesday|thursday|friday|saturday|sunday";
+    static readonly string[] Months = ["january", "february", "march", "april", "may", "june", "july", "august", "september", "october", "november", "december"];
+    static string AnyMonth => string.Join("|", Months.Select(m => m.Length > 4 ? $"{m}|{m[..3]}" : m));
+
+    /// <summary>
+    /// "Remind me on Friday at 5 pm to …", "every Monday at 9", "on 3 January", "in two weeks". The day is read here and "tomorrow" or "every day" put
+    /// in its place, so everything else is understood the same way; then the real day goes back in. A reminder without a time is for 9 in the morning,
+    /// 3 in the afternoon, 6 in the evening or 9 at night.
+    /// </summary>
+    static ToolCall? OnDay(string s, DateTime now)
+    {
+        if (!Rx(@"^(remind me|wake me|(set|put|create|make|add|start)\b.*\b(reminder|alarm)\b)").IsMatch(s)) return null;
+        string on = "", plain = s;
+        var m = Rx($@"\b(?:on |for )?every (?<d>weekday|week day|weekend|(?:{WeekDays})(?:(?:,| and|, and) (?:every )?(?:{WeekDays}))*)s?\b|\bon (?<d>weekdays|weekends|(?:{WeekDays})s(?: and (?:{WeekDays})s)*)\b").Match(s);
+        if (m.Success)
+        {
+            string d = m.Groups["d"].Value.ToLowerInvariant();
+            on = d.StartsWith("weekend") ? "sat,sun" : d.StartsWith("week") ? "mon,tue,wed,thu,fri" : string.Join(",", Rx(WeekDays).Matches(d).Select(x => x.Value[..3]));
+            plain = s[..m.Index] + "every day" + s[(m.Index + m.Length)..];
+        }
+        else if (Date(s, now) is var (date, at, length))
+        {
+            on = date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+            plain = s[..at] + "tomorrow" + s[(at + length)..];
+        }
+        plain = Rx(@"\s+").Replace(plain, " ").Trim();
+        var call = plain == s ? null : Reminder(plain, now);
+        if (call is null && Rx(@"^(remind me|(set|put|create|make|add)\b.*\breminder\b)").IsMatch(s))
+            call = Reminder(Rx(@"\btomorrow(?: (morning|afternoon|evening|night))?\b|\bevery day\b").Replace(plain, x => (x.Value[0] is 'e' or 'E' ? "every day" : "tomorrow") + " at " + x.Groups[1].Value.ToLowerInvariant() switch { "afternoon" => "3 pm", "evening" => "6 pm", "night" => "9 pm", _ => "9 am" }, 1), now);
+        if (call is null || on.Length == 0) return call;
+        if (Watches.Day(on) is { } day && day == now.Date && TimeSpan.Parse(call.Arg("at")) <= now.TimeOfDay)
+        {
+            if (!Rx($@"\b({WeekDays})\b").IsMatch(s)) return null;
+            on = day.AddDays(7).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);      // it's Friday evening: "on Friday at 9 am" is next week's
+        }
+        return new ToolCall(call.Name, [.. call.Args.Where(a => a.Key != "on").Select(a => (a.Key, a.Value)), ("on", on)]);
+    }
+
+    /// <summary>The first day named in the sentence, and where it stands.</summary>
+    static (DateTime Date, int At, int Length)? Date(string s, DateTime now)
+    {
+        (DateTime, int, int) Found(DateTime d, Match m) => (d, m.Index, m.Length);
+        var today = now.Date;
+        if (Rx(@"\b(?:on )?(?:the )?day after tomorrow\b").Match(s) is { Success: true } a) return Found(today.AddDays(2), a);
+        if (Rx(@"\bin (?<n>\d{1,2}|an?|one) (?<u>day|week)s?\b(?: time)?").Match(s) is { Success: true } i)
+            return Found(today.AddDays((int.TryParse(i.Groups["n"].Value, out int k) ? k : 1) * (i.Groups["u"].Value.ToLowerInvariant() == "week" ? 7 : 1)), i);
+        var dm = Rx($@"\b(?:on )?(?:the )?(?<d>\d{{1,2}})(?:st|nd|rd|th)?(?: of)? (?<m>{AnyMonth})\b(?:,? (?<y>20\d\d))?").Match(s);
+        if (!dm.Success) dm = Rx($@"\b(?:on )?(?<m>{AnyMonth}) (?:the )?(?<d>\d{{1,2}})(?:st|nd|rd|th)?\b(?! ?(?:am|pm|:))(?:,? (?<y>20\d\d))?").Match(s);
+        if (dm.Success)
+        {
+            int month = Array.FindIndex(Months, x => x.StartsWith(dm.Groups["m"].Value[..3], StringComparison.OrdinalIgnoreCase)) + 1, d = int.Parse(dm.Groups["d"].Value);
+            int year = dm.Groups["y"].Success ? int.Parse(dm.Groups["y"].Value) : now.Year;
+            if (d < 1 || d > DateTime.DaysInMonth(year, month)) return null;
+            var at = new DateTime(year, month, d);
+            if (at < today) { if (dm.Groups["y"].Success || d > DateTime.DaysInMonth(year + 1, month)) return null; at = new DateTime(year + 1, month, d); }
+            return Found(at, dm);
+        }
+        if (Rx(@"\bon the (?<d>\d{1,2})(?:st|nd|rd|th)\b").Match(s) is { Success: true } th)
+        {
+            int d = int.Parse(th.Groups["d"].Value);
+            for (int n = 0; n < 3 && d is >= 1 and <= 31; n++)
+            {
+                var first = new DateTime(now.Year, now.Month, 1).AddMonths(n);
+                if (d <= DateTime.DaysInMonth(first.Year, first.Month) && first.AddDays(d - 1) >= today) return Found(first.AddDays(d - 1), th);
+            }
+            return null;
+        }
+        if (Rx($@"\b(?:on )?(?:(?<next>next)|this(?: coming)?|coming)? ?(?<w>{WeekDays})\b(?!'s)").Match(s) is { Success: true } w)
+        {
+            var day = Enum.Parse<DayOfWeek>(w.Groups["w"].Value, true);
+            int ahead = ((int)day - (int)today.DayOfWeek + 7) % 7;
+            // "next Friday", said on a Wednesday, is the one in next week
+            if (w.Groups["next"].Success) ahead = ahead == 0 ? 7 : ((int)today.DayOfWeek + 6) % 7 + ahead <= 6 ? ahead + 7 : ahead;
+            int skip = w.Value.Length - w.Value.TrimStart().Length;
+            return (today.AddDays(ahead), w.Index + skip, w.Length - skip);
+        }
+        return null;
     }
 
     // ------------------------------------------------------------------ alarms and reminders
@@ -28,6 +125,9 @@ public static class OwnRequests
     /// <summary>"6 am", "tomorrow at 7:30", "half past 5 in the evening", "noon", "in 20 minutes".</summary>
     const string When = @"(?:in (?:(?<n>\d{1,3}|an?|half an) (?<unit>minutes?|mins?|hours?)(?<half> and a half)?)(?: from now)?" +
                         @"|(?:(?<day>tomorrow|today|tonight)(?: (?<dp>morning|afternoon|evening|night))? )?(?:(?:at|for|by|around) )?(?:(?<word>noon|midday|midnight)|" + "(?<clock>" + Clocked + ")" + @"(?<part>(?: (?:in the |this |at )?(?:morning|afternoon|evening|night|tonight|today))?))(?<day2> tomorrow(?: (?<dp2>morning|afternoon|evening|night))?)?)";
+
+    /// <summary>More than something to be told: a condition, a second request, or another time.</summary>
+    static readonly Regex More = Rx(@"\b(if|when|whenever|every|until|unless|remind|alarm|timer)\b|\b(and|then)( then)? (open|close|play|pause|set|turn|start|stop|shut|restart|delete|move|send|show|tell|mute|lock|find|search|make|create|put)\b|\b(tomorrow|tonight|monday|tuesday|wednesday|thursday|friday|saturday|sunday|next|january|february|march|april|june|july|august|september|october|november|december)\b");
 
     static ToolCall? Reminder(string s, DateTime now)
     {
@@ -45,17 +145,17 @@ public static class OwnRequests
             alarm = false;
             about = m.Groups["what"].Value.Trim(' ', ',', '.');
             // more than something to be told: another request, a condition, or a second time in it
-            if (Rx(@"\b(if|when|whenever|every|until|unless|remind|alarm|timer)\b|\b(and|then)( then)? (open|close|play|pause|set|turn|start|stop|shut|restart|delete|move|send|show|tell|mute|lock|find|search|make|create|put)\b|\b(tomorrow|tonight|monday|tuesday|wednesday|thursday|friday|saturday|sunday|next|january|february|march|april|june|july|august|september|october|november|december)\b").IsMatch(about)) return null;
+            if (More.IsMatch(about)) return null;
         }
-        if (!m.Success || At(m, now, wake) is not { } at) return null;
+        if (!m.Success || At(m, now, wake, alarm) is not { } at) return null;
         bool every = m.Groups["daily"].Success || m.Groups["daily2"].Success;
         // Bolt Watch keeps only a time of day: it goes off the next time the clock shows it
         var next = now.Date + at.TimeOfDay;
         if (next <= now) next = next.AddDays(1);
-        if (!every && next.Date != at.Date) return null;
         string say = wake ? "Time to wake up" : alarm ? "Your alarm" : about.Length > 0 ? You(about) : "Your reminder";
         var args = new List<(string, string)> { ("when", "time"), ("at", at.ToString("HH:mm", CultureInfo.InvariantCulture)), ("say", say) };
         if (every) args.Add(("repeat", "true"));
+        else if (next.Date != at.Date) args.Add(("on", at.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)));
         return new ToolCall("add_watch", [.. args]);
     }
 
@@ -68,7 +168,7 @@ public static class OwnRequests
     }
 
     /// <summary>The date and time meant. A bare "5" is the next 5 o'clock there is, morning or evening; "wake me up at 7" is the morning.</summary>
-    static DateTime? At(Match m, DateTime now, bool wake)
+    static DateTime? At(Match m, DateTime now, bool wake, bool alarm)
     {
         if (m.Groups["unit"].Success)
         {
@@ -103,16 +203,17 @@ public static class OwnRequests
         }
         var at = now.Date.AddDays(tomorrow ? 1 : 0).AddHours(h).AddMinutes(min0);
         if (fixedHalf) return at > now ? at : today ? null : at.AddDays(1);
-        if (tomorrow) return h == 12 ? at : null;                                             // "tomorrow at 5": ask the AI, it may ask back
+        // "tomorrow at 5": an alarm rings in the morning, a reminder comes when people are up. Bolt says "5:00 PM" back, so a wrong guess is heard
+        if (tomorrow) return h == 12 || alarm || h >= 7 ? at : at.AddHours(12);
         while (at <= now) at = at.AddHours(12);
         return today && at.Date != now.Date ? null : at;
     }
 
     // ------------------------------------------------------------------ weather
 
-    const string Day = @"(?<day>today|now|right now|outside|tonight|tomorrow|this weekend|on the weekend|at the moment|currently)";
+    const string Day = @"(?<day>(?:today|tomorrow|this|(?:on |this )?(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday)) (?:in the )?(?:morning|afternoon|evening|night)|(?:on |this )?(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday)|today|now|right now|outside|tonight|tomorrow|this weekend|on the weekend|at the moment|currently)";
 
-    static ToolCall? Weather(string s)
+    static ToolCall? Weather(string s, DateTime now)
     {
         string tail = $@"(?: (?:like|going to be|be|gonna be))*(?: {Day})*(?: (?:in|at|for) (?<place>[^\d,.?]+?))?(?: {Day.Replace("<day>", "<day2>")})*$";
         string ask;
@@ -121,20 +222,101 @@ public static class OwnRequests
         else if ((m = Rx($@"^(?:is it|is it going to|is it gonna|will it|does it look like|is there|will there be)(?: going to| be| any)* (?:rain|raining|rainy|rains)(?: ?fall)?{tail}").Match(s)).Success) ask = "rain";
         else if ((m = Rx($@"^(?:do i need|will i need|should i (?:take|bring|carry|get)|do i have to (?:take|carry|bring))(?: to (?:take|carry|bring))? (?:an?|my|the) (?:umbrella|raincoat|rain coat){tail}").Match(s)).Success) ask = "umbrella";
         else if ((m = Rx($@"^how (?:hot|cold|warm|cool) is it{tail}").Match(s)).Success) ask = "sky";
+        else if ((m = Rx($@"^(?:(?:what time|when)(?: is| does| will| was)?|what's|what is) (?:the )?(?:time of )?(?:sun ?(?<up>rises?|come up|comes up)|sun ?(?:sets?|go down|goes down))(?: be)?{tail}").Match(s)).Success) ask = m.Groups["up"].Success ? "sunrise" : "sunset";
+        else if ((m = Rx($@"^(?:(?:what's|whats|what is|how's|how is|check|tell me) )?(?:the )?(?:current )?(?:air quality(?: index)?|aqi|air pollution|pollution(?: level)?|air){tail}").Match(s)).Success && !Rx(@"^(the )?(air|pollution)$").IsMatch(s)) ask = "air";
         else return null;
         string place = Rx(@"^the ").Replace(m.Groups["place"].Value.Trim(), "");
         string day = (m.Groups["day2"].Success ? m.Groups["day2"].Value : m.Groups["day"].Value).ToLowerInvariant();
         if (place.Split(' ').Length > 4 || Rx(@"\b(and|or|than|versus|compared|morning|afternoon|evening|week|days?|next|monday|tuesday|wednesday|thursday|friday|saturday|sunday|my|here|there|room|house|cpu|laptop|computer|pc)\b").IsMatch(place)) return null;
-        day = day is "tonight" or "tomorrow" ? day : day.Contains("weekend") ? "weekend" : "today";
+        string part = Rx(@"\b(morning|afternoon|evening|night)$").Match(day).Value;
+        string date = Rx($@"\b({WeekDays})\b").Match(day) is { Success: true } wd && Date("on " + wd.Value, now) is var (on, _, _) ? on.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)
+            : day.Contains("tomorrow") ? "tomorrow" : day == "tonight" ? day : day.Contains("weekend") ? "weekend" : "today";
+        day = part.Length > 0 && ask is not ("sunrise" or "sunset" or "air") ? $"{date} {part}" : date;
+        if (ask == "air" && day != "today") return null;                  // there is only the air of now
         if (ask == "rain" && Rx(@"^is it raining\b").IsMatch(s) && day == "today") ask = "raining";
         return new ToolCall("weather", ("place", place), ("day", day), ("ask", ask));
     }
 
     static ToolCall? Clock(string s)
     {
+        if (Rx(@"^(?:what's|what is|tell me) the time difference (?:between (?<b>[^\d,.?]+?) and (?<a>[^\d,.?]+)|(?:with|to|from here to) (?<a>[^\d,.?]+))$").Match(s) is { Success: true } gap)
+            return new ToolCall("time_in", ("place", gap.Groups["a"].Value), ("than", Rx("^(here|me|us|my city)?$").IsMatch(gap.Groups["b"].Value) ? "here" : gap.Groups["b"].Value));
         var m = Rx(@"^(?:(?:what's|whats|what is|tell me|do you know) )?(?:what )?(?:the )?(?:current )?time(?: is it)?(?: right)?(?: now)? in (?<place>[^\d,.?]+?)(?: right now| now)?$").Match(s);
         string place = m.Groups["place"].Value.Trim();
         return !m.Success || place.Split(' ').Length > 4 || Rx(@"\b(minutes?|hours?|days?|and|or|morning|evening|if|when|total)\b").IsMatch(place) ? null : new ToolCall("time_in", ("place", place));
+    }
+
+    // ------------------------------------------------------------------ money, lists, calendar
+
+    static ToolCall? Money(string s)
+    {
+        s = Rx(@"([$€£₹]) ?(\d[\d,.]*\d|\d)").Replace(s, x => $"{x.Groups[2].Value} {x.Groups[1].Value switch { "$" => "dollars", "€" => "euros", "£" => "pounds", _ => "rupees" }}");
+        s = Rx(@"(?<=\d),(?=\d{2,3}\b)").Replace(s, "");
+        const string N = @"\d+(?:\.\d+)?|an?|one";
+        string cur = Currencies.Any;
+        var m = Rx($@"^(?:convert|exchange|change|what's|what is|what are|how much is|how much are|how much)? ?(?:the )?(?:value of |price of )?(?<n>{N})? ?(?<a>{cur}) (?:in|to|into|worth in|is in|equals? in) (?<b>{cur})(?: today| now)?$").Match(s);
+        if (!m.Success) m = Rx($@"^how many (?<b>{cur}) (?:is|are|are in|is in|are there in|in|for|do i get for|will i get for|can i get for) (?<n>{N}) (?<a>{cur})(?: today| now)?$").Match(s);
+        if (!m.Success) m = Rx($@"^(?:what's|what is|how much is|tell me|check)? ?(?:the |an? |one )?(?:current )?(?<a>{cur}) (?:exchange rate|rate|price|worth)(?: (?:in|to) (?<b>{cur}))?(?: today| now)?$").Match(s);
+        if (!m.Success) return null;
+        string from = Currencies.Code(m.Groups["a"].Value)!, to = m.Groups["b"].Success ? Currencies.Code(m.Groups["b"].Value)! : Currencies.Here;
+        string n = m.Groups["n"].Value is "" or "a" or "an" or "one" ? "1" : m.Groups["n"].Value;
+        return from == to ? null : new ToolCall("convert_money", ("amount", n), ("from", from), ("to", to));
+    }
+
+    const string AList = @"(?:my |the |our )?(?<list>shopping|grocery|groceries|to[- ]?do|packing|task|tasks|wish|reading|watch|christmas|gift)(?: ?list)";
+
+    static ToolCall? List(string s)
+    {
+        ToolCall Do(string action, Match m) => new("my_list", ("list", m.Groups["list"].Value.ToLowerInvariant()), ("action", action), ("items", m.Groups["x"].Value.Trim()));
+        Match m;
+        if ((m = Rx($@"^(?:add|put|write|include) (?<x>.+?) (?:to|on|in|into|onto) {AList}$").Match(s)).Success) return More.IsMatch(m.Groups["x"].Value) ? null : Do("add", m);
+        if ((m = Rx($@"^(?:remove|delete|take|cross|scratch|check|tick) (?<x>.+?) (?:off|from|out of|off of) {AList}$").Match(s)).Success) return Do("remove", m);
+        if ((m = Rx($@"^(?:clear|empty|delete|erase|reset|throw away) (?:everything (?:on|from) |all of )?{AList}$").Match(s)).Success) return Do("clear", m);
+        if ((m = Rx($@"^(?:(?:what's|what is|what do i have|what have i got|is there anything|do i have anything) (?:on|in) |read(?: me| out)? |show(?: me)? |tell me |open |what's |what is )?{AList}$").Match(s)).Success) return Do("read", m);
+        return null;
+    }
+
+    static ToolCall? Calendar(string s, DateTime now)
+    {
+        const string thing = @"(?:meetings?|appointments?|events?|classes|class|calls?)";
+        if (Rx($@"^(?:when(?:'s| is)|what(?:'s| is)|tell me|show me) (?:my |the )?next (?:meeting|appointment|event|class|calendar event)$").IsMatch(s)) return new ToolCall("calendar", ("day", "next"));
+        string day = $@"(?<day>today|tomorrow|this week|the week|(?:on |this )?(?:{WeekDays}))";
+        var m = Rx($@"^(?:(?:what's|what is|what do i have|do i have anything|is there anything|anything|what have i got) (?:on |in )?(?:my |the )?(?:calendar|schedule|agenda)|(?:show me |check |open |read(?: me)? |tell me )?my (?:calendar|schedule|agenda)|(?:do i have|have i got|are there) (?:any |an? )?{thing}(?: on my calendar)?|what {thing} do i have|what do i have (?:on|planned|going on))(?: for)?(?: {day})?$").Match(s);
+        if (!m.Success || Rx("^open ").IsMatch(s)) return null;
+        string d = m.Groups["day"].Value.ToLowerInvariant();
+        return new ToolCall("calendar", ("day", d is "" or "today" ? "today" : d == "tomorrow" ? d : d.Contains("week") ? "week" : Date(d, now) is var (on, _, _) ? on.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) : "today"));
+    }
+
+    static ToolCall? Notifications(string s)
+    {
+        const string any = @"(?:notifications?|messages?|alerts?)";
+        ToolCall Do(string from, bool last) => new("read_notifications", ("from", from), ("last", last ? "true" : ""));
+        if (Rx($@"^(?:do i have|have i got|are there|is there|any|got any)(?: any| a)?(?: new| unread)?(?: {any})(?: (?:right )?now| today| for me)?$|^(?:read|check|show|tell)(?: me)?(?: out)? (?:my |the |all my )?(?:new |latest |last |recent |unread )?(?:notifications|messages|alerts)(?: to me)?$|^what (?:did i miss|have i missed)$|^what(?:'s| is| are) (?:my |the )?(?:new |latest |recent )?(?:notifications|messages)$|^any(?:thing)? new(?: messages| notifications)?(?: for me)?$|^did (?:anyone|anybody|someone|somebody) (?:text|message|write to|write) me$").IsMatch(s)) return Do("", false);
+        var m = Rx($@"^(?:do i have|have i got|are there|any)(?: any| a)?(?: new| unread)? {any} (?:from|on|in) (?<w>[^\d,.?]+)$").Match(s);
+        if (!m.Success) m = Rx($@"^(?:read|show|tell)(?: me)?(?: out)? (?:my |the )?(?:new |latest |recent |unread )?(?<w>whatsapp|telegram|gmail|outlook|teams|slack|discord|instagram|signal|messenger) (?:messages|notifications)$").Match(s);
+        if (!m.Success) m = Rx($@"^did (?<w>[^\d,.?]+?) (?:text|message|write to|write) me(?: back)?$").Match(s);
+        if (m.Success) return m.Groups["w"].Value.Split(' ').Length > 3 ? null : Do(m.Groups["w"].Value, false);
+        m = Rx($@"^(?:read|show|tell|play)(?: me)?(?: out)? (?:my |the )?(?:last|latest|newest) (?:notification|message)(?: (?:from|on) (?<w>[^\d,.?]+))?$|^what(?:'s| is| was) (?:my |the )?(?:last|latest|newest) (?:notification|message)(?: (?:from|on) (?<w>[^\d,.?]+))?$|^what did (?<w>[^\d,.?]+?) (?:text|message|write|send)(?: me)?$").Match(s);
+        return m.Success && m.Groups["w"].Value.Split(' ').Length <= 3 ? Do(m.Groups["w"].Value, true) : null;
+    }
+
+    static ToolCall? MyDay(string s) =>
+        Rx(@"^good morning(?: everyone| buddy| bro)?$").IsMatch(s) ? new("my_day", ("greet", "true"))
+        : Rx(@"^(?:how(?:'s| is| does)|what(?:'s| is| does)) my day(?: look(?:ing)?)?(?: like)?(?: today)?$|^(?:give me |tell me |read me |what's |play )?(?:my |the |a )?(?:(?:morning|daily|day) (?:briefing|brief|summary|update)|briefing)(?: please)?$|^brief me(?: on my day)?$|^(?:what's|what is) (?:happening|going on|up|on) today$|^(?:what do i have|what have i got) (?:for )?today$|^(?:start|plan) my day$|^tell me about my day$").IsMatch(s) ? new("my_day") : null;
+
+    static ToolCall? AboutPc(string s)
+    {
+        const string pc = @"(?:(?:my|this|the) )?(?:laptop|pc|computer|machine|system|windows pc)";
+        string? what =
+            Rx($@"^how much (?:ram|memory) (?:does {pc} have|do i have|is (?:there )?(?:in|on) {pc}|is (?:free|left)|have i got)(?: left| free)?$|^(?:what's|what is) (?:my|the) ram(?: size)?$").IsMatch(s) ? "memory"
+            : Rx($@"^(?:what|which)(?:'s| is)?(?: my| the)? (?:processor|cpu)(?: (?:do i have|does {pc} have|is (?:in )?{pc}|is this))?$|^(?:what's|what is) (?:my|the) (?:processor|cpu)$").IsMatch(s) ? "processor"
+            : Rx($@"^(?:what|which)(?:'s| is)?(?: my| the)? (?:graphics card|gpu|video card|graphics)(?: (?:do i have|does {pc} have|is (?:in )?{pc}))?$").IsMatch(s) ? "graphics"
+            : Rx($@"^(?:what|which) (?:version of windows|windows version|windows)(?: (?:do i have|is this|am i (?:on|using|running)|does {pc} have|is on {pc}))?$|^(?:what's|what is) (?:my|the) windows version$").IsMatch(s) ? "windows"
+            : Rx($@"^how long (?:has|have) (?:{pc}|my laptop) been (?:on|running|up)$|^when did i last restart(?: {pc})?$|^(?:what's|what is) (?:my|the) uptime$").IsMatch(s) ? "uptime"
+            : Rx($@"^(?:what's|what is|tell me|show me) (?:my|the|this pc's|my laptop's) (?:local )?ip(?: address)?$").IsMatch(s) ? "address"
+            : Rx(@"^(?:what's|what is|tell me|show me) (?:my|the) (?:public|external|internet) ip(?: address)?$").IsMatch(s) ? "public address"
+            : Rx($@"^why(?:'s| is) {pc} (?:so |very |really |running |being |getting )*(?:slow|laggy|lagging|slowing down|hot|hanging|loud|noisy)(?: today)?$|^what(?:'s| is) (?:slowing (?:down )?{pc}(?: down)?|(?:using|eating|taking)(?: up)? (?:all |so much |the most |most of |up )*(?:my |the )?(?:cpu|processor|memory|ram|battery))$|^(?:which|what) (?:apps?|programs?|app is|program is) (?:is |are |use |uses |using |taking )*(?:the most |most |all |so much )*(?:my |the )?(?:cpu|processor|memory|ram)$").IsMatch(s) ? "busy" : null;
+        return what is null ? null : new ToolCall("about_pc", ("what", what));
     }
 
     /// <summary>"Watching for 5:00 PM" as Bolt says it: "OK, I'll remind you at 5:00 PM".</summary>
@@ -142,7 +324,7 @@ public static class OwnRequests
     {
         if (call.Name != "add_watch" || !title.StartsWith("Watching for ")) return title;
         if (call.Arg("when") != "time" || call.Arg("do").Length > 0) return title.Replace("Watching for ", "OK, watching for ");
-        bool next = TimeSpan.TryParse(call.Arg("at"), out var t) && t <= DateTime.Now.TimeOfDay && call.Arg("repeat") != "true";
+        bool next = TimeSpan.TryParse(call.Arg("at"), out var t) && t <= DateTime.Now.TimeOfDay && call.Arg("repeat") != "true" && call.Arg("on").Length == 0;
         string say = call.Arg("say");
         return title.Replace("Watching for ", say is "Your alarm" or "Time to wake up" ? "Alarm set for " : "OK, I'll remind you at ") + (next ? " tomorrow" : "")
              + (say is "" or "Your alarm" or "Time to wake up" or "Your reminder" ? "" : $": {char.ToLowerInvariant(say[0])}{say[1..]}");

@@ -64,6 +64,9 @@ Bolt puts a small black island at the top of your Windows screen. It shows your 
 | 🪟 **Windows** | "put Chrome on the left and Notepad on the right" · "show desktop" |
 | ⚙️ **Settings** | "dark mode" · "turn on Bluetooth" · "ugh, the screen is way too bright" |
 | 🧮 **Inside apps** | "open Calculator, work out 125 divided by 5 and tell me the answer" |
+| ⏰ **Reminders** | "wake me up at 7" (it rings until you say stop or snooze) · "set a pasta timer for 8 minutes" · "remind me every Monday at 9 to send the report" |
+| 📅 **Your day** | "good morning" (weather, calendar, reminders) · "what's on my calendar tomorrow" · "add milk and eggs to my shopping list" · "read my messages" |
+| ⚡ **Quick answers** | "100 dollars in rupees" · "when does the sun set" · "18 percent tip on 2400" · "why is my laptop so slow" |
 | 🌐 **The web** | "who won the last cricket world cup" · "what's the weather near me" |
 | 🧠 **Memory** | "remember my city is Hyderabad" · "when I say work mode, open VS Code and Chrome" |
 | 👀 **Your screen** | "look at this window and tell me what it says" (asks before sending a picture) |
@@ -115,9 +118,11 @@ It can watch notifications, downloads, new files, apps opening and closing, batt
 | Logs, notes and clipboard history | Results of the steps it takes, such as file names, or the text in an app it's working in |
 | | A picture of one window, only after you say yes each time |
 
-Keys, memory and watches are encrypted for your Windows account. There is no telemetry and no account. While your PC is locked, Bolt only does harmless things (timers, music, volume, the time). Weather requests send only the place to [Open-Meteo](https://open-meteo.com).
+Keys, memory and watches are encrypted for your Windows account. There is no telemetry and no account. While your PC is locked, Bolt only does harmless things (timers, music, volume, the time). Weather requests send only the place to [Open-Meteo](https://open-meteo.com), and money questions only the two currencies to [Frankfurter](https://frankfurter.dev).
 
-**No key?** The wake word, quick commands, alarms and reminders, weather, sums, files, windows, media and tools all work without any AI.
+**Your calendar and messages** never go to the AI: Bolt reads them out itself. The calendar comes straight from Google, Outlook or iCloud through your own private link (Settings › Utilities), which is stored encrypted.
+
+**No key?** The wake word, quick commands, alarms, reminders, lists, your calendar, weather, sums, money, files, windows, media and tools all work without any AI.
 
 <br>
 
@@ -205,13 +210,13 @@ These were typed into Bolt, so they test what it does, not how well it hears.
 
 **Hearing is tested on every code change.** [GitHub's free Windows PCs](https://github.com/cbharshainfinity07/BoltAi/actions/workflows/tests.yml) build Bolt, then computer voices say "Hey Bolt, …" to its real voice agent: clearly, in an Indian accent, fast, quietly, across a room, and over noise and music. Open a run to see the scores.
 
-**A harder hearing test:** 1,800 requests spoken by 150 computer voices under 12 conditions, run on GitHub's PCs (2026-12-24, as on a laptop with 12 GB of memory or more).
+**A harder hearing test:** 1,800 requests spoken by 150 computer voices under 12 conditions, run on GitHub's PCs (2026-12-26, with Bolt's own trained speech model, as on a laptop with 12 GB of memory or more).
 
 | | Result |
 |---|---|
 | Woke when called | **94.4%** (1,699 of 1,800) |
-| Woke **and** got the words right in 9 easier conditions (soft, fast, far away, music…) | **98.6%** (1,331 of 1,350) |
-| Woke **and** got the words right with loud noise or other people talking | **49%** (222 of 450), the weak spot |
+| Woke **and** got the words right in 9 easier conditions (soft, fast, far away, music…) | **98.4%** (1,329 of 1,350) |
+| Woke **and** got the words right with loud noise or other people talking | **56%** (250 of 450), the weak spot (49% with the untrained model) |
 | Woke by mistake | **0** times in 22.7 hours of people reading aloud; 3 times in 18.7 hours of recorded meetings, before the rules for quiet and normal rooms got stricter |
 
 Computer voices are easier than real people in real rooms, so expect less from your own.
@@ -238,7 +243,7 @@ Computer voices are easier than real people in real rooms, so expect less from y
 
 ## 🙏 Built on
 
-[Whisper](https://github.com/openai/whisper) · [faster-whisper](https://github.com/SYSTRAN/faster-whisper) · [openWakeWord](https://github.com/dscripka/openWakeWord) · [Parakeet](https://huggingface.co/nvidia/parakeet-tdt-0.6b-v2) · [Hush](https://github.com/pulp-vision/Hush) · [Kokoro](https://huggingface.co/hexgrad/Kokoro-82M) · [Vortice](https://github.com/amerkoleci/Vortice.Windows) · [Open-Meteo](https://open-meteo.com)
+[Whisper](https://github.com/openai/whisper) · [faster-whisper](https://github.com/SYSTRAN/faster-whisper) · [openWakeWord](https://github.com/dscripka/openWakeWord) · [Parakeet](https://huggingface.co/nvidia/parakeet-tdt-0.6b-v2) · [Hush](https://github.com/pulp-vision/Hush) · [Kokoro](https://huggingface.co/hexgrad/Kokoro-82M) · [Vortice](https://github.com/amerkoleci/Vortice.Windows) · [Open-Meteo](https://open-meteo.com) · [Frankfurter](https://frankfurter.dev)
 
 Bolt isn't affiliated with Apple or Microsoft.
 

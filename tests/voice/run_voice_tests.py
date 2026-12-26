@@ -117,6 +117,12 @@ def run_case(case: dict) -> dict:
         made = True
     if made:
         time.sleep(5)   # Windows Search indexes a new file within a few seconds; apps need a moment to show
+    # e.g. an alarm set by the case before: wait until the log says that it rings
+    if rx := case.get("after_log"):
+        t = time.time()
+        while time.time() - t < case.get("after_limit", 100) and not re.search(rx, log_file().read_text(encoding="utf-8", errors="replace")[case["_from"]:]):
+            time.sleep(0.3)
+        time.sleep(case.get("after_wait", 2))
     start = log_file().stat().st_size
     watch = "say" not in case   # a Bolt Watch case: set the event off, then grade what the watch did
     if watch:
@@ -202,7 +208,7 @@ def run_case(case: dict) -> dict:
             calls.append(name)
             if ai:
                 ai_calls.append(name)
-        if m := re.search(r"Planner: answered after \d+ step\(s\) in (\d+) ms: (.*)$", l):
+        if m := re.search(r"Planner: (?:answered|done) after \d+ step\(s\) in (\d+) ms(?:, no second one needed)?: (.*)$", l):
             planner_ms, answer = int(m.group(1)), m.group(2)
         if m := re.search(r"\((\d+) ms from start\)$", l):
             total_ms = int(m.group(1))
@@ -326,9 +332,11 @@ def main() -> None:
     if spoken:
         cases = make_spoken(cases, sounds)
     results = []
+    begun = log_file().stat().st_size if log_file().exists() else 0
     for n, case in enumerate(cases, 1):
         if spoken:
             case["_listens"] = agent_log().count(" listening\n")
+        case["_from"] = begun
         r = run_case(case)
         results.append(r)
         mark = "PASS" if r["pass"] else "FAIL"

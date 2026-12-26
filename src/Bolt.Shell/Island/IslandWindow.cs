@@ -215,7 +215,7 @@ public sealed partial class IslandWindow : IDisposable
         if (_ai) return;   // a voice session owns the island until it ends
         _eventTs = 0; _expireOnLeave = false; _activityTimer.Stop(); _clockTimer.Stop();
         _mediaExpanded = false;
-        _content = _timer.State == TimerState.Done && _settings.Current.UtilTimer ? IslandContent.ForTimerDone(CountdownTimer.Label(_timer.Duration))   // still ringing
+        _content = RingCard() is { } ring ? ring                                       // an alarm or a finished timer
             : _mediaActive && _media is { } m ? Player(m, false)
             : ActiveUtil() is { } u ? IslandContent.ForUtil(u, false)
             : ShelfRest() ?? IslandContent.For(IslandStateId.Idle, DateTime.Now);

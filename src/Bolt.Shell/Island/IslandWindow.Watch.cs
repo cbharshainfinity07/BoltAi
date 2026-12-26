@@ -101,6 +101,9 @@ public sealed partial class IslandWindow
 
     async void RunWatch(Watch w, string what, string file)
     {
+        bool onTime = w.When == "time" && w.Do.Length == 0 && what.StartsWith("It's ");
+        if (onTime && WatchTools.IsAlarm(w)) { Ring(new Ringing(w.Say == "Time to wake up" ? w.Say : "Alarm", Watches.SayTime(w.At), true, DateTime.Now)); return; }
+        if (onTime && NobodyHere()) Ring(new Ringing(w.Say.Length > 0 ? w.Say : "Your reminder", $"Reminder for {Watches.SayTime(w.At)}", false, DateTime.Now, Quiet: true));
         BeginSession();
         _watchRun = true;
         _watchPowerOk = w.Approved;

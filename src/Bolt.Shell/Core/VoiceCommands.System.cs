@@ -97,8 +97,31 @@ public static partial class VoiceCommands
         s = Rx(@"^(hey |ok |okay )?bolt,? ").Replace(s, "");
         s = Rx(@"^(please|can you|could you|will you)\s+").Replace(s, "");
         if (Rx(@"^(when|whenever|if) i say\b").IsMatch(s)) return false;
-        return Rx(@"^((let|tell|notify|alert|ping|warn) me( know)?|remind me|give me a (shout|heads up)|wake me)\b").IsMatch(s)
+        // "when does India play next" is a question: as a watch it wasn't allowed to search the web, and failed (2026-12-26)
+        if (Rx(@"^(tell me |let me know )?when('s|'re| is| are| was| were| does| do| did| will| would| can| could| should| has| have)\b").IsMatch(s)) return false;
+        if (Rx(@"^(tell me|let me know) when .+ (is|was|were|are)$").IsMatch(s)) return false;       // "tell me when Diwali is"
+        // "tell me a story" and "tell me about Mysuru" are no watches: only with something to wait for (2026-12-26)
+        if (Rx(@"^(tell me|let me know)\b").IsMatch(s))
+            return Rx(@"\b(when|whenever|once|as soon as|every time|each time|the moment|if (?!it\b|it's|there|he\b|she\b|they|i\b|i'm|you|we\b|my name)|at (\d|noon|midnight|half)|in \S+ (minutes?|hours?|seconds?)|every (day|morning|evening|night|hour|\w+day))\b").IsMatch(s)
+                && !Rx(@"^(tell me|let me know) (about|a|an|the|what|who|why|how|where|which|something|some|more)\b").IsMatch(s);
+        return Rx(@"^((notify|alert|ping|warn|remind|wake) me|give me a (shout|heads up))\b").IsMatch(s)
             || Rx(@"^(when|whenever|once|as soon as|every time|each time|the moment|if (my|the|a|any|someone|somebody|anyone))\b").IsMatch(s);
+    }
+
+    /// <summary>A question about the world that stands on its own ("how tall is Mount Everest"): nothing about this PC, the user, or what was said before.</summary>
+    public static bool IsFactQuestion(string text)
+    {
+        string s = Rx(@"^(hey |ok |okay )?bolt,? |^(please|can you tell me|could you tell me|tell me|do you know)\s+").Replace(Normalise(text), "");
+        if (s.Split(' ').Length is < 3 or > 16) return Rx(@"^((what's|what is|what are|give me|show me|read( me)?) )?(the )?((latest|today's|top|world|sports|cricket) )*(news|headlines)( today| right now)?$").IsMatch(s);
+        if (Rx(@"\b(my|me|i|i'm|we|our|us|you|your|this|that|these|those|it|its|here|he|she|they|him|her|his|their|there|pc|laptop|computer|files?|folders?|documents?|pdf|windows?|apps?|tabs?|timer|alarm|reminder|volume|battery|wi-?fi|bluetooth|bolt|screen|notes?|downloads?|downloaded|photos?|pictures?|open|opened|meeting|calendar|say|spell|translate|weather|time in|same)\b").IsMatch(s)) return false;
+        if (Rx(@"\b(and|then) (then )?(open|close|play|pause|set|remind|send|turn|make|create|save|write|type|show|put|add|tell|search|find)\b").IsMatch(s)) return false;
+        return Rx(@"^(who('s| is| was| are| were| won| invented| wrote| discovered| painted| founded| directed| sang| sings| plays| played| built| made| owns| runs)\b" +
+                  @"|how (tall|old|high|deep|big|large|far|long|heavy|fast|much (is|does|do|are|did)|many)\b" +
+                  @"|when('s| did| was| were| is| does| do| will| are)\b" +
+                  @"|(which|what) (country|city|team|movie|film|player|year|planet|state|river|company|animal|language|currency)\b" +
+                  @"|(what's|what is|what are|what was|what were) the (price|cost|population|capital|height|distance|score|result|latest|speed|length|age|size|area|meaning|name|currency|record|value|history|date of|difference between|[a-z]+est)\b" +
+                  @"|(what's|what is) [a-z .&'-]+ (price|stock price|share price|score|population|age|net worth)( today| now| right now)?$" +
+                  @"|(what's|what is|what are|give me|show me) (the )?((latest|today's|top|world|sports|cricket) )*(news|headlines|score)\b)").IsMatch(s);
     }
 
     /// <summary>Bolt Watch, the parts that need no AI: listing and stopping watches ("tell me when …" goes to the AI once).</summary>
@@ -106,7 +129,8 @@ public static partial class VoiceCommands
     {
         if (Rx(@"^what (are|r) you (watching|waiting)( for| on)?$|^(show|list|tell)( me)?( all)? (my |your |the )?watch(es|ing)?( list)?$|^what('s| is) (bolt )?watching$").IsMatch(s))
             return Call("list_watches");
-        if (Rx(@"^(what|which|show|list|tell me|do i have|are there)( me)?( are)?( my| any| all| the)* (alarms?|reminders?)( do i have| are (set|there)| have i set| set)?$").IsMatch(s)) return Call("list_watches");
+        if (Rx(@"^(what|which|show|list|tell me|do i have|are there)( me)?( are)?( my| any| all| the)* (alarms?|reminders?)( do i have| are (set|there)| have i set| set)?( for (today|tomorrow))?$").IsMatch(s))
+            return Call("list_watches", ("kind", s.Contains("alarm") ? "alarm" : "reminder"));
         // "cancel my alarm", "delete all my reminders", "turn off the 6 am alarm"
         var off = Rx(@"^(?:cancel|delete|remove|stop|clear|turn off|switch off)(?<all> all)?(?: of)?(?: my| the| that| this)*(?: (?<w>[^ ].*?))? (?<k>alarm|reminder)(?<s>s)?$").Match(s);
         if (off.Success) return Call("remove_watch", ("which", off.Groups["w"].Length > 0 ? off.Groups["w"].Value : $"{(off.Groups["all"].Success ? "all " : "")}{off.Groups["k"].Value}{off.Groups["s"].Value}"));

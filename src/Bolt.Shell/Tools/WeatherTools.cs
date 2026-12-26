@@ -22,7 +22,7 @@ public static class WeatherTools
     {
         public string Name => "time_in";
         public string Description => "The current time and date in another city or country (use this for \"what time is it in ...\"; never work it out yourself). For a country with several time zones, pass its best known city.";
-        public IReadOnlyList<ToolParam> Params => [new("place", "City, optionally with country, e.g. \"New York\"", Required: true)];
+        public IReadOnlyList<ToolParam> Params => [new("place", "City, optionally with country, e.g. \"New York\"", Required: true), new("than", "for a time difference: the other place; empty = here")];
         public Risk RiskOf(ToolCall c) => Risk.Safe;
 
         public async Task<ToolResult> RunAsync(ToolCall c, ToolContext ctx)
@@ -33,7 +33,16 @@ public static class WeatherTools
                 if (await Weather.Find(place) is not { } spot) return ToolResult.Fail($"I couldn't find “{place}”", "Check the spelling");
                 var zone = TimeZoneInfo.FindSystemTimeZoneById(spot.Zone);
                 var there = TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, zone);
-                var gap = zone.GetUtcOffset(DateTime.UtcNow) - TimeZoneInfo.Local.GetUtcOffset(DateTime.UtcNow);
+                string than = c.Arg("than");
+                var other = than.Length == 0 || than == "here" ? TimeZoneInfo.Local : await Weather.Find(than) is { } b ? TimeZoneInfo.FindSystemTimeZoneById(b.Zone) : null;
+                if (other is null) return ToolResult.Fail($"I couldn't find “{than}”", "Check the spelling");
+                var gap = zone.GetUtcOffset(DateTime.UtcNow) - other.GetUtcOffset(DateTime.UtcNow);
+                if (than.Length > 0)
+                {
+                    string size = $"{(int)Math.Abs(gap.TotalHours)} hour{(Math.Abs((int)gap.TotalHours) == 1 ? "" : "s")}{(gap.Minutes == 0 ? "" : $" and {Math.Abs(gap.Minutes)} minutes")}", its = spot.Name.Split(',')[0];
+                    string which = than == "here" ? "here" : char.ToUpperInvariant(than[0]) + than[1..];
+                    return new ToolResult(true, gap == TimeSpan.Zero ? $"{its} has the same time as {which}" : $"{its} is {size} {(gap > TimeSpan.Zero ? "ahead of" : "behind")} {which}", $"It's {there.ToString("h:mm tt", CultureInfo.InvariantCulture)} in {its} now");
+                }
                 string apart = gap == TimeSpan.Zero ? "the same as here"
                     : $"{(int)Math.Abs(gap.TotalHours)} h{(gap.Minutes == 0 ? "" : $" {Math.Abs(gap.Minutes)} min")} {(gap > TimeSpan.Zero ? "ahead of" : "behind")} here";
                 return new ToolResult(true, $"It's {there.ToString("h:mm tt", CultureInfo.InvariantCulture)} in {spot.Name}", $"{there.ToString("dddd d MMMM", CultureInfo.InvariantCulture)}, {apart}");
@@ -49,11 +58,12 @@ public static class WeatherTools
     sealed class Weather : ITool
     {
         public string Name => "weather";
-        public string Description => "Current weather and the forecast up to 7 days ahead for a place, from a weather service (use this, not web_answer, for weather and temperature). Empty place = the user's saved city.";
+        public string Description => "Current weather, sunrise, sunset, air quality and the forecast up to 7 days ahead for a place, from a weather service (use this, not web_answer). Empty place = the user's saved city.";
         public IReadOnlyList<ToolParam> Params =>
         [
             new("place", "City, optionally with state or country, e.g. \"Mysuru, Karnataka\"; empty for the saved city"),
-            new("day", "today, tonight, tomorrow, weekend, or a date like 2026-12-26 (at most 7 days ahead)"),
+            new("day", "today, tonight, tomorrow, weekend, or a date like 2026-12-26 (at most 7 days ahead); add morning, afternoon or evening for that part (\"tomorrow morning\")"),
+            new("ask", "\"air\" for the air quality instead", Choices: ["air"]),
         ];
         public Risk RiskOf(ToolCall c) => Risk.Safe;
 
@@ -70,16 +80,20 @@ public static class WeatherTools
                     return ToolResult.Fail($"I couldn't find “{place}”", "Not in the weather service's place list — check the spelling");
                 var (name, lat, lon, _) = spot.Value;
                 FixSaved(saved, name);
+                if (c.Arg("ask") == "air") return await Air(name, lat, lon);
                 bool metric = RegionInfo.CurrentRegion.IsMetric;
                 string url = $"https://api.open-meteo.com/v1/forecast?latitude={lat.ToString(CultureInfo.InvariantCulture)}&longitude={lon.ToString(CultureInfo.InvariantCulture)}" +
                     "&current=temperature_2m,apparent_temperature,relative_humidity_2m,wind_speed_10m,weather_code" +
-                    "&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max,weather_code&hourly=temperature_2m,precipitation_probability&forecast_days=8&timezone=auto" +
+                    "&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max,weather_code,sunrise,sunset&hourly=temperature_2m,precipitation_probability,weather_code&forecast_days=8&timezone=auto" +
                     (metric ? "" : "&temperature_unit=fahrenheit&wind_speed_unit=mph");
                 var j = JsonNode.Parse(await Http.GetStringAsync(url));
                 string t = metric ? "°C" : "°F", w = metric ? "km/h" : "mph";
                 int R(JsonNode? n) => (int)Math.Round(n?.GetValue<double>() ?? 0);
                 var cur = j?["current"]; var day = j?["daily"];
                 string asked = c.Arg("day").Trim().ToLowerInvariant();
+                var named = System.Text.RegularExpressions.Regex.Match(asked, @"\b(tonight|night|morning|afternoon|evening)\b");
+                string part = named.Value == "night" ? "tonight" : named.Value;
+                asked = part.Length == 0 ? asked : asked.Replace(named.Value, "").Replace("this", "").Trim();
                 var first = DateTime.Parse(day!["time"]![0]!.GetValue<string>(), CultureInfo.InvariantCulture);      // today, there
                 int d = asked switch
                 {
@@ -92,19 +106,25 @@ public static class WeatherTools
                                   $"{Sky(R(day?["weather_code"]?[d]))}, {R(day?["precipitation_probability_max"]?[d])}% chance of rain";
                 string forecast = Day(d);
                 if (asked.Contains("weekend") && first.AddDays(d).DayOfWeek == DayOfWeek.Saturday && d < 7) forecast += ". " + Day(d + 1);
-                if (asked == "tonight")
-                {
-                    // the evening's own hours: the whole day's range said "21 to 31 °C tonight" (2026-12-23)
-                    var hours = Enumerable.Range(18, 6).ToList();
-                    var temps = hours.Select(h => R(j?["hourly"]?["temperature_2m"]?[h])).ToList();
-                    forecast = $"Tonight, 6 PM to midnight: {temps.Min()}–{temps.Max()} {t}, {hours.Max(h => R(j?["hourly"]?["precipitation_probability"]?[h]))}% chance of rain";
-                }
+                // a part of the day has its own hours: the whole day's range said "21 to 31 °C tonight" (2026-12-23)
+                var (h0, h1, clock) = part switch { "morning" => (6, 12, "6 AM to noon"), "afternoon" => (12, 17, "noon to 5 PM"), "evening" => (17, 22, "5 to 10 PM"), _ => (18, 24, "6 PM to midnight") };
+                var hours = Enumerable.Range(d * 24 + h0, h1 - h0).ToList();
+                int Lo() => hours.Min(h => R(j?["hourly"]?["temperature_2m"]?[h]));
+                int Hi() => hours.Max(h => R(j?["hourly"]?["temperature_2m"]?[h]));
+                int Wet() => hours.Max(h => R(j?["hourly"]?["precipitation_probability"]?[h]));
+                string date = d == 0 ? "today" : d == 1 ? "tomorrow" : "on " + first.AddDays(d).ToString("dddd", CultureInfo.InvariantCulture);
+                string whenPart = part == "tonight" ? (d == 0 ? "tonight" : $"{date} night") : d == 0 ? $"this {part}" : $"{date} {part}";
+                if (part.Length > 0)
+                    forecast = $"{char.ToUpperInvariant(whenPart[0])}{whenPart[1..]}, {clock}: {Lo()}–{Hi()} {t}, {Sky(R(j?["hourly"]?["weather_code"]?[hours[hours.Count / 2]]))}, {Wet()}% chance of rain";
+                string Sun(string which) => DateTime.Parse(day![which]![d]!.GetValue<string>(), CultureInfo.InvariantCulture).ToString("h:mm tt", CultureInfo.InvariantCulture);
+                forecast += $", sunrise {Sun("sunrise")}, sunset {Sun("sunset")}";
                 // asked without the AI (OwnRequests): one sentence that answers the question itself
                 string? Plain()
                 {
-                    string ask = c.Arg("ask"), where = name.Split(',')[0], when = asked is "tonight" ? "tonight" : d == 0 ? "today" : d == 1 ? "tomorrow" : "on " + first.AddDays(d).DayOfWeek;
+                    string ask = c.Arg("ask"), where = name.Split(',')[0], when = part.Length > 0 ? whenPart : date;
                     if (ask.Length == 0) return null;
-                    int rain = asked == "tonight" ? Enumerable.Range(18, 6).Max(h => R(j?["hourly"]?["precipitation_probability"]?[h])) : R(day?["precipitation_probability_max"]?[d]);
+                    if (ask is "sunrise" or "sunset") return $"{(ask == "sunrise" ? "Sunrise" : "Sunset")} is at {Sun(ask)} {date} in {where}";
+                    int rain = part.Length > 0 ? Wet() : R(day?["precipitation_probability_max"]?[d]);
                     int code = R(cur?["weather_code"]);
                     if (ask == "raining") return $"{(code is >= 51 and < 70 or >= 80 and < 85 or >= 95 ? "Yes" : "No")}, it's {Sky(code)} in {where} now";
                     if (ask is "rain" or "umbrella")
@@ -112,8 +132,8 @@ public static class WeatherTools
                         string yes = ask == "rain" ? "Probably, yes" : "Yes, take one", maybe = ask == "rain" ? "Maybe" : "It could help", no = ask == "rain" ? "Probably not" : "No, you won't need one";
                         return $"{(rain >= 55 ? yes : rain >= 25 ? maybe : no)}: {rain}% chance of rain in {where} {when}";
                     }
-                    if (asked.Contains("weekend")) return $"{where}: {forecast}";
-                    if (asked == "tonight") return $"{where} tonight: {forecast[(forecast.IndexOf(": ") + 2)..]}";
+                    if (asked.Contains("weekend")) return $"{where}: {forecast[..forecast.LastIndexOf(", sunrise")]}";
+                    if (part.Length > 0) return $"{where} {whenPart}: {Sky(R(j?["hourly"]?["weather_code"]?[hours[hours.Count / 2]]))}, {Lo()} to {Hi()} {t}, {Wet()}% chance of rain";
                     return d == 0 ? $"It's {R(cur?["temperature_2m"])} {t} and {Sky(code)} in {where}, with a high of {R(day?["temperature_2m_max"]?[0])} and {rain}% chance of rain today"
                                   : $"{where} {when}: {Sky(R(day?["weather_code"]?[d]))}, {R(day?["temperature_2m_min"]?[d])} to {R(day?["temperature_2m_max"]?[d])} {t}, {rain}% chance of rain";
                 }
@@ -126,6 +146,15 @@ public static class WeatherTools
                 Log.Warning("Weather: failed ({Err})", ex.Message);
                 return ToolResult.Fail("I couldn't get the weather", "The weather service didn't answer");
             }
+        }
+
+        /// <summary>The air right now, on the US scale (India's own has other steps), with what it means.</summary>
+        static async Task<ToolResult> Air(string name, double lat, double lon)
+        {
+            var j = JsonNode.Parse(await Http.GetStringAsync($"https://air-quality-api.open-meteo.com/v1/air-quality?latitude={lat.ToString(CultureInfo.InvariantCulture)}&longitude={lon.ToString(CultureInfo.InvariantCulture)}&current=us_aqi,pm2_5&timezone=auto"));
+            if (j?["current"]?["us_aqi"]?.GetValue<double>() is not { } index) return ToolResult.Fail("I couldn't get the air quality", "The weather service has none for that place");
+            string word = index switch { <= 50 => "good", <= 100 => "okay", <= 150 => "bad for sensitive people", <= 200 => "unhealthy", <= 300 => "very unhealthy", _ => "hazardous" };
+            return new ToolResult(true, $"The air in {name.Split(',')[0]} is {word} right now, with an index of {index:0}", $"US air quality index; fine dust PM2.5: {j["current"]?["pm2_5"]?.GetValue<double>():0} µg/m³");
         }
 
         /// <summary>

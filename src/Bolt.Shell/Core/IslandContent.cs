@@ -114,8 +114,9 @@ public sealed record IslandContent(IslandStateId Id, ShapeKind Kind, double Expa
         _ => new(IslandStateId.StopwatchExpanded, ShapeKind.Expanded, 124, false, false) { Util = v },
     };
 
-    public static IslandContent ForTimerDone(string label) =>
-        new(IslandStateId.TimerDone, ShapeKind.Expanded, 84, false, false, "Timer done", label);
+    /// <summary>A finished timer, an alarm, or a reminder that waits for the user to come back.</summary>
+    public static IslandContent ForRing(string title, string label) =>
+        new(IslandStateId.TimerDone, ShapeKind.Expanded, 84, false, false, title, label);
 
     /// <summary>App icon for a notification (Notification).</summary>
     public Artwork? Icon { get; init; }

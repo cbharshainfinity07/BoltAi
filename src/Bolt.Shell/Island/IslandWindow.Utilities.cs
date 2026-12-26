@@ -7,7 +7,7 @@ namespace Bolt.Shell.Island;
 /// <summary>Phase 5: the timer and stopwatch on the island.</summary>
 public sealed partial class IslandWindow
 {
-    readonly CountdownTimer _timer = new();
+    CountdownTimer _timer = new();          // the one on the island: of several, the one that ends first
     readonly StopwatchModel _stopwatch = new();
     DispatcherTimer? _utilTick;
     UtilKind _utilFront = UtilKind.Timer;   // which one the island shows when both are running
@@ -54,7 +54,8 @@ public sealed partial class IslandWindow
     public void StartTimer(int minutes)
     {
         if (!_settings.Current.UtilTimer) return;
-        _timer.Start(TimeSpan.FromMinutes(minutes));
+        if (CountdownTimer.Going is [{ Name: "" } only]) only.Cancel();    // picking 10 minutes after 5 minutes means 10; more than one is for the voice
+        CountdownTimer.Go(TimeSpan.FromMinutes(minutes));
         _utilFront = UtilKind.Timer;
         _settings.Update(s => s.TimerMinutes = minutes);
         Log.Information("Timer started: {Min} min", minutes);
@@ -92,7 +93,7 @@ public sealed partial class IslandWindow
         bool first = _utilOn is null;
         _utilOn = now;
         if (first) { Clips.Changed += RefreshList; Notes.Changed += RefreshList; }
-        if (!s.UtilTimer) _timer.Cancel();
+        if (!s.UtilTimer) foreach (var t in CountdownTimer.Going) t.Cancel();
         if (!s.UtilStopwatch) _stopwatch.Reset();
         Clips.Enable(_hwnd, s.UtilClipboard);
         EnableShelf(s.UtilShelf);
@@ -285,6 +286,7 @@ public sealed partial class IslandWindow
     /// </summary>
     void ArmUtil()
     {
+        if (CountdownTimer.Going is [var first, ..]) _timer = first;
         bool need = _timer.State == TimerState.Running || (_stopwatch.Running && _settings.Current.UtilStopwatch);
         if (!need) { _utilTick?.Stop(); return; }
         if (_utilTick is null)
@@ -312,14 +314,11 @@ public sealed partial class IslandWindow
     void UtilTick()
     {
         _utilTick!.Stop();
-        if (_timer.CheckDone())
+        var done = CountdownTimer.Going.Where(t => t.CheckDone()).ToList();
+        if (done.Count > 0)
         {
-            Log.Information("Timer done ({Label})", CountdownTimer.Label(_timer.Duration));
-            System.Media.SystemSounds.Exclamation.Play();
-            _content = IslandContent.ForTimerDone(CountdownTimer.Label(_timer.Duration));
-            _eventTs = 0; _activityTimer.Stop(); _collapseTimer.Stop(); _clockTimer.Stop(); _mediaExpanded = false;
-            Push(); StateChanged?.Invoke(_content.Id);
             ArmUtil();
+            foreach (var t in done) Ring(new Ringing("Timer done", t.Title, false, DateTime.Now, t.Name));
             return;
         }
         RefreshUtil();
@@ -382,7 +381,7 @@ public sealed partial class IslandWindow
                 return;
 
             case IslandStateId.TimerDone:
-                _timer.Dismiss();
+                StopRing("click");
                 ShowRest();
                 return;
         }

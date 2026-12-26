@@ -11,8 +11,25 @@ public sealed class CountdownTimer
 {
     DateTime _endsAt;
     TimeSpan _left;
-    /// <summary>The timer that was started last, so that the AI can say how much is left.</summary>
-    public static CountdownTimer? Latest { get; private set; }
+    static readonly List<CountdownTimer> Set = [];
+    public const int Max = 20;
+
+    /// <summary>All timers that run or are paused, the one that ends first in front.</summary>
+    public static IReadOnlyList<CountdownTimer> Going { get { lock (Set) return [.. Set.Where(t => t.Active).OrderBy(t => t.State == TimerState.Paused).ThenBy(t => t.Remaining)]; } }
+
+    /// <summary>One more timer ("set a pasta timer for 8 minutes"); the others go on.</summary>
+    public static CountdownTimer Go(TimeSpan d, string name = "")
+    {
+        var t = new CountdownTimer { Name = name };
+        lock (Set) { Set.RemoveAll(x => x.State == TimerState.Off || x.State == TimerState.Done); Set.Add(t); }
+        t.Start(d);
+        return t;
+    }
+
+    /// <summary>What it is for ("pasta"); empty for most.</summary>
+    public string Name { get; private init; } = "";
+    /// <summary>"Pasta", or how long it was set for: "10 min".</summary>
+    public string Title => Name.Length > 0 ? char.ToUpperInvariant(Name[0]) + Name[1..] : Label(Duration);
     public TimerState State { get; private set; }
     public TimeSpan Duration { get; private set; }
 
@@ -26,7 +43,7 @@ public sealed class CountdownTimer
     public bool Active => State is TimerState.Running or TimerState.Paused;
     public double Progress => Duration <= TimeSpan.Zero ? 0 : Math.Clamp(Remaining / Duration, 0, 1);
 
-    public void Start(TimeSpan d) { Latest = this; Duration = d; _endsAt = DateTime.UtcNow + d; State = TimerState.Running; }
+    void Start(TimeSpan d) { Duration = d; _endsAt = DateTime.UtcNow + d; State = TimerState.Running; }
     public void Pause() { if (State != TimerState.Running) return; _left = Remaining; State = TimerState.Paused; }
     public void Resume() { if (State != TimerState.Paused) return; _endsAt = DateTime.UtcNow + _left; State = TimerState.Running; }
     public void Add(TimeSpan d)
@@ -44,9 +61,9 @@ public sealed class CountdownTimer
     }
     public void Dismiss() { if (State == TimerState.Done) State = TimerState.Off; }
 
-    public UtilView View() => new(UtilKind.Timer, Remaining, Progress, State == TimerState.Running, Label(Duration));
+    public UtilView View() => new(UtilKind.Timer, Remaining, Progress, State == TimerState.Running, Title);
 
-    public static string Label(TimeSpan d) => d.TotalMinutes >= 60
+    public static string Label(TimeSpan d) => d.TotalSeconds < 60 ? $"{d.TotalSeconds:0} sec" : d.TotalMinutes >= 60
         ? (d.Minutes == 0 ? $"{(int)d.TotalHours} h" : $"{(int)d.TotalHours} h {d.Minutes} min")
         : $"{Math.Max(1, (int)Math.Round(d.TotalMinutes))} min";
 }

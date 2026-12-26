@@ -22,6 +22,19 @@ public static class OwnAnswers
         return Sum(s) ?? Convert(s) ?? Day(s) ?? Until(s) ?? Battery(s) ?? Space(s) ?? Chat(s);
     }
 
+    /// <summary>What the user told Bolt about themselves: "what's my name", "where do I live", "what's my favourite team". It stays on this PC.</summary>
+    public static string? Known(string raw)
+    {
+        string s = Rx(@"^\W*((hey|hi|okay|ok) )?(bolt\W+)?((please|can you tell me|could you tell me|tell me|do you know|do you remember)\W+)*").Replace(raw.ToLowerInvariant().Replace('’', '\''), "").TrimEnd('.', '!', '?', ' ');
+        if (Rx(@"^(where am i|where do i live|where i live|what city am i in|which city am i in|what's my (city|location)|what is my (city|location)|my (city|location))( right now| now)?$").IsMatch(s))
+            return Memory.City() is { Length: > 0 } c ? $"You told me you're in {c}" : null;
+        if (Rx(@"^(who am i|what am i called)$").IsMatch(s)) s = "what is my name";
+        var m = Rx(@"^(?:what's|what is|who's|who is|when's|when is|what was) my (.{2,40})$|^my (.{2,40})$").Match(s);
+        string key = (m.Groups[1].Value + m.Groups[2].Value).Trim();
+        var fact = key.Length == 0 ? null : Memory.Facts().FirstOrDefault(f => f.Key.Equals(key, StringComparison.OrdinalIgnoreCase));
+        return fact is null ? null : $"Your {fact.Key} is {fact.Value}";
+    }
+
     // ------------------------------------------------------------------ numbers in words
 
     static readonly string[] Small = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve", "thirteen",
@@ -78,6 +91,11 @@ public static class OwnAnswers
         s = Rx(@"^(what is|what's|whats|how much is|calculate|work out|solve) ").Replace(s, "");
         if (Rx($@"^({Num}) ?(%|percent|per cent) of ({Num})$").Match(s) is { Success: true } p)
             return $"{p.Groups[1].Value}% of {Say(N(p.Groups[3].Value))} is {Say(N(p.Groups[1].Value) / 100 * N(p.Groups[3].Value))}";
+        const string money = @"(?: ?(?:rupees?|dollars?|euros?|pounds?|rs|bucks))?";
+        if (Rx($@"^(?:an? |the )?({Num}) ?(?:%|percent|per cent) tip (?:on|for|of) (?:a bill of |a |an )?({Num}){money}(?: bill)?$").Match(s) is { Success: true } tip)
+            return $"An {tip.Groups[1].Value}% tip on {Say(N(tip.Groups[2].Value))} is {Say(N(tip.Groups[1].Value) / 100 * N(tip.Groups[2].Value))}, so {Say(N(tip.Groups[2].Value) * (1 + N(tip.Groups[1].Value) / 100))} in all".Replace("An ", tip.Groups[1].Value is "8" or "11" or "18" ? "An " : "A ");
+        if (Rx($@"^(?:split|divide|share) (?:a bill of |the bill of |a )?({Num}){money}(?: bill)? (?:between|among|by|with|for) ({Num})(?: people| friends| of us| persons)?(?: with (?:an? )?({Num}) ?(?:%|percent|per cent) tip)?$").Match(s) is { Success: true } split && N(split.Groups[2].Value) >= 1)
+            return $"That's {Say(N(split.Groups[1].Value) * (1 + (split.Groups[3].Success ? N(split.Groups[3].Value) / 100 : 0)) / N(split.Groups[2].Value))} each";
         if (Rx($@"^(?:the )?square root of ({Num})$").Match(s) is { Success: true } r && N(r.Groups[1].Value) >= 0)
             return $"The square root of {Say(N(r.Groups[1].Value))} is {Say(Math.Sqrt(N(r.Groups[1].Value)), 4)}";
         if (Rx($@"^({Num}) squared$").Match(s) is { Success: true } q)
@@ -236,8 +254,9 @@ public static class OwnAnswers
             var (a, b) = (long.Parse(n.Groups[1].Value), long.Parse(n.Groups[2].Value));
             return Random.Shared.NextInt64(Math.Min(a, b), Math.Max(a, b) + 1).ToString("#,0", CultureInfo.InvariantCulture);
         }
+        if (Rx(@"^(find|ring|call|locate|where is|where's) my (phone|mobile|iphone|android|cell ?phone)$").IsMatch(s)) return "I can't ring your phone yet. Google's Find Hub or Apple's Find My can, on their websites";
         if (Rx(@"^(thanks|thank you|thank u|thanks a lot|thank you so much|thank you very much|thanks bolt|thank you bolt|many thanks)$").IsMatch(s)) return "You're welcome";
-        if (Rx(@"^(good (morning|afternoon|evening|night))( bolt)?$").Match(s) is { Success: true } g) return char.ToUpperInvariant(g.Groups[1].Value[0]) + g.Groups[1].Value[1..];
+        if (Rx(@"^(good (afternoon|evening|night))( bolt)?$").Match(s) is { Success: true } g) return char.ToUpperInvariant(g.Groups[1].Value[0]) + g.Groups[1].Value[1..];
         if (Rx(@"^(hello|hi|hey|hi there|hello there|are you there|you there|can you hear me|do you hear me|test|testing)( bolt)?$").IsMatch(s)) return "I'm here";
         if (Rx(@"^(how are you|how are you doing|how's it going|how is it going|what's up)( today)?$").IsMatch(s)) return "All good, and ready to help";
         if (Rx(@"^(what can you do|what do you do|how can you help( me)?|what can i (say|ask)( you)?|help( me)?)$").IsMatch(s))

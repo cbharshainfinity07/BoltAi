@@ -1,0 +1,696 @@
+[
+ {
+  "id": "s-alarm",
+  "group": "Clock",
+  "say": "set an alarm for 6:30 tomorrow morning",
+  "expect": {
+   "answer_rx": "6:30",
+   "status": "done"
+  }
+ },
+ {
+  "id": "s-alarms",
+  "group": "Clock",
+  "say": "what alarms do I have",
+  "expect": {
+   "answer_rx": "alarm at 6:30 AM tomorrow",
+   "status": "done"
+  }
+ },
+ {
+  "id": "s-alarm-off",
+  "group": "Clock",
+  "say": "turn off the 6:30 alarm",
+  "expect": {
+   "status": "done"
+  }
+ },
+ {
+  "id": "s-timer",
+  "group": "Clock",
+  "say": "set a timer for 15 minutes",
+  "expect": {
+   "status": "done",
+   "ai": false,
+   "log_rx": [
+    "timer 00:15:00",
+    "Timer set for 15 minutes"
+   ]
+  }
+ },
+ {
+  "id": "s-timer-more",
+  "group": "Clock",
+  "say": "add 5 minutes to the timer",
+  "expect": {
+   "status": "done",
+   "ai": false,
+   "log_rx": [
+    "said|speak|Added"
+   ]
+  }
+ },
+ {
+  "id": "s-timer-left",
+  "group": "Clock",
+  "say": "how much time is left on my timer",
+  "expect": {
+   "status": "done",
+   "ai": false,
+   "answer_rx": "19 minutes"
+  }
+ },
+ {
+  "id": "s-timer-off",
+  "group": "Clock",
+  "say": "cancel the timer",
+  "expect": {
+   "status": "done",
+   "ai": false,
+   "answer_rx": "Timer cancelled"
+  }
+ },
+ {
+  "id": "s-sunrise",
+  "group": "Clock",
+  "say": "what time is sunrise tomorrow",
+  "expect": {
+   "answer_rx": "6:[45]\\d AM",
+   "status": "done"
+  }
+ },
+ {
+  "id": "s-sunset",
+  "group": "Clock",
+  "say": "when does the sun set today",
+  "expect": {
+   "status": "done",
+   "ai": false,
+   "answer_rx": "6:0\\d PM"
+  }
+ },
+ {
+  "id": "s-diff",
+  "group": "Clock",
+  "say": "what's the time difference between India and New York",
+  "expect": {
+   "answer_rx": "10 hours and 30",
+   "status": "done"
+  }
+ },
+ {
+  "id": "s-remind",
+  "group": "Reminders",
+  "say": "remind me to call the bank",
+  "reply": "tomorrow at 10 am",
+  "expect": {
+   "answer_rx": "10:00|10 am"
+  }
+ },
+ {
+  "id": "s-remind-list",
+  "group": "Reminders",
+  "say": "what are my reminders",
+  "expect": {
+   "answer_rx": "one reminder: call the bank at 10:00 AM tomorrow",
+   "status": "done"
+  }
+ },
+ {
+  "id": "s-remind-off",
+  "group": "Reminders",
+  "say": "cancel the reminder",
+  "expect": {
+   "status": "done"
+  }
+ },
+ {
+  "id": "s-remind-week",
+  "group": "Reminders",
+  "say": "remind me every Monday at 9 am to send the report",
+  "expect": {
+   "answer_rx": "Monday",
+   "status": "done"
+  }
+ },
+ {
+  "id": "s-remind-week-off",
+  "group": "Reminders",
+  "say": "cancel all my reminders",
+  "expect": {
+   "status": "done"
+  }
+ },
+ {
+  "id": "s-remind-date",
+  "group": "Reminders",
+  "say": "remind me on 3 January to pay the rent",
+  "expect": {
+   "answer_rx": "January",
+   "status": "done"
+  }
+ },
+ {
+  "id": "s-remind-date-off",
+  "group": "Reminders",
+  "say": "cancel the reminder",
+  "expect": {
+   "status": "done"
+  }
+ },
+ {
+  "id": "s-cal",
+  "group": "Calendar",
+  "say": "what's on my calendar today",
+  "expect": {
+   "ai": false
+  }
+ },
+ {
+  "id": "s-cal-next",
+  "group": "Calendar",
+  "say": "when is my next meeting",
+  "expect": {
+   "ai": false
+  }
+ },
+ {
+  "id": "s-list-add",
+  "group": "Lists",
+  "say": "add milk to my shopping list",
+  "expect": {
+   "answer_rx": "milk",
+   "status": "done"
+  }
+ },
+ {
+  "id": "s-list-read",
+  "group": "Lists",
+  "say": "what's on my shopping list",
+  "expect": {
+   "answer_rx": "milk",
+   "status": "done"
+  }
+ },
+ {
+  "id": "s-list-two",
+  "group": "Lists",
+  "say": "put eggs and bread on the shopping list",
+  "expect": {
+   "status": "done",
+   "ai": false,
+   "answer_rx": "eggs and bread"
+  }
+ },
+ {
+  "id": "s-list-off",
+  "group": "Lists",
+  "say": "take milk off my shopping list",
+  "expect": {
+   "status": "done",
+   "ai": false,
+   "answer_rx": "milk"
+  }
+ },
+ {
+  "id": "s-list-now",
+  "group": "Lists",
+  "say": "read my shopping list",
+  "expect": {
+   "status": "done",
+   "ai": false,
+   "answer_rx": "eggs and bread$"
+  }
+ },
+ {
+  "id": "s-list-clear",
+  "group": "Lists",
+  "say": "clear my shopping list",
+  "expect": {
+   "status": "done",
+   "ai": false,
+   "answer_rx": "empty"
+  }
+ },
+ {
+  "id": "s-weather-morn",
+  "group": "Weather",
+  "say": "what's the weather like tomorrow morning in Mumbai",
+  "expect": {
+   "answer_rx": "°|degrees",
+   "status": "done"
+  }
+ },
+ {
+  "id": "s-air",
+  "group": "Weather",
+  "say": "what's the air quality in Delhi today",
+  "expect": {
+   "answer_rx": "\\d|good|poor|unhealthy|severe",
+   "status": "done",
+   "tools_all": [
+    "weather"
+   ]
+  }
+ },
+ {
+  "id": "s-cricket",
+  "group": "Sports",
+  "say": "who won the last cricket world cup",
+  "expect": {
+   "answer_rx": "Australia|India",
+   "status": "done"
+  }
+ },
+ {
+  "id": "s-next-match",
+  "group": "Sports",
+  "say": "when does the Indian cricket team play next",
+  "expect": {
+   "answer_rx": "\\d|January|December",
+   "status": "done"
+  }
+ },
+ {
+  "id": "s-gold",
+  "group": "Money",
+  "say": "what's the price of gold today",
+  "expect": {
+   "answer_rx": "\\d",
+   "status": "done"
+  }
+ },
+ {
+  "id": "s-stock",
+  "group": "Money",
+  "say": "what's the Apple stock price",
+  "expect": {
+   "answer_rx": "\\d",
+   "status": "done"
+  }
+ },
+ {
+  "id": "s-euro",
+  "group": "Money",
+  "say": "convert 100 dollars to euros",
+  "expect": {
+   "answer_rx": "\\d",
+   "status": "done",
+   "tools_all": [
+    "convert_money"
+   ]
+  }
+ },
+ {
+  "id": "s-rupees",
+  "group": "Money",
+  "say": "how much is 50 dollars in rupees",
+  "expect": {
+   "status": "done",
+   "ai": false,
+   "answer_rx": "4,\\d\\d\\d.* rupees"
+  }
+ },
+ {
+  "id": "s-tip",
+  "group": "Money",
+  "say": "what's an 18 percent tip on 2400 rupees",
+  "expect": {
+   "status": "done",
+   "ai": false,
+   "answer_rx": "432"
+  }
+ },
+ {
+  "id": "s-everest",
+  "group": "Facts",
+  "say": "how tall is Mount Everest",
+  "expect": {
+   "answer_rx": "8,?84",
+   "status": "done"
+  }
+ },
+ {
+  "id": "s-kohli",
+  "group": "Facts",
+  "say": "how old is Virat Kohli",
+  "expect": {
+   "answer_rx": "38",
+   "status": "done"
+  }
+ },
+ {
+  "id": "s-distance",
+  "group": "Facts",
+  "say": "how far is Bengaluru from Hyderabad",
+  "expect": {
+   "answer_rx": "5\\d\\d",
+   "status": "done"
+  }
+ },
+ {
+  "id": "s-banana",
+  "group": "Facts",
+  "say": "how many calories are in a banana",
+  "expect": {
+   "status": "done",
+   "answer_rx": "\\b(9\\d|1[01]\\d)\\b",
+   "answer_not_rx": "kJ"
+  }
+ },
+ {
+  "id": "s-gdp",
+  "group": "Facts",
+  "say": "what does GDP stand for",
+  "expect": {
+   "answer_rx": "gross domestic",
+   "status": "done"
+  }
+ },
+ {
+  "id": "s-news",
+  "group": "Facts",
+  "say": "what's the latest news",
+  "expect": {
+   "answer_rx": "\\w{4}",
+   "status": "done"
+  }
+ },
+ {
+  "id": "s-diwali",
+  "group": "Facts",
+  "say": "when is Diwali next year",
+  "expect": {
+   "answer_rx": "2027|October",
+   "status": "done"
+  }
+ },
+ {
+  "id": "s-hindi",
+  "group": "Language",
+  "say": "translate where is the station into Hindi",
+  "expect": {
+   "status": "done",
+   "answer_rx": "station.*स्टेशन"
+  }
+ },
+ {
+  "id": "s-japanese",
+  "group": "Language",
+  "say": "how do you say thank you in Japanese",
+  "expect": {
+   "answer_rx": "arigat|ありがとう",
+   "status": "done"
+  }
+ },
+ {
+  "id": "s-serendip",
+  "group": "Language",
+  "say": "define serendipity",
+  "expect": {
+   "answer_rx": "chance|luck|accident|unexpected|by (happy )?coincidence|not looking|without (looking|seeking)",
+   "status": "done"
+  }
+ },
+ {
+  "id": "s-cook",
+  "group": "Talking",
+  "say": "what can I cook with eggs and tomatoes",
+  "expect": {
+   "answer_rx": "omelet|shakshuka|curry|scramble|eggs",
+   "status": "done"
+  }
+ },
+ {
+  "id": "s-story",
+  "group": "Talking",
+  "say": "tell me a short story",
+  "expect": {
+   "answer_rx": "\\w{4}",
+   "status": "done"
+  }
+ },
+ {
+  "id": "s-knock",
+  "group": "Talking",
+  "say": "knock knock",
+  "expect": {
+   "answer_rx": "boo|cry|who"
+  },
+  "reply": "boo"
+ },
+ {
+  "id": "s-name",
+  "group": "About me",
+  "say": "what's my name",
+  "expect": {
+   "status": "done",
+   "ai": false,
+   "answer_rx": "Your name is \\w+"
+  }
+ },
+ {
+  "id": "s-where",
+  "group": "About me",
+  "say": "where am I right now",
+  "expect": {
+   "status": "done",
+   "ai": false,
+   "answer_rx": "You told me you're in \\w+"
+  }
+ },
+ {
+  "id": "s-notif",
+  "group": "PC",
+  "say": "do I have any new notifications",
+  "expect": {
+   "status": "done",
+   "ai": false,
+   "tools_all": [
+    "read_notifications"
+   ]
+  }
+ },
+ {
+  "id": "s-ram",
+  "group": "PC",
+  "say": "how much RAM does this laptop have",
+  "expect": {
+   "status": "done",
+   "ai": false,
+   "answer_rx": "\\d+ GB"
+  }
+ },
+ {
+  "id": "s-ip",
+  "group": "PC",
+  "say": "what's my IP address",
+  "expect": {
+   "status": "done",
+   "ai": false,
+   "answer_rx": "on your network is \\d+\\."
+  }
+ },
+ {
+  "id": "s-slow",
+  "group": "PC",
+  "say": "why is my laptop so slow",
+  "expect": {
+   "status": "done",
+   "ai": false,
+   "answer_rx": "processor|memory"
+  }
+ },
+ {
+  "id": "s-flash",
+  "group": "Honest",
+  "say": "turn on the flashlight",
+  "expect": {
+   "answer_not_rx": "^(flashlight (is )?on|turned on)",
+   "status": "done"
+  }
+ },
+ {
+  "id": "s-phone",
+  "group": "Honest",
+  "say": "find my phone",
+  "expect": {
+   "ai": false,
+   "status": "done",
+   "answer_rx": "ring your phone"
+  }
+ },
+ {
+  "id": "t-pasta",
+  "group": "Timers",
+  "say": "set a pasta timer for 8 minutes",
+  "expect": {
+   "status": "done",
+   "ai": false,
+   "answer_rx": "Pasta timer set"
+  }
+ },
+ {
+  "id": "t-ten",
+  "group": "Timers",
+  "say": "set another timer for 10 minutes",
+  "expect": {
+   "status": "done",
+   "ai": false,
+   "answer_rx": "Timer set"
+  }
+ },
+ {
+  "id": "t-tea",
+  "group": "Timers",
+  "say": "set a 1 minute tea timer",
+  "expect": {
+   "status": "done",
+   "ai": false,
+   "answer_rx": "Tea timer set"
+  }
+ },
+ {
+  "id": "t-list",
+  "group": "Timers",
+  "say": "what timers do I have",
+  "expect": {
+   "status": "done",
+   "ai": false,
+   "answer_rx": "3 timers.*Tea: .*Pasta: .*10 min: "
+  }
+ },
+ {
+  "id": "t-left",
+  "group": "Timers",
+  "say": "how much time is left on the pasta timer",
+  "expect": {
+   "status": "done",
+   "ai": false,
+   "answer_rx": "^Pasta: 7 minutes"
+  }
+ },
+ {
+  "id": "t-which",
+  "group": "Timers",
+  "say": "cancel the timer",
+  "expect": {
+   "status": "done",
+   "ai": false,
+   "answer_rx": "10 min timer cancelled"
+  },
+  "reply": "the ten minute one"
+ },
+ {
+  "id": "t-stop",
+  "group": "Timers",
+  "say": "stop",
+  "expect": {
+   "status": "done",
+   "ai": false,
+   "answer_rx": "Stopped"
+  },
+  "after_log": "Ringing \\(timer\\)",
+  "after_limit": 90,
+  "after_wait": 6
+ },
+ {
+  "id": "t-after",
+  "group": "Timers",
+  "say": "what timers do I have now",
+  "expect": {
+   "status": "done",
+   "answer_rx": "left"
+  }
+ },
+ {
+  "id": "t-cancel",
+  "group": "Timers",
+  "say": "cancel the pasta timer",
+  "expect": {
+   "status": "done",
+   "ai": false,
+   "answer_rx": "Pasta timer cancelled"
+  }
+ },
+ {
+  "id": "a-soon",
+  "group": "Alarm",
+  "say": "wake me up in 1 minute",
+  "expect": {
+   "status": "done",
+   "ai": false,
+   "answer_rx": "Alarm set for"
+  }
+ },
+ {
+  "id": "a-snooze",
+  "group": "Alarm",
+  "say": "snooze for 1 minute",
+  "expect": {
+   "status": "done",
+   "ai": false,
+   "answer_rx": "Snoozed"
+  },
+  "after_log": "Ringing \\(alarm\\)",
+  "after_limit": 130,
+  "after_wait": 10
+ },
+ {
+  "id": "a-stop",
+  "group": "Alarm",
+  "say": "OK, I'm awake",
+  "expect": {
+   "status": "done",
+   "ai": false,
+   "answer_rx": "Stopped"
+  },
+  "after_log": "Ringing \\(alarm\\)[\\s\\S]*Ringing \\(alarm\\)",
+  "after_limit": 130,
+  "after_wait": 5
+ },
+ {
+  "id": "a-none",
+  "group": "Alarm",
+  "say": "what alarms do I have",
+  "expect": {
+   "status": "done",
+   "ai": false,
+   "answer_rx": "no alarm|don't have"
+  }
+ },
+ {
+  "id": "d-morning",
+  "group": "My day",
+  "say": "good morning",
+  "expect": {
+   "status": "done",
+   "ai": false,
+   "tools_all": [
+    "my_day"
+   ],
+   "answer_rx": "It's .*°[CF].*calendar"
+  }
+ },
+ {
+  "id": "d-day",
+  "group": "My day",
+  "say": "how does my day look",
+  "expect": {
+   "status": "done",
+   "ai": false,
+   "tools_all": [
+    "my_day"
+   ]
+  }
+ },
+ {
+  "id": "x-about",
+  "group": "Chat",
+  "say": "tell me about Virat Kohli",
+  "expect": {
+   "status": "done",
+   "answer_rx": "cricket|batter|India"
+  }
+ }
+]

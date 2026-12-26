@@ -45,6 +45,7 @@ public partial class SettingsWindow : Window
         UtilMonitor.IsChecked = s.UtilMonitor; UtilLauncher.IsChecked = s.UtilLauncher;
         UtilShelf.IsChecked = s.UtilShelf; UtilDownloads.IsChecked = s.UtilDownloads; UtilScreenshots.IsChecked = s.UtilScreenshots; UtilCalendar.IsChecked = s.UtilCalendar;
         CalendarStatus.Text = $"Status: {Sense.CalendarSense.Status}";
+        ShowCalendarLink();
         VoiceOn.IsChecked = s.Voice; VoiceReplies.IsChecked = s.VoiceReplies; VoiceWake.IsChecked = s.VoiceWake;
         foreach (ComboBoxItem item in VoiceKeyBox.Items)
             if (string.Equals((string)item.Content, s.VoiceHotkey, StringComparison.OrdinalIgnoreCase)) VoiceKeyBox.SelectedItem = item;
@@ -124,6 +125,29 @@ public partial class SettingsWindow : Window
     {
         if (_loading || AiModelBox.SelectedItem is not ComboBoxItem { Tag: string m }) return;
         _store.Update(s => s.AiModel = m);
+    }
+
+    void ShowCalendarLink(string? note = null)
+    {
+        bool on = Sense.CalendarLink.On;
+        CalendarLinkBox.IsEnabled = !on;
+        CalendarLinkButton.Content = on ? "Remove" : "Connect";
+        CalendarLinkText.Text = note ?? (on ? $"Connected to {Sense.CalendarLink.Where}, read only. Ask “what's on my calendar today?”"
+            : "For Google, Outlook or iCloud: paste your calendar's private iCal link. In Google Calendar: Settings, your calendar's name, “Secret address in iCal format”. " +
+              "It is stored encrypted on this PC, and what's in your calendar is never sent to the AI.");
+    }
+
+    async void CalendarLink_Click(object sender, RoutedEventArgs e)
+    {
+        if (Sense.CalendarLink.On) { Sense.CalendarLink.Disconnect(); ShowCalendarLink("Removed from this PC."); return; }
+        string address = CalendarLinkBox.Password;
+        if (string.IsNullOrWhiteSpace(address)) { ShowCalendarLink("Paste the link first. It starts with https:// and ends with .ics"); return; }
+        CalendarLinkButton.IsEnabled = false;
+        ShowCalendarLink("Reading your calendar…");
+        var (ok, why) = await Sense.CalendarLink.Connect(address);
+        CalendarLinkButton.IsEnabled = true;
+        if (ok) CalendarLinkBox.Clear();
+        ShowCalendarLink(ok ? null : why + ".");
     }
 
     async void GroqSave_Click(object sender, RoutedEventArgs e)

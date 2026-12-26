@@ -14,9 +14,12 @@ public sealed class NotesStore
     readonly List<NoteItem> _notes = new();
     public IReadOnlyList<NoteItem> Items => _notes;
     public event Action? Changed;
+    /// <summary>The one the island uses, for lists by voice (Tools/EverydayTools.cs).</summary>
+    public static NotesStore? Latest { get; private set; }
 
     public NotesStore()
     {
+        Latest = this;
         try
         {
             if (File.Exists(FilePath))

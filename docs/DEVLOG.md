@@ -1162,3 +1162,22 @@ easier conditions, 222 of 450 with loud noise or other people talking.
 - The page in a browser against the real Bolt, with recordings in place of the microphone: the time, delete a test file with a spoken no, a reminder with "when?" and the reply, cancelling it, interrupting an answer by tapping the microphone.
 - Not tried: a real phone, its microphone, an iPhone, the relay online.
 - Found on the way: messages sent quickly one after the other could overtake each other while being encrypted, and the PC then closed the connection. They now wait for each other (`link.js`). The relay's limit went from 60 to 120 messages in 10 s, because sound after a gap comes all at once.
+
+## Everyday questions, the way people ask Siri (2026-12-26)
+
+`tests/voice/siri_cases.json`: what people ask a voice assistant every day, typed into the running app. The first run got 35 of 49. What it found:
+
+- **Answers without the AI**, in a few milliseconds: dated and weekly reminders, sunrise and sunset, weather by part of the day, air quality, time differences, money (Frankfurter), lists, tips, the user's own name and city, facts about the PC and what makes it slow, the calendar, the latest notifications.
+  Calendar and notifications are never given to the AI.
+- **Several timers**, with names ("set a pasta timer for 8 minutes"). A second timer used to replace the first without a word. With more than one, "cancel the timer" asks which.
+- **Alarms ring.** An alarm was a single spoken "Your alarm", and a finished timer one soft Windows sound. Now both ring (a tune worked out in `Core/Ringer.cs`) until stopped by a click, "stop", or for a timer one minute and for an alarm ten. "Snooze" works for 10 minutes or as long as asked. An alarm starts
+  softly, and turns a muted or very quiet PC up to 50% and back afterwards. It can't wake a PC from sleep.
+- **A reminder for an empty room** is said again when the user is back at the PC (nothing touched for 90 s when it came).
+- **"Tell me a story"** was taken for a watch request, because it starts like "tell me when…", so the AI had no web search for any "tell me about…".
+- **Slow days.** Of 630 AI answers 99% came within 2.9 s, but one took 28.9 s. After 3 s the question goes to a second key too, and after 3 more to a third. Questions about the world go straight to the web search instead of being planned first.
+- **Wrong answers found:** the public IP address of the AI's search browser given as the user's own; a sunrise made up by the AI; "21 kcal" for a banana, from memory (a web answer that didn't search is now asked again); "dollars USD" when spoken.
+- **"Say that again?"** When someone spoke but the words were too unsure to act on, Bolt asks once and listens, without another "Hey Bolt".
+- **Your own calendar** from Google, Outlook or iCloud through its private iCal link (Settings › Utilities), read only, stored encrypted: repeating events, exceptions, time zones, all-day events (`Sense/CalendarLink.cs`, 13 test cases with a made-up calendar; not tried with a real account yet).
+- Short answers ("No.", "At 6:30 in the evening") are written down in 0.2 s instead of 1.4 to 3.8 s; a "Yes" still needs both speech models.
+
+**The hard hearing test with the trained speech model** (run 51943350750, same 1,800 requests): woke 1,699 as before, woke and heard right 1,579 (87.7%, was 86.3%): 1,329 of 1,350 in the nine easier conditions (was 1,331) and 250 of 450 in loud ones (was 222). No wake in 22.7 hours of talk.
