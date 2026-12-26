@@ -55,6 +55,10 @@ jobs:
           TAUGHT: ${{ inputs.taught }}
         run: |
           [ "$TAUGHT" = - ] && exit 0
+          case "$TAUGHT" in
+            release:*) read -r tag file <<< "${TAUGHT#release:}"; gh release download "$tag" -R "$GITHUB_REPOSITORY" -p "$file" -D zip; 7z x -y -otaught/after "zip/$file" > /dev/null
+              cp taught/after/* agent/models/whisper-small.en/; ls -l agent/models/whisper-small.en; exit 0;;
+          esac
           read -r run name <<< "$TAUGHT"
           gh run download "$run" -R "$GITHUB_REPOSITORY" -D taught -n "$name"
           cp taught/after/* agent/models/whisper-small.en/

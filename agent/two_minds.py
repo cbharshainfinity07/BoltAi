@@ -166,8 +166,23 @@ def other_cities(text: str) -> list[str]:
     return ["Hey Bolt, " + t for t in with_places(without_wake(digits(text)).strip(" .?!,"))]
 
 
-def understand(whisper, parakeet, pcm: np.ndarray, prompt: str) -> tuple[str, str]:
-    """The request as text, and how it was decided (for the log)."""
+def choose(asked: list, heard: list, named: int, wrote: str, weights=None, doubt=None) -> str | None:
+    """The best of the versions, or None if neither model is sure of it. asked: (Parakeet's log chance, text), heard: Whisper's; the last
+    `named` of them name a real city; wrote: Whisper's own first choice."""
+    fast, word, own = weights or (FAST, WORD, OWN)
+    low = doubt or DOUBT
+    both = [(fast * p + q + word * len(t.split()) + STARTS * starts_well(t) + own * (t == wrote), t) for (p, t), q in zip(asked, heard)]
+    sure = {t: p >= low[0] or q >= low[1] for (p, t), q in zip(asked, heard)}
+    n = len(both) - named
+    both, cities = both[:n], sorted(both[n:], reverse=True)
+    if cities and (len(cities) == 1 or cities[0][0] - cities[1][0] >= CLEAR):
+        both.append((cities[0][0] + CITY, cities[0][1]))
+    best = max(both)[1]
+    return best if sure[best] else None
+
+
+def understand(whisper, parakeet, pcm: np.ndarray, prompt: str, note: dict | None = None) -> tuple[str, str]:
+    """The request as text, and how it was decided (for the log). note: gets what the choice was made from (tests/voice/pick_test.py)."""
     from second_guess import spelled_like
     x = speech_only(pcm)
     if not len(x):
@@ -205,13 +220,10 @@ def understand(whisper, parakeet, pcm: np.ndarray, prompt: str) -> tuple[str, st
         cities = [best] + [c for c in others if difflib.SequenceMatcher(None, best[1].split(" in ")[-1], c[1].split(" in ")[-1]).ratio() < 0.85][:1]
     asked = first + cities
     heard = w.likely([t for _, t in asked])
-    both = [(FAST * p + q + WORD * len(t.split()) + STARTS * starts_well(t) + OWN * (t == slow[0]), t) for (p, t), q in zip(asked, heard)]
-    sure = {t: p >= DOUBT[0] or q >= DOUBT[1] for (p, t), q in zip(asked, heard)}
-    both, named = both[: len(first)], sorted(both[len(first):], reverse=True)
-    if named and (len(named) == 1 or named[0][0] - named[1][0] >= CLEAR):
-        both.append((named[0][0] + CITY, named[0][1]))
-    best = max(both)[1]
-    if not sure[best]:
+    if note is not None:
+        note.update(asked=[[round(float(p), 2), t] for p, t in asked], heard=[round(float(q), 2) for q in heard], named=len(cities), wrote=slow[0])
+    best = choose(asked, heard, len(cities), slow[0])
+    if best is None:
         return "", f"neither is sure: Whisper {slow[0]!r}, Parakeet {fast[0][0]!r}"
     text = digits(best)
     if cities:                       # nearly a city's name: looser if the models disagree, or a real town that isn't on the list would be swapped

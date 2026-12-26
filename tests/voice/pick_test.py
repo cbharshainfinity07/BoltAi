@@ -22,7 +22,10 @@ is it colder in delhi or in shimla;put the two windows next to each other;how mu
 type good morning everyone;skip to the last chapter;turn the wifi back on in ten minutes;when does the library close;save a copy of this in downloads
 tell me something about the solar system;swap the two screens;make it a bit quieter;what is seventeen times twenty three;don't open that link
 remind everyone about friday's party;which apps use the most memory;take me back to the start page;translate where is the station into hindi;let me know once the upload is done
-zoom out a little;empty the downloads folder;what was the last thing I asked you;put on something calm;how late is it in london""".replace("\n", ";").split(";")
+zoom out a little;empty the downloads folder;what was the last thing I asked you;put on something calm;how late is it in london
+what's the weather in mysore this evening;will it rain in pune on sunday;how hot is it in jaipur;is it raining in kochi right now;what's the weather like in nagpur tomorrow
+set a timer for fifteen minutes;set an alarm for ten past six;remind me at half past four to water the plants;how much is fourteen percent of nine hundred;turn the volume to thirty five
+close this window;open the calculator;pause the video;mute the sound;take a picture of the screen""".replace("\n", ";").split(";")
 CHAT = ["I told her that the doctor can only see us on Thursday, because the clinic is closed for the holidays, and she wasn't happy about it.",
         "They painted the whole house green last summer, and now the neighbours want the same colour, can you believe that?",
         "If you take the second road after the bridge you save ten minutes, but only when the school bus isn't there.",
@@ -69,10 +72,14 @@ def main(cond, out, count, first=0):
         if first:
             soundfile.write(out / f"pick-{cond}-{i:03d}.flac", pcm, H.SR)
             continue
-        row, t0 = {"say": text}, time.perf_counter()
+        as_heard, row = pcm, {"say": text, "loud": bool(ag.cleaner and ag.cleaner.noisy(pcm))}
+        if row["loud"]:                                                     # as Bolt does before it writes anything down
+            pcm = ag.cleaner(pcm)
+        t0 = time.perf_counter()
         row["alone"] = ag.whisper_alone(pcm)
         t1 = time.perf_counter()
-        row["now"], row["how"] = T.understand(ag.whisper, ag.parakeet, pcm, ag.prompt())
+        row["vote"] = {}
+        row["now"], row["how"] = T.understand(ag.whisper, ag.parakeet, pcm, ag.prompt(), row["vote"])
         row["ms"] = [round((t1 - t0) * 1000), round((time.perf_counter() - t1) * 1000)]
         x = T.speech_only(pcm)
         if len(x):
@@ -89,7 +96,7 @@ def main(cond, out, count, first=0):
         for k in ("alone", "now"):
             row[k + " right"] = heard_score(text, B.without_wake(row[k])) if row[k] else 0
         rows.append(row)
-        soundfile.write(out / f"pick-{cond}-{i:03d}.flac", pcm, H.SR)
+        soundfile.write(out / f"pick-{cond}-{i:03d}.flac", as_heard, H.SR)
         if i % 25 == 24:
             print(f"{i + 1}: alone {sum(r.get('alone right', 0) >= .85 for r in rows)}, both {sum(r.get('now right', 0) >= .85 for r in rows)}", flush=True)
     (out / f"pick-{cond}.json").write_text(json.dumps(rows), encoding="utf-8")
