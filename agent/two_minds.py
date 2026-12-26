@@ -16,9 +16,9 @@ MOST = 5           # versions that Whisper is asked about (0.15 s each), none of
 STARTS = 6.0       # added for a version that starts the way requests do
 CITY, CLEAR = 20.0, 8.0   # added for a real city ("Koeya Mator" -> Coimbatore), if it beats every other city by the second number
 WORSE = 8.0        # this much less likely than the best one for Parakeet
-# How the two are weighed. Chosen again on 2026-12-26 for the taught Whisper, on 196 requests in loud places by voices neither model learned
-# from: 144 right, 22 wrong, 30 times "I didn't catch that". With the weights for the untaught one (0.75, 0.5, 1): 130, 44 and 22, because
-# Parakeet's "Yeah." out of the crowd won against "Hey Bolt, what's the weather in ..."
+# How the two are weighed. Chosen again on 2026-12-26 for the taught Whisper, on 240 requests, most of them in loud places, in voices it
+# wasn't taught with: 172 right, 27 wrong, 41 times "I didn't catch that". With the weights for the untaught one (0.75, 0.5, 1): 157, 53 and
+# 30, because Parakeet's "Yeah." out of the crowd won against "Hey Bolt, what's the weather in ..."
 FAST, WORD, OWN = 0.2, 1.0, 3.0   # Parakeet's word against Whisper's; per word, or short versions would win; Whisper's own first choice
 # In loud noise Whisper makes up a request it knows ("pause the video") and Parakeet heard nothing of the kind. If both doubt it (Parakeet
 # below the first, Whisper below the second), Bolt says that it didn't catch it: that stops 280 of 768 wrong answers and 13 of 1,426 right
