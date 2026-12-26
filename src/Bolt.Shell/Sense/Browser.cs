@@ -64,7 +64,7 @@ public static class Browser
     /// Opens an https URL in the browser the user is using (a new tab in its window), or in the default browser if
     /// none is open. Returns null when started, else why not.
     /// </summary>
-    public static async Task<string?> Open(string url, Dispatcher ui)
+    public static async Task<string?> Open(string url, Dispatcher ui, bool personal = false)
     {
         if (!url.StartsWith("https://", StringComparison.Ordinal)) return "Only web pages can be opened";
         try
@@ -76,15 +76,15 @@ public static class Browser
                 Process.Start(psi)?.Dispose();
                 await Task.Delay(350);
                 WindowFront.Activate(b.Hwnd);
-                Log.Information("Browser: opened {Url} in {Name}", url, b.Name);
+                Log.Information("Browser: opened {Url} in {Name}", personal ? new Uri(url).Host : url, b.Name);
                 return null;
             }
             _ = WindowFront.ExpectWindow("browser", ui);
             Process.Start(new ProcessStartInfo(url) { UseShellExecute = true })?.Dispose();
-            Log.Information("Browser: opened {Url} in the default browser", url);
+            Log.Information("Browser: opened {Url} in the default browser", personal ? new Uri(url).Host : url);
             return null;
         }
-        catch (Exception ex) { Log.Warning(ex, "Browser: couldn't open {Url}", url); return "The browser didn't start"; }
+        catch (Exception ex) { Log.Warning(ex, "Browser: couldn't open {Url}", personal ? "a link" : url); return "The browser didn't start"; }
     }
 
     public const ushort CTRL = 0x11, SHIFT = 0x10, TAB = 0x09, F5 = 0x74, W = 0x57, T = 0x54;

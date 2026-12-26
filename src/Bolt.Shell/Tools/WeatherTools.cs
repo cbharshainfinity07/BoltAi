@@ -142,6 +142,10 @@ public static class WeatherTools
                     if (ask is "rain" or "umbrella")
                     {
                         string yes = ask == "rain" ? "Probably, yes" : "Yes, take one", maybe = ask == "rain" ? "Maybe" : "It could help", no = ask == "rain" ? "Probably not" : "No, you won't need one";
+                        bool both = asked.Contains("weekend") && first.AddDays(d).DayOfWeek == DayOfWeek.Saturday && d < 7;          // on a Saturday it answered for that day alone
+                        int sunday = both ? R(day?["precipitation_probability_max"]?[d + 1]) : 0, saturday = rain;
+                        rain = Math.Max(rain, sunday);
+                        if (both) return $"{(rain >= 55 ? yes : rain >= 25 ? maybe : no)}: {saturday}% chance of rain on Saturday and {sunday}% on Sunday in {where}";
                         return $"{(rain >= 55 ? yes : rain >= 25 ? maybe : no)}: {rain}% chance of rain in {where} {when}";
                     }
                     if (asked.Contains("weekend")) return $"{where}: {forecast[..forecast.LastIndexOf(", sunrise")]}";

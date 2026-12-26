@@ -11,7 +11,8 @@ namespace Bolt.Shell.Core;
 /// </summary>
 public static class Messages
 {
-    static Regex Rx(string p) => new(p, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+    static readonly System.Collections.Concurrent.ConcurrentDictionary<string, Regex> Kept = new();
+    static Regex Rx(string p) => Kept.GetOrAdd(p, x => new(x, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant));
 
     /// <summary>Facts the AI never gets: other people's numbers and addresses.</summary>
     static readonly Regex PrivateKey = new(@"\b(numbers?|phone|mobile|e-?mails?|mail id)$", RegexOptions.IgnoreCase);
@@ -28,7 +29,7 @@ public static class Messages
     // ------------------------------------------------------------------ who and what
 
     /// <summary>Words after "text", "message", "call"… that aren't a person ("text size", "message box", "call it a day").</summary>
-    static readonly Regex NotAPerson = new(@"^(?:me|myself|it|this|that|these|those|the|a|an|is|are|was|on|off|in|from|size|box|editor|colou?r|app|apps|web|desktop|settings?|notifications?|history|center|centre|window|chrome|google|to|for|and|or|of|about|with|when|if|what|who|how|why|my|your|bolt|siri|there|everyone|everybody|all|every|some|any|please|now|today|tomorrow|message|messages|text|mail|email|call|calls|quality|files?|bigger|smaller|bold|he|him|his|she|her|they|them|their|us|we|you|link|back|storage|received|address|merge|sounds?|cent(?:er|re)|log|number|numbers|someone|somebody|anyone|anybody|nobody|people|group|again|later|waiting|not|no|yes|up|out)$", RegexOptions.IgnoreCase);
+    static readonly Regex NotAPerson = new(@"^(?:me|myself|it|this|that|these|those|the|a|an|is|are|was|on|off|in|from|size|box|editor|colou?r|app|apps|web|desktop|settings?|notifications?|history|center|centre|window|chrome|google|to|for|and|or|of|about|with|when|if|what|who|how|why|my|your|bolt|siri|there|everyone|everybody|all|every|some|any|please|now|today|tomorrow|message|messages|text|mail|email|call|calls|quality|files?|bigger|smaller|bold|he|him|his|she|her|they|them|their|us|we|you|link|back|storage|received|address|merge|sounds?|cent(?:er|re)|log|number|numbers|someone|somebody|anyone|anybody|nobody|people|group|again|later|waiting|recording|recorder|forwarding|charging|charger|screen|battery|number|logs?|not|no|yes|up|out)$", RegexOptions.IgnoreCase);
     static readonly Regex Family = new(@"^(?:mom|mum|mummy|mommy|mother|mama|amma|maa|ma|dad|daddy|papa|appa|father|wife|husband|brother|sister|bro|sis|son|daughter|uncle|aunt|aunty|auntie|grandma|grandpa|grandmother|grandfather|boss|manager|friend|girlfriend|boyfriend|teacher|doctor|landlord|neighbou?r|roommate|cousin|home|office)$", RegexOptions.IgnoreCase);
 
     /// <summary>"wife" → "your wife"; "mom" and "Ravi" stay.</summary>
@@ -88,7 +89,9 @@ public static class Messages
         if (!m.Success) return null;
         string rest = m.Groups["to"].Value;
         if (Phone(rest) is { } n) return new("call_number", ("to", n));
-        return Person(ref rest) is { } to && rest.Length == 0 ? new("call_number", ("to", to)) : null;
+        // "phone charging": only "call" is safe with a name written small, as people type it on the phone page
+        bool small = !Rx(@"^(?:call|give|make|place|start)\b").IsMatch(s) && !char.IsUpper(rest[0]);
+        return Person(ref rest) is { } to && rest.Length == 0 && (!small || Family.IsMatch(to) || NumberOf(to) is not null) ? new("call_number", ("to", to)) : null;
     }
 
     /// <summary>Takes the person off the front of "my wife I'm late", "Ravi Kumar saying …"; null when it isn't somebody.</summary>
@@ -177,13 +180,13 @@ public static class Messages
         ["BR"] = "55", ["MX"] = "52", ["AR"] = "54", ["CO"] = "57", ["CL"] = "56",
     };
 
-    /// <summary>The number as WhatsApp wants it: digits with the country code, taken from Windows' region when it wasn't said.</summary>
-    public static string International(string number, string? region = null)
+    /// <summary>The number as WhatsApp wants it: digits with the country code, taken from Windows' region when it wasn't said; null when that isn't known.</summary>
+    public static string? International(string number, string? region = null)
     {
         if (number.StartsWith('+')) return number[1..];
         if (number.StartsWith("00")) return number[2..];
         string n = number.TrimStart('0');
-        if (!Codes.TryGetValue(region ?? RegionInfo.CurrentRegion.TwoLetterISORegionName, out var code)) return n;
+        if (!Codes.TryGetValue(region ?? RegionInfo.CurrentRegion.TwoLetterISORegionName, out var code)) return null;
         return n.Length > 10 && n.StartsWith(code) ? n : code + n;
     }
 

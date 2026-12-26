@@ -10,7 +10,8 @@ namespace Bolt.Shell.Core;
 /// </summary>
 public static class OwnRequests
 {
-    static Regex Rx(string p) => new(p, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+    static readonly System.Collections.Concurrent.ConcurrentDictionary<string, Regex> Kept = new();
+    static Regex Rx(string p) => Kept.GetOrAdd(p, x => new(x, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant));
 
     public static ToolCall? For(string raw, DateTime now)
     {
@@ -339,6 +340,7 @@ public static class OwnRequests
             : Rx($@"^(?:what|which) (?:version of windows|windows version|windows)(?: (?:do i have|is this|am i (?:on|using|running)|does {pc} have|is on {pc}))?$|^(?:what's|what is) (?:my|the) windows version$").IsMatch(s) ? "windows"
             : Rx($@"^how long (?:has|have) (?:{pc}|my laptop) been (?:on|running|up)$|^when did i last restart(?: {pc})?$|^(?:what's|what is) (?:my|the) uptime$").IsMatch(s) ? "uptime"
             : Rx($@"^(?:what's|what is|tell me|show me) (?:my|the|this pc's|my laptop's) (?:local )?ip(?: address)?$").IsMatch(s) ? "address"
+            : Rx(@"^(?:what|which)(?:'s| is)? (?:my |the )?(?:wi-?fi|network|internet)(?: network| name)*(?: am i (?:on|connected to|using)| is this| (?:is this|this) (?:pc|laptop|computer) (?:on|connected to))?$|^(?:am i|are we|is (?:this|my) (?:pc|laptop|computer)) (?:online|offline|connected(?: to (?:the |my )?(?:internet|wi-?fi|network|web))?|on (?:the )?(?:internet|wi-?fi))$|^is (?:the |my )?(?:internet|wi-?fi)(?: connection)? (?:working|on|connected|down|up)$").IsMatch(s) ? "network"
             : Rx(@"^(?:what's|what is|tell me|show me) (?:my|the) (?:public|external|internet) ip(?: address)?$").IsMatch(s) ? "public address"
             : Rx($@"^why(?:'s| is) {pc} (?:so |very |really |running |being |getting )*(?:slow|laggy|lagging|slowing down|hot|hanging|loud|noisy)(?: today)?$|^what(?:'s| is) (?:slowing (?:down )?{pc}(?: down)?|(?:using|eating|taking)(?: up)? (?:all |so much |the most |most of |up )*(?:my |the )?(?:cpu|processor|memory|ram|battery))$|^(?:which|what) (?:apps?|programs?|app is|program is) (?:is |are |use |uses |using |taking )*(?:the most |most |all |so much )*(?:my |the )?(?:cpu|processor|memory|ram)$").IsMatch(s) ? "busy" : null;
         return what is null ? null : new ToolCall("about_pc", ("what", what));

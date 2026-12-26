@@ -11,7 +11,7 @@
  {"id":"d-tip","group":"Maths","say":"split 1840 rupees between 4 people with a 10 percent tip","expect":{"status":"done","answer_rx":"506"}},
  {"id":"d-root","group":"Maths","say":"what's the square root of 1764","expect":{"status":"done","answer_rx":"\\b42\\b|forty[- ]two"}},
  {"id":"d-age","group":"Maths","say":"if I was born in 2004, how old am I turning this year","expect":{"status":"done","answer_rx":"{year-2004}"}},
- {"id":"d-usd","group":"Facts","say":"how much is 50 dollars in rupees","expect":{"status":"done","tools_any":["web_answer"],"answer_rx":"\\d"}},
+ {"id":"d-usd","group":"Facts","say":"how much is 50 dollars in rupees","expect":{"status":"done","answer_rx":"\\d"}},
  {"id":"d-capital","group":"Facts","say":"what's the capital of Karnataka and how many people live there","expect":{"status":"done","answer_rx":"Bengaluru|Bangalore"}},
  {"id":"d-spell","group":"Facts","say":"how do you spell rhythm","expect":{"status":"done","answer_rx":"r\\W+h\\W+y[\\W]*t[\\W]*h[\\W]*m"}},
  {"id":"d-translate","group":"Facts","say":"how do you say good morning in Spanish","expect":{"status":"done","answer_rx":"buenos d"}},

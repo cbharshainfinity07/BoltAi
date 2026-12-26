@@ -8,6 +8,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using Bolt.Shell.Core;
+using Bolt.Shell.Sense;
 using Serilog;
 using Windows.System.Power;
 
@@ -276,7 +277,7 @@ public sealed class Planner(string model)
                 new JsonObject { ["role"] = "system", ["content"] =
                     $"Today is {DateTime.Now:dddd d MMMM yyyy}. Always search the web first, even if you think you know: the answer must " +
                     $"be current. Answer for a voice assistant that reads it out: one or two short plain sentences, 30 words at most in all (news: 45), the answer itself first (\"He is 38 years old.\"), and no more than asked. Write big numbers like 17,000. {Units} The user is in {RegionInfo.CurrentRegion.EnglishName}: give prices in its currency and usual amounts unless they name another, and if the name fits two well-known books, films or people, give both in one sentence, the one best known there first. No markdown, links or citations." },
-                new JsonObject { ["role"] = "user", ["content"] = question },
+                new JsonObject { ["role"] = "user", ["content"] = $"{question} (asked in {RegionInfo.CurrentRegion.EnglishName})" },
             },
             ["tools"] = new JsonArray { new JsonObject { ["type"] = "browser_search" } },
             ["tool_choice"] = "auto",   // "required" failed with 400 when the model chose to answer directly (2026-12-08)
@@ -567,7 +568,7 @@ public sealed class Planner(string model)
         s = Regex.Replace(s, @"[*_`#>]+", "");
         s = Regex.Replace(s, @"^\s*[-•]\s+", "", RegexOptions.Multiline);
         s = Regex.Replace(s, @"\s+", " ").Trim();
-        return Regex.Replace(s, @"^(.{4,}?[.!?]) ?\1$", "$1");      // "Calculator is open.Calculator is open."
+        return IndianScripts.Readable(Regex.Replace(s, @"^(.{4,}?[.!?]) ?\1$", "$1"));      // "Calculator is open.Calculator is open."
     }
 
     static string Clip(string s, int n) => s.Length <= n ? s : s[..(n - 1)] + "…";

@@ -364,6 +364,13 @@ public sealed partial class IslandWindow
             Reply("When should I remind you?", what, "When should I remind you?");
             return;
         }
+        if (_phone is not null && Messages.Save(text) is null && (Messages.Write(text) ?? Messages.Call(text)) is { } far)
+        {
+            // it would open on a PC where nobody can look at it and press Send
+            if (far.Arg("emergency").Length > 0) Fail($"I can't make emergency calls. Call {Messages.Emergency()} now", "");
+            else Fail(far.Name == "call_number" ? "You're holding the phone: call from there" : "I write messages on the PC, where you press Send", "From here your phone's own app is quicker");
+            return;
+        }
         if (!locked && Messages.Save(text) is null && Messages.Write(text) is { } msg && msg.Arg("text").Length == 0 && msg.Arg("about").Length == 0)
         {
             Log.Information("Voice: a message without words — asking for them");

@@ -1190,3 +1190,13 @@ easier conditions, 222 of 450 with loud noise or other people talking.
 - An AI service error was shown as it came ("Groq: 400 Tool call validation failed…"); now in plain words, with the original in the log.
 
 **The phone in a noisy place.** The first cloud run of the phone test got 43 of 48: with someone else talking behind the user, the voice detector kept hearing talk, so the sentence never ended. The phone path now follows the user's own voice there, as the PC does, from the first second of the sentence instead of from "Hey Bolt". The test had made this harder than life by repeating one half second of the room over and over; now the room goes on naturally. On 24 fresh noisy sentences both rules get all 24, and the slowest end comes 0.8 s after the recording instead of 1.3 s; on the 16 of the cloud run the old rule never ended 4, the new one ends all.
+
+**The first request after a start was slow.** Every sentence goes through a few hundred patterns, and each was either compiled (`RegexOptions.Compiled`) or built anew every time. On the development laptop the first sentence cost 940 ms and every later one 4.7 ms; kept and not compiled, it is 39 ms and 0.11 ms (297 sentences, same reading of all of them). A slower laptop saves more.
+
+**Words an English voice can't read.** The AI sometimes answers "Good night in Kannada is ಶುಭರಾತ್ರಿ." and nothing was said for the last word. `Sense/IndianScripts.cs` writes nine Indian scripts in English letters ("shubharaatri") with one table, because Unicode lays them out alike. Other scripts still depend on the AI doing it.
+
+Also: "will it rain this weekend", asked on a Saturday, answered for Saturday alone; "which Wi-Fi am I on", "am I online", "is my battery healthy" (what a full charge holds against a new battery); web questions say which country they are asked in.
+
+**An alarm on a sleeping PC.** `Core/WakeTimer.cs` asks Windows for a wake timer 20 seconds before the next alarm (alarms only, not reminders), and keeps the PC and its screen on while it rings. The timer itself fires within 0.01 s in the rule tests and Windows accepts it as a waking one on the development laptop. NOT tested: a laptop that is really asleep. Windows' own "Allow wake timers" decides, and on that laptop it is on when plugged in and off on battery. A PC that is shut down can't be woken.
+
+From the phone, "text my wife" and "call Ravi" now say to use the phone itself, because on the PC nobody would be there to press Send.

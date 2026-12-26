@@ -75,7 +75,7 @@ public static class HandyTools
     {
         string kind = url[..url.IndexOf(':')];
         if (ChangeTools.DryRunPower) { Log.Warning("DEV dry run: {Kind} link not opened ({Len} characters)", kind, url.Length); return null; }
-        if (kind == "https") return await Browser.Open(url, ctx.Ui);
+        if (kind == "https") return await Browser.Open(url, ctx.Ui, personal: true);
         try
         {
             _ = WindowFront.ExpectWindow(kind, ctx.Ui);
@@ -100,7 +100,7 @@ public static class HandyTools
             string to = c.Arg("to");
             if (c.Arg("emergency").Length > 0) return ToolResult.Fail($"I can't make emergency calls. Call {Messages.Emergency()} from a phone now");
             if (Messages.NumberOf(to) is not { } number) return ToolResult.Fail($"I don't know {Messages.Shown(to)}'s number", $"Say: remember {(Messages.Shown(to) == to ? to : "my " + to)}'s number is, and then the number");
-            if (await Launch("tel:" + (number.StartsWith('+') ? number : "+" + Messages.International(number)), ctx) is { } why) return ToolResult.Fail("I couldn't open the dialer", why);
+            if (await Launch("tel:" + number, ctx) is { } why) return ToolResult.Fail("I couldn't open the dialer", why);
             return new ToolResult(true, $"{(Messages.Phone(to) is null ? $"{char.ToUpperInvariant(Messages.Shown(to)[0])}{Messages.Shown(to)[1..]}'s number" : "The number")} is ready, press Call", Messages.Spaced(number));
         }
     }

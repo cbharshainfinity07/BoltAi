@@ -99,8 +99,17 @@ public sealed partial class NetworkSense : ISenseSource
 
     bool Airplane() => _radio?.Read("") is int v && v == 1;
 
+    /// <summary>"You're on the Wi-Fi Home, and the internet works."</summary>
+    internal static string Said()
+    {
+        var (kind, name) = Snapshot();
+        bool web = WinNet.GetInternetConnectionProfile()?.GetNetworkConnectivityLevel() == NetworkConnectivityLevel.InternetAccess;
+        string on = kind switch { "wifi" => name.Length > 0 ? $"You're on the Wi-Fi {name}" : "You're on Wi-Fi", "ethernet" => "You're connected by cable", "other" => "You're on mobile data", _ => "" };
+        return on.Length == 0 ? "You're offline right now" : on + (web ? ", and the internet works" : ", but there's no internet on it");
+    }
+
     /// <summary>The physical connection in use (VPN adapters are skipped so a VPN doesn't look like a new network).</summary>
-    static (string kind, string name) Snapshot()
+    internal static (string kind, string name) Snapshot()
     {
         try
         {

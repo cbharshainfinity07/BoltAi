@@ -39,6 +39,7 @@ public sealed class Ringer
         Log.Information("Ringing ({What})", alarm ? "alarm" : "timer");
         if (alarm) TurnUp();
         _tick.Start();
+        WakeTimer.StayAwake(true);
         Once();
     }
 
@@ -46,6 +47,7 @@ public sealed class Ringer
     {
         if (!_tick.IsEnabled) return;
         _tick.Stop();
+        WakeTimer.StayAwake(false);
         try { _player?.Stop(); } catch (InvalidOperationException) { }
         _player = null;
         PutBack();

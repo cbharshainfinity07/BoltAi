@@ -12,7 +12,8 @@ namespace Bolt.Shell.Core;
 public static class OwnAnswers
 {
     const string Num = @"-?\d+(?:\.\d+)?";
-    static Regex Rx(string p) => new(p, RegexOptions.CultureInvariant);
+    static readonly System.Collections.Concurrent.ConcurrentDictionary<string, Regex> Kept = new();
+    static Regex Rx(string p) => Kept.GetOrAdd(p, x => new(x, RegexOptions.CultureInvariant));
 
     public static string? For(string raw)
     {
@@ -193,7 +194,7 @@ public static class OwnAnswers
         bool asksDay = false;
         if (!m.Success)
         {
-            m = Rx($@"^(?:what|which) day (?:is|of the week is|does|will)(?: it on)? (?:(christmas|xmas|new year'?s?(?: day)?|valentine'?s?(?: day)?|halloween)|(?:the )?(\d{{1,2}})(?:st|nd|rd|th)?(?: of)? ({months})|({months}) (?:the )?(\d{{1,2}})(?:st|nd|rd|th)?)(?: (?:on|fall on|be|be on|this year))?$|^when(?:'s| is) (christmas|xmas|valentine'?s?(?: day)?|halloween)(?: this year)?$").Match(s);
+            m = Rx($@"^(?:what|which) day (?:of the week )?(?:is|was|does|will)(?: it on)? (?:(christmas|xmas|new year'?s?(?: day)?|valentine'?s?(?: day)?|halloween)|(?:the )?(\d{{1,2}})(?:st|nd|rd|th)?(?: of)? ({months})|({months}) (?:the )?(\d{{1,2}})(?:st|nd|rd|th)?)(?: (?:on|fall on|be|be on|this year|(?:in )?(?<y>(?:19|20)\d\d)))?$|^when(?:'s| is) (christmas|xmas|valentine'?s?(?: day)?|halloween)(?: this year)?$").Match(s);
             asksDay = true;
         }
         if (!m.Success) return null;
@@ -205,6 +206,13 @@ public static class OwnAnswers
             _ => m.Groups[2].Success ? (int.Parse(m.Groups[2].Value), Array.IndexOf(Months, m.Groups[3].Value) + 1) : (int.Parse(m.Groups[5].Value), Array.IndexOf(Months, m.Groups[4].Value) + 1),
         };
         var today = DateTime.Now.Date;
+        if (asksDay && (m.Groups["y"].Success || s.EndsWith("this year")))          // that year, also when it's over already
+        {
+            int y = m.Groups["y"].Success ? int.Parse(m.Groups["y"].Value) : today.Year;
+            if (day < 1 || day > DateTime.DaysInMonth(y, month)) return null;
+            var on = new DateTime(y, month, day);
+            return $"{(on < today ? "It was on" : on == today ? "That's today," : "It's on")} {on:dddd, d MMMM yyyy}";
+        }
         for (int y = today.Year; y <= today.Year + 8; y++)      // 29 February comes every four (or eight) years
             if (day >= 1 && day <= DateTime.DaysInMonth(y, month) && new DateTime(y, month, day) is var d && d >= today)
             {
@@ -219,6 +227,17 @@ public static class OwnAnswers
 
     static string? Battery(string s)
     {
+        if (Rx(@"^(?:is|how(?:'s| is)|what(?:'s| is)|check) (?:my |the )?(?:laptop's |laptop )?battery(?:'s)? (?:healthy|health|ok|okay|good|fine|still good|in good (?:shape|health|condition)|worn(?: out)?|condition|wear)(?: like)?$|^(?:battery health|does my battery need (?:to be )?replac(?:ing|ed))$").IsMatch(s))
+        {
+            try
+            {
+                var r = Windows.Devices.Power.Battery.AggregateBattery.GetReport();
+                if (r.DesignCapacityInMilliwattHours is not > 0 || r.FullChargeCapacityInMilliwattHours is not > 0) return PowerManager.BatteryStatus == BatteryStatus.NotPresent ? "This PC has no battery" : "This battery doesn't tell Windows how worn it is";
+                int left = Math.Min(100, (int)Math.Round(100.0 * r.FullChargeCapacityInMilliwattHours.Value / r.DesignCapacityInMilliwattHours.Value));
+                return $"{(left >= 80 ? "It's in good shape" : left >= 60 ? "It's getting old" : "It's quite worn, a new one would help")}: a full charge holds {left}% of what it did when it was new";
+            }
+            catch { return null; }
+        }
         bool charging = Rx(@"^is (my |the |this )?(laptop|pc|computer|battery|it) (charging|plugged in)$").IsMatch(s);
         if (!charging && !Rx(@"^(how much|how many percent|how's|how is|what's|what is|what|check|show)( is| of)?( me)?( the| my)?( laptop's| laptop| pc's)? ?(battery|charge)( level| percentage| percent| status)?( is| do i have| have i got)?( left| remaining| at)?$|^battery( level| percentage| status| left)?$").IsMatch(s)) return null;
         try

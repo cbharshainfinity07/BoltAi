@@ -431,7 +431,7 @@ public static partial class VoiceCommands
     {
         lock (_rx)
         {
-            if (!_rx.TryGetValue(p, out var r)) _rx[p] = r = new Regex(p, RegexOptions.CultureInvariant | RegexOptions.Compiled);
+            if (!_rx.TryGetValue(p, out var r)) _rx[p] = r = new Regex(p, RegexOptions.CultureInvariant);
             return r;
         }
     }

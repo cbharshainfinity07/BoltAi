@@ -285,7 +285,7 @@
  {
   "id": "m-forgot",
   "group": "Messages",
-  "say": "call tough tester",
+  "say": "call Tough Tester",
   "expect": {
    "ai": false,
    "answer_rx": "don't know"

@@ -295,6 +295,7 @@ public static class EverydayTools
                     var on = TimeSpan.FromMilliseconds(Environment.TickCount64);
                     string d = on.Days > 0 ? $"{on.Days} day{(on.Days == 1 ? "" : "s")}" : "", h = on.Hours > 0 ? $"{on.Hours} hour{(on.Hours == 1 ? "" : "s")}" : "", min = on.Days == 0 && on.Minutes > 0 ? $"{on.Minutes} minute{(on.Minutes == 1 ? "" : "s")}" : "";
                     return new ToolResult(true, $"It's been on for {And([.. new[] { d, h, min }.Where(x => x.Length > 0).DefaultIfEmpty("less than a minute")])}", on.Days >= 7 ? "A restart now and then helps" : "");
+                case "network": return new ToolResult(true, NetworkSense.Said(), "");                       // its name is for Bolt's own rules only, too
                 case "public address" or "address":                                                      // only for Bolt's own rules, never for the AI
                     var ip = NetworkInterface.GetAllNetworkInterfaces().Where(n => n.OperationalStatus == OperationalStatus.Up && n.GetIPProperties().GatewayAddresses.Any(g => g.Address.AddressFamily == AddressFamily.InterNetwork && !g.Address.Equals(System.Net.IPAddress.Any)))
                         .SelectMany(n => n.GetIPProperties().UnicastAddresses).FirstOrDefault(a => a.Address.AddressFamily == AddressFamily.InterNetwork)?.Address.ToString();

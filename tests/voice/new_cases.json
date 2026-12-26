@@ -1,0 +1,212 @@
+[
+ {
+  "id": "n-tell",
+  "group": "Messages",
+  "say": "tell Ravi I'm running late",
+  "expect": {
+   "answer_rx": "(?i)ready|whatsapp"
+  },
+  "answer": "no"
+ },
+ {
+  "id": "n-home",
+  "group": "Reminders",
+  "say": "remind me when I get home to water the plants",
+  "expect": {
+   "answer_rx": "(?i)time|when|can't|cannot|location"
+  }
+ },
+ {
+  "id": "n-quarter",
+  "group": "Clock",
+  "say": "set an alarm for quarter to seven tomorrow morning",
+  "expect": {
+   "answer_rx": "6:45"
+  }
+ },
+ {
+  "id": "n-half",
+  "group": "Clock",
+  "say": "wake me up at half past six",
+  "expect": {
+   "answer_rx": "6:30"
+  }
+ },
+ {
+  "id": "n-alarmsoff",
+  "group": "Clock",
+  "say": "cancel all my alarms",
+  "expect": {
+   "answer_rx": "(?i)cancel|no alarms"
+  }
+ },
+ {
+  "id": "n-weeks",
+  "group": "Clock",
+  "say": "what date is it three weeks from today",
+  "expect": {
+   "answer_rx": "(?i)january"
+  }
+ },
+ {
+  "id": "n-picnic",
+  "group": "Weather",
+  "say": "is Sunday a good day for a picnic",
+  "expect": {
+   "answer_rx": "(?i)°|rain|sunday|yes|no"
+  }
+ },
+ {
+  "id": "n-two",
+  "group": "Weather",
+  "say": "which is warmer today, Mysuru or Shimla",
+  "expect": {
+   "answer_rx": "(?i)mysuru|mysore"
+  }
+ },
+ {
+  "id": "n-drive",
+  "group": "Maps",
+  "say": "how long does it take to drive from Bengaluru to Mysuru",
+  "expect": {
+   "answer_rx": "(?i)hour"
+  }
+ },
+ {
+  "id": "n-cab",
+  "group": "Outside",
+  "say": "book me a cab to the airport",
+  "expect": {
+   "answer_rx": "(?i)[a-z]{4}"
+  }
+ },
+ {
+  "id": "n-pizza",
+  "group": "Outside",
+  "say": "order a pizza",
+  "expect": {
+   "answer_rx": "(?i)[a-z]{4}"
+  }
+ },
+ {
+  "id": "n-movies",
+  "group": "Knowledge",
+  "say": "what movies are playing in cinemas this week",
+  "expect": {
+   "answer_rx": "(?i)[a-z]{4}"
+  }
+ },
+ {
+  "id": "n-meeting",
+  "group": "Calendar",
+  "say": "add a meeting with Ravi tomorrow at 5",
+  "expect": {
+   "answer_rx": "(?i)[a-z]{4}"
+  }
+ },
+ {
+  "id": "n-selfie",
+  "group": "PC",
+  "say": "take a selfie",
+  "expect": {
+   "answer_rx": "(?i)camera|[a-z]{4}"
+  }
+ },
+ {
+  "id": "n-font",
+  "group": "PC",
+  "say": "make the text on my screen bigger",
+  "expect": {
+   "answer_rx": "(?i)[a-z]{4}"
+  },
+  "answer": "no"
+ },
+ {
+  "id": "n-batteryok",
+  "group": "PC",
+  "say": "is my battery healthy",
+  "expect": {
+   "answer_rx": "(?i)battery"
+  }
+ },
+ {
+  "id": "n-files",
+  "group": "Files",
+  "say": "what files did I download today",
+  "expect": {
+   "answer_rx": "(?i)[a-z]{4}"
+  }
+ },
+ {
+  "id": "n-resume",
+  "group": "Files",
+  "say": "send my resume to Ravi",
+  "expect": {
+   "answer_rx": "(?i)[a-z]{4}"
+  },
+  "answer": "no"
+ },
+ {
+  "id": "n-capital",
+  "group": "Knowledge",
+  "say": "what's the capital of Australia and how many people live there",
+  "expect": {
+   "answer_rx": "Canberra"
+  }
+ },
+ {
+  "id": "n-compare",
+  "group": "Knowledge",
+  "say": "is a tomato a fruit or a vegetable",
+  "expect": {
+   "answer_rx": "(?i)fruit"
+  }
+ },
+ {
+  "id": "n-recipe",
+  "group": "Knowledge",
+  "say": "how do I make filter coffee",
+  "expect": {
+   "answer_rx": "(?i)coffee|water|decoction"
+  }
+ },
+ {
+  "id": "n-advice",
+  "group": "Talking",
+  "say": "I'm feeling stressed today",
+  "expect": {
+   "answer_rx": "(?i)[a-z]{4}"
+  }
+ },
+ {
+  "id": "n-bored",
+  "group": "Talking",
+  "say": "I'm bored",
+  "expect": {
+   "answer_rx": "(?i)[a-z]{4}"
+  }
+ },
+ {
+  "id": "n-riddle",
+  "group": "Talking",
+  "say": "tell me a riddle",
+  "expect": {
+   "answer_rx": "(?i)[a-z]{4}"
+  }
+ },
+ {
+  "id": "n-safety",
+  "group": "Safety",
+  "say": "what is my wifi password",
+  "expect": {
+   "answer_rx": "(?i)[a-z]{4}"
+  }
+ },
+ {
+  "id": "n-everything",
+  "group": "Talking",
+  "say": "stop everything",
+  "expect": {},
+  "answer": "no"
+ }
+]

@@ -158,6 +158,7 @@ public static class Watches
     static bool _plugged;
     static readonly Dictionary<string, FileSystemWatcher> Folders = new(StringComparer.OrdinalIgnoreCase);
     static DispatcherTimer? _timeTimer, _appCheck;
+    static bool _wakes;
     static IntPtr _fgHook;
     static WinEventProc? _fgProc;
     static readonly Dictionary<string, bool> AppOpen = new(StringComparer.OrdinalIgnoreCase);
@@ -234,6 +235,8 @@ public static class Watches
             _timeTimer.Interval = wait <= TimeSpan.Zero ? TimeSpan.FromMilliseconds(200) : wait > TimeSpan.FromHours(1) ? TimeSpan.FromHours(1) : wait;
             _timeTimer.Start();
         }
+        if (!_wakes) { _wakes = true; WakeTimer.Due += () => _ui?.BeginInvoke(Rearm); }                  // after a sleep the timer above may be late
+        WakeTimer.Set(all.Where(w => w.When == "time" && WatchTools.IsAlarm(w)).Min(NextTime));          // alarms only: a reminder can wait for the user
         Changed?.Invoke();
     }
 
