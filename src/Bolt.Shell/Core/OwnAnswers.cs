@@ -30,7 +30,10 @@ public static class OwnAnswers
             return Memory.City() is { Length: > 0 } c ? $"You told me you're in {c}" : null;
         if (Rx(@"^(who am i|what am i called)$").IsMatch(s)) s = "what is my name";
         var m = Rx(@"^(?:what's|what is|who's|who is|when's|when is|what was) my (.{2,40})$|^my (.{2,40})$").Match(s);
+        if (!m.Success) m = Rx(@"^(?:what's|what is) (?:the )?(.{2,30}'?s (?:phone |mobile |whatsapp )?(?:number|email))(?: address)?$").Match(s);
         string key = (m.Groups[1].Value + m.Groups[2].Value).Trim();
+        if (Rx(@"^(.+?)(?:'s|s'|s)? (?:phone |mobile |whatsapp )?(number|email)$").Match(key) is { Success: true } pn && (pn.Groups[2].Value == "email" ? Messages.MailOf(pn.Groups[1].Value) : Messages.NumberOf(pn.Groups[1].Value) is { } num ? Messages.Spaced(num) : null) is { } reach)
+            return $"{char.ToUpperInvariant(pn.Groups[1].Value[0])}{pn.Groups[1].Value[1..]}'s {pn.Groups[2].Value} is {reach}";
         var fact = key.Length == 0 ? null : Memory.Facts().FirstOrDefault(f => f.Key.Equals(key, StringComparison.OrdinalIgnoreCase));
         return fact is null ? null : $"Your {fact.Key} is {fact.Value}";
     }
@@ -93,13 +96,19 @@ public static class OwnAnswers
             return $"{p.Groups[1].Value}% of {Say(N(p.Groups[3].Value))} is {Say(N(p.Groups[1].Value) / 100 * N(p.Groups[3].Value))}";
         const string money = @"(?: ?(?:rupees?|dollars?|euros?|pounds?|rs|bucks))?";
         if (Rx($@"^(?:an? |the )?({Num}) ?(?:%|percent|per cent) tip (?:on|for|of) (?:a bill of |a |an )?({Num}){money}(?: bill)?$").Match(s) is { Success: true } tip)
-            return $"An {tip.Groups[1].Value}% tip on {Say(N(tip.Groups[2].Value))} is {Say(N(tip.Groups[1].Value) / 100 * N(tip.Groups[2].Value))}, so {Say(N(tip.Groups[2].Value) * (1 + N(tip.Groups[1].Value) / 100))} in all".Replace("An ", tip.Groups[1].Value is "8" or "11" or "18" ? "An " : "A ");
+            return $"{(tip.Groups[1].Value is "11" or "18" || tip.Groups[1].Value.StartsWith('8') ? "An" : "A")} {tip.Groups[1].Value}% tip on {Say(N(tip.Groups[2].Value))} is {Say(N(tip.Groups[1].Value) / 100 * N(tip.Groups[2].Value))}, so {Say(N(tip.Groups[2].Value) * (1 + N(tip.Groups[1].Value) / 100))} in all".Replace("An ", tip.Groups[1].Value is "8" or "11" or "18" ? "An " : "A ");
         if (Rx($@"^(?:split|divide|share) (?:a bill of |the bill of |a )?({Num}){money}(?: bill)? (?:between|among|by|with|for) ({Num})(?: people| friends| of us| persons)?(?: with (?:an? )?({Num}) ?(?:%|percent|per cent) tip)?$").Match(s) is { Success: true } split && N(split.Groups[2].Value) >= 1)
             return $"That's {Say(N(split.Groups[1].Value) * (1 + (split.Groups[3].Success ? N(split.Groups[3].Value) / 100 : 0)) / N(split.Groups[2].Value))} each";
         if (Rx($@"^(?:the )?square root of ({Num})$").Match(s) is { Success: true } r && N(r.Groups[1].Value) >= 0)
             return $"The square root of {Say(N(r.Groups[1].Value))} is {Say(Math.Sqrt(N(r.Groups[1].Value)), 4)}";
         if (Rx($@"^({Num}) squared$").Match(s) is { Success: true } q)
             return $"{Say(N(q.Groups[1].Value))} squared is {Say(N(q.Groups[1].Value) * N(q.Groups[1].Value), 6)}";
+        if (Rx($@"^({Num})(?: to the power(?: of)?| raised to(?: the power(?: of)?)?|\^| ?\^ ?) ?({Num})$|^({Num}) (cubed)$").Match(s) is { Success: true } pw)
+        {
+            bool cube = pw.Groups[4].Success;
+            double b = N(pw.Groups[cube ? 3 : 1].Value), e = cube ? 3 : N(pw.Groups[2].Value), v = Math.Pow(b, e);
+            if (Math.Abs(v) < 1e15 && double.IsFinite(v)) return $"{Say(b)} {(cube ? "cubed" : $"to the power of {Say(e)}")} is {Say(v, 6)}";
+        }
         // "12 times 12", "2400 plus 40 divided by 2": multiplying and dividing first
         s = Rx(@"\b(multiplied by|times|into)\b|(?<=\d ?)[x×*](?= ?\d)").Replace(s, "*");
         s = Rx(@"\b(divided by|over)\b|÷").Replace(s, "/");
@@ -181,8 +190,14 @@ public static class OwnAnswers
     {
         string months = string.Join("|", Months);
         var m = Rx($@"^(?:how many days|how long) (?:is it |are there |are left |left )?(?:until|till|to|before) (?:(christmas|xmas|new year'?s?(?: day)?|valentine'?s?(?: day)?|halloween)|(?:the )?(\d{{1,2}})(?:st|nd|rd|th)?(?: of)? ({months})|({months}) (?:the )?(\d{{1,2}})(?:st|nd|rd|th)?)$").Match(s);
+        bool asksDay = false;
+        if (!m.Success)
+        {
+            m = Rx($@"^(?:what|which) day (?:is|of the week is|does|will)(?: it on)? (?:(christmas|xmas|new year'?s?(?: day)?|valentine'?s?(?: day)?|halloween)|(?:the )?(\d{{1,2}})(?:st|nd|rd|th)?(?: of)? ({months})|({months}) (?:the )?(\d{{1,2}})(?:st|nd|rd|th)?)(?: (?:on|fall on|be|be on|this year))?$|^when(?:'s| is) (christmas|xmas|valentine'?s?(?: day)?|halloween)(?: this year)?$").Match(s);
+            asksDay = true;
+        }
         if (!m.Success) return null;
-        string named = m.Groups[1].Value;
+        string named = m.Groups[1].Value + (asksDay ? m.Groups[6].Value : "");
         var (day, month) = named switch
         {
             "christmas" or "xmas" => (25, 12), "halloween" => (31, 10),
@@ -194,6 +209,7 @@ public static class OwnAnswers
             if (day >= 1 && day <= DateTime.DaysInMonth(y, month) && new DateTime(y, month, day) is var d && d >= today)
             {
                 int n = (d - today).Days;
+                if (asksDay) return n == 0 ? $"That's today, {d:dddd, d MMMM}" : $"It's on {d:dddd, d MMMM}{(d.Year == today.Year || n < 60 ? "" : $" {d.Year}")}";
                 return n == 0 ? $"That's today, {d:d MMMM}" : n == 1 ? $"That's tomorrow, {d:d MMMM}" : $"{n} days, it's on {d:dddd, d MMMM}";
             }
         return null;
@@ -256,7 +272,7 @@ public static class OwnAnswers
         }
         if (Rx(@"^(find|ring|call|locate|where is|where's) my (phone|mobile|iphone|android|cell ?phone)$").IsMatch(s)) return "I can't ring your phone yet. Google's Find Hub or Apple's Find My can, on their websites";
         if (Rx(@"^(thanks|thank you|thank u|thanks a lot|thank you so much|thank you very much|thanks bolt|thank you bolt|many thanks)$").IsMatch(s)) return "You're welcome";
-        if (Rx(@"^(good (afternoon|evening|night))( bolt)?$").Match(s) is { Success: true } g) return char.ToUpperInvariant(g.Groups[1].Value[0]) + g.Groups[1].Value[1..];
+        if (Rx(@"^(good ?(afternoon|evening|night))( bolt)?$").Match(s) is { Success: true } g) return $"Good {g.Groups[2].Value}";
         if (Rx(@"^(hello|hi|hey|hi there|hello there|are you there|you there|can you hear me|do you hear me|test|testing)( bolt)?$").IsMatch(s)) return "I'm here";
         if (Rx(@"^(how are you|how are you doing|how's it going|how is it going|what's up)( today)?$").IsMatch(s)) return "All good, and ready to help";
         if (Rx(@"^(what can you do|what do you do|how can you help( me)?|what can i (say|ask)( you)?|help( me)?)$").IsMatch(s))
@@ -266,6 +282,16 @@ public static class OwnAnswers
         if (Rx(@"^(?:what|which|what's the) week(?: number)?(?: is it| is this)?$").IsMatch(s)) return $"It's week {ISOWeek.GetWeekOfYear(DateTime.Now)}";
         if (Rx(@"^is (?:my |the )?(wi-?fi|bluetooth) (on|off|enabled|disabled|turned on|turned off)$").Match(s) is { Success: true } rq && RadioOn(rq.Groups[1].Value[0] == 'b') is { } on)
             return $"{(on != (rq.Groups[2].Value.Contains("off") || rq.Groups[2].Value.StartsWith("dis")) ? "Yes" : "No")}, {(rq.Groups[1].Value[0] == 'b' ? "Bluetooth" : "Wi-Fi")} is {(on ? "on" : "off")}";
+        if (Rx(@"^(good ?bye|bye|bye bye|see you|see you (later|tomorrow|soon)|talk to you later)( bolt)?$").IsMatch(s)) return "Bye! Say Hey Bolt when you need me";
+        if (Rx(@"^what(?:'s| is|s)? (?:the )?date(?: is)?(?: it)? (?:on )?(?<n>next |this |on |coming )?(?<d>monday|tuesday|wednesday|thursday|friday|saturday|sunday)$").Match(s) is { Success: true } wd)
+        {
+            var today = DateTime.Now.Date;
+            int ahead = ((int)Enum.Parse<DayOfWeek>(wd.Groups["d"].Value, true) - (int)today.DayOfWeek + 7) % 7;
+            return $"{(ahead == 0 && !wd.Groups["n"].Value.StartsWith("next") ? "That's today" : "It's")} {today.AddDays(ahead == 0 && wd.Groups["n"].Value.StartsWith("next") ? 7 : ahead):dddd, d MMMM}";
+        }
+        if (Rx(@"^(who (made|created|built|developed) you|who is your (maker|creator|developer))$").IsMatch(s)) return "I'm open source: one developer started me, and anyone can read or improve my code on GitHub";
+        if (Rx(@"^(are you (always )?(listening|recording)( to me)?( all the time| right now| now)?|do you (always )?(listen|record)( to)?( me| everything)?( all the time)?|is my (voice|microphone|mic) (being )?recorded)$").IsMatch(s))
+            return "I only wait for Hey Bolt, on this PC. What you say before that isn't kept and goes nowhere";
         if (Rx(@"^(who are you|what are you|what is your name|what's your name|what is bolt|introduce yourself)$").IsMatch(s)) return "I'm Bolt, the voice assistant on this PC";
         return null;
     }

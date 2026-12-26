@@ -17,6 +17,18 @@ public static class WeatherTools
 
     static readonly HttpClient Http = new() { Timeout = TimeSpan.FromSeconds(10) };
 
+    static readonly System.Collections.Concurrent.ConcurrentDictionary<string, (DateTime At, string Text)> Kept = new();
+
+    /// <summary>The service's answer, kept for ten minutes in memory (its own numbers change every fifteen): "and tomorrow?" needs no second trip.</summary>
+    static async Task<string> Get(string url)
+    {
+        if (Kept.TryGetValue(url, out var k) && DateTime.UtcNow - k.At < TimeSpan.FromMinutes(10)) return k.Text;
+        string text = await Http.GetStringAsync(url);
+        if (Kept.Count > 30) Kept.Clear();
+        Kept[url] = (DateTime.UtcNow, text);
+        return text;
+    }
+
     /// <summary>The clock somewhere else. "What time is it in New York" used to say the time here (2026-12-23).</summary>
     sealed class TimeIn : ITool
     {
@@ -86,7 +98,7 @@ public static class WeatherTools
                     "&current=temperature_2m,apparent_temperature,relative_humidity_2m,wind_speed_10m,weather_code" +
                     "&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max,weather_code,sunrise,sunset&hourly=temperature_2m,precipitation_probability,weather_code&forecast_days=8&timezone=auto" +
                     (metric ? "" : "&temperature_unit=fahrenheit&wind_speed_unit=mph");
-                var j = JsonNode.Parse(await Http.GetStringAsync(url));
+                var j = JsonNode.Parse(await Get(url));
                 string t = metric ? "°C" : "°F", w = metric ? "km/h" : "mph";
                 int R(JsonNode? n) => (int)Math.Round(n?.GetValue<double>() ?? 0);
                 var cur = j?["current"]; var day = j?["daily"];
@@ -151,7 +163,7 @@ public static class WeatherTools
         /// <summary>The air right now, on the US scale (India's own has other steps), with what it means.</summary>
         static async Task<ToolResult> Air(string name, double lat, double lon)
         {
-            var j = JsonNode.Parse(await Http.GetStringAsync($"https://air-quality-api.open-meteo.com/v1/air-quality?latitude={lat.ToString(CultureInfo.InvariantCulture)}&longitude={lon.ToString(CultureInfo.InvariantCulture)}&current=us_aqi,pm2_5&timezone=auto"));
+            var j = JsonNode.Parse(await Get($"https://air-quality-api.open-meteo.com/v1/air-quality?latitude={lat.ToString(CultureInfo.InvariantCulture)}&longitude={lon.ToString(CultureInfo.InvariantCulture)}&current=us_aqi,pm2_5&timezone=auto"));
             if (j?["current"]?["us_aqi"]?.GetValue<double>() is not { } index) return ToolResult.Fail("I couldn't get the air quality", "The weather service has none for that place");
             string word = index switch { <= 50 => "good", <= 100 => "okay", <= 150 => "bad for sensitive people", <= 200 => "unhealthy", <= 300 => "very unhealthy", _ => "hazardous" };
             return new ToolResult(true, $"The air in {name.Split(',')[0]} is {word} right now, with an index of {index:0}", $"US air quality index; fine dust PM2.5: {j["current"]?["pm2_5"]?.GetValue<double>():0} µg/m³");
@@ -186,7 +198,7 @@ public static class WeatherTools
         {
             var parts = place.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
             string name = parts[0], hint = string.Join(" ", parts.Skip(1)).ToLowerInvariant();
-            var j = JsonNode.Parse(await Http.GetStringAsync(
+            var j = JsonNode.Parse(await Get(
                 $"https://geocoding-api.open-meteo.com/v1/search?name={Uri.EscapeDataString(name)}&count=10&language=en&format=json"));
             if (j?["results"] is not JsonArray { Count: > 0 } list) return null;
             var best = list.OrderByDescending(r =>

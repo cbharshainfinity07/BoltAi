@@ -23,7 +23,7 @@ public partial class IslandWindow : IPhoneHost
         {
             _phone = turn;
             _aiEnd?.Stop();
-            Log.Information("Phone: {Text}", text);
+            Log.Information("Phone: {Text}", Messages.ForLog(text));
             OnHeard(text, 0);
             return;
         }
@@ -37,7 +37,7 @@ public partial class IslandWindow : IPhoneHost
         }
         BeginSession();
         _phone = turn;
-        Log.Information("Phone: {Text}", text);
+        Log.Information("Phone: {Text}", Messages.ForLog(text));
         ShowAi(IslandStateId.AiUnderstanding, "From your phone");
         OnHeard(text, 0);
     }
@@ -102,7 +102,7 @@ public partial class IslandWindow : IPhoneHost
         a.PhoneHeard += (n, text, ms) =>
         {
             if (!_speaking.Remove(n, out var s)) return;
-            Log.Information("Phone: heard {Text} (speech to text {Ms} ms)", text, ms);
+            Log.Information("Phone: heard {Text} (speech to text {Ms} ms)", Messages.ForLog(text), ms);
             if (text.Trim().Length == 0) { s.Heard("", "I didn't catch that. Tap the microphone and try again."); return; }
             if (s.Question > 0)      // said while a yes/no question was on the phone's screen: it can only be the answer to that one
             {

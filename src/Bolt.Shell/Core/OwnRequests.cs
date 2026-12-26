@@ -15,10 +15,11 @@ public static class OwnRequests
     public static ToolCall? For(string raw, DateTime now)
     {
         string s = Rx(@"^\W*((hey|hi|okay|ok) )?(bolt\W+)?((please|so|and|can you|could you|will you|would you|bolt)\W+)*").Replace(raw.Replace('’', '\'').Trim(), "");
+        if ((Messages.Save(raw) ?? Messages.Write(raw) ?? Messages.Call(raw)) is { } person) return person;
         s = Rx(@"[\s,.!?]*(\b(please|for me|thanks|thank you|bolt)[\s,.!?]*)*$").Replace(s, "");
         s = Rx(@"\b([ap])\.? ?m\b\.?").Replace(s, "$1m");
         s = OwnAnswers.Digits(s);
-        return Reminder(s, now) ?? OnDay(s, now) ?? Weather(s, now) ?? Clock(s) ?? Money(s) ?? List(s) ?? Calendar(s, now) ?? Notifications(s) ?? AboutPc(s) ?? MyDay(s);
+        return Reminder(s, now) ?? OnDay(s, now) ?? Weather(Rx(@" (?:near me|near here|around here|here|in my (?:city|town|area))(?= (?:today|tomorrow|tonight|now|this|right|on)\b|$)").Replace(s, ""), now) ?? Clock(s) ?? Money(s) ?? List(s) ?? Calendar(s, now) ?? Notifications(s) ?? AboutPc(s) ?? MyDay(s) ?? Handy(s);
     }
 
     /// <summary>"Remind me to call the bank": what to remind about, when nothing says when. Bolt then asks for the time itself.</summary>
@@ -299,6 +300,30 @@ public static class OwnRequests
         m = Rx($@"^(?:read|show|tell|play)(?: me)?(?: out)? (?:my |the )?(?:last|latest|newest) (?:notification|message)(?: (?:from|on) (?<w>[^\d,.?]+))?$|^what(?:'s| is| was) (?:my |the )?(?:last|latest|newest) (?:notification|message)(?: (?:from|on) (?<w>[^\d,.?]+))?$|^what did (?<w>[^\d,.?]+?) (?:text|message|write|send)(?: me)?$").Match(s);
         return m.Success && m.Groups["w"].Value.Split(' ').Length <= 3 ? Do(m.Groups["w"].Value, true) : null;
     }
+
+    static ToolCall? Handy(string s)
+    {
+        if (Rx(@"^(?:is it|how) (?:very |too |really |so )?(?:hot|cold|warm|cool|chilly|windy|sunny|cloudy|humid)(?: is it)?(?: outside| out| out there)?(?: today| right now| now)?$").IsMatch(s)) return new("weather", ("day", "today"), ("ask", "sky"));
+        if (Rx(@"^how (?:long|much time)(?: is left| left| is it)? (?:until|till|to|before) (?:my |the )?(?:next )?alarm(?: rings| goes off)?$|^when (?:is|does|will) (?:my |the )?(?:next )?alarm(?: set for| set| ring| go off)?$").IsMatch(s)) return new("list_watches", ("kind", "alarm"));
+        if (Rx(@"^(?:empty|clear|clean)(?: out)?(?: my| the)? (?:recycle bin|recycling bin|trash|bin|trash can)$").IsMatch(s)) return new("empty_recycle_bin");
+        if (Rx(@"^(?:safely )?(?:eject|remove|unmount|disconnect)(?: my| the)? (?:usb|pen ?drive|flash drive|thumb drive|usb (?:drive|stick|device)|sd card|memory card)(?: safely)?$").IsMatch(s)) return new("eject_usb");
+        if (Rx(@"^read(?: me)?(?: out)? (?:my |the )?(?:(?:last|latest|recent|newest) )?notes?(?: to me| aloud| out loud)?$|^what(?:'s| is| are| were) (?:in )?my notes$|^what (?:did i|have i) (?:note|noted|write down|written down)(?: down)?(?: today| yesterday)?$").IsMatch(s)) return new("read_notes");
+        if (Rx(@"^(?:what(?:'s| is)|read)(?: me)?(?: out)?(?: on| in)?(?: my| the) clipboard$|^what (?:did i just copy|have i copied)$|^read (?:me )?what i copied$").IsMatch(s)) return new("read_clipboard");
+
+        const string here = @"(?:settings?|control panel|folders?|desktop|page|menu|files?|tab|website|app|window|start|home|bios|taskbar)";
+        var m = Rx(@"^(?:(?:get|give|show|find|open)(?: me)? )?(?:the )?(?:directions?|route|way|map) (?:to|for) (?<to>.+?)(?: from (?<from>.+))?$|^how (?:do|can|would) i (?:get|go|drive|travel) to (?<to>.+?)(?: from (?<from>.+))?$|^navigate to (?<to>.+)$|^(?:how(?:'s| is)|what(?:'s| is)|check|show me)(?: the)? traffic(?: like)? to (?<to>.+)$").Match(s);
+        if (m.Success && !Rx($@"\b{here}\b").IsMatch(m.Groups["to"].Value) && VoiceCommands.Site(m.Groups["to"].Value) is null)
+        {
+            var closest = Rx(@"^(?:the |a )?(?:nearest|closest) (.+)$").Match(m.Groups["to"].Value);
+            return closest.Success ? new("open_map", ("find", closest.Groups[1].Value)) : new("open_map", ("to", Place(m.Groups["to"].Value)), ("from", Place(m.Groups["from"].Value)));
+        }
+        m = Rx(@"^(?:(?:find|show|search for|look for|get|where(?:'s| is| are)|what(?:'s| is| are)|are there|is there|list)(?: me)? )?(?:(?:the|a|an|any|some|good|nice|nearest|closest) )*(?<w>[a-z' ]{3,40}?) (?:near me|nearby|near here|around here|close to me|around me|close by)$|^(?:find|show|where(?:'s| is))(?: me)? (?:the |a )?(?:nearest|closest) (?<w>[a-z' ]{3,40})$").Match(s);
+        if (m.Success && !Rx($@"\b({here}|phone|mouse|cursor|event|weather|temperature|bluetooth|device|network|wi-?fi|people|share|rain|snow|storm|hot|cold|forecast|news|time|happening|today|tomorrow)s?\b|^(will|is|are|was|does|do|did|what|how|when|who|why|can|should|if)\b").IsMatch(m.Groups["w"].Value)) return new("open_map", ("find", m.Groups["w"].Value));
+        return null;
+    }
+
+    /// <summary>"bengaluru" → "Bengaluru", "home" stays (Google Maps knows the user's own).</summary>
+    static string Place(string p) => System.Globalization.CultureInfo.InvariantCulture.TextInfo.ToTitleCase(Regex.Replace(p, "^the ", ""));
 
     static ToolCall? MyDay(string s) =>
         Rx(@"^good morning(?: everyone| buddy| bro)?$").IsMatch(s) ? new("my_day", ("greet", "true"))

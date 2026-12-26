@@ -28,12 +28,19 @@ def main(out: Path, kinds) -> int:
     y = from_ulaw(to_ulaw(x)).astype(int)
     worst = float((np.abs(y - x.astype(int)) / np.maximum(np.abs(x.astype(int)), 256)).max())
     sp, jobs = Speaker(), []
-    for k in kinds:
+    for kind in kinds:
+        k, _, more = kind.partition("+")                                  # "noise+100": the same with other voices and another room
         for i, text in enumerate(SAY):
-            wav = out / f"phone-{k}-{i}.wav"
-            sp.make(wav, text, k, i, wake=False, voice=VOICES.get(k, OTHERS)[i % len(VOICES.get(k, OTHERS))])
+            wav, seed = out / f"phone-{kind}-{i}.wav", i + int(more or 0)
+            sp.make(wav, text, k, seed, wake=False, voice=VOICES.get(k, OTHERS)[(seed + seed // 100) % len(VOICES.get(k, OTHERS))])
             with wave.open(str(wav)) as w:
-                jobs.append((k, i, text, np.frombuffer(w.readframes(w.getnframes()), np.int16)))
+                pcm = np.frombuffer(w.readframes(w.getnframes()), np.int16)
+            if k in ("noise", "music"):                                   # the room goes on after the sentence, as loud as before
+                room = sp._room(80000, seed + 7) if k == "noise" else sp._music(80000, seed + 7)
+                tail = room / room.std() * pcm[-4000:].astype(float).std()
+            else:
+                tail = np.random.default_rng(3 + i).normal(0, 12, 64000)
+            jobs.append((k, i, text, pcm, np.clip(tail, -32768, 32767).astype(np.int16)))
     del sp
     log = open(out / "phone-agent.log", "w", encoding="utf-8")
     p = subprocess.Popen([sys.executable, "-I", "-u", str(AGENT / "bolt_agent.py"), "--wake"], cwd=AGENT, text=True, encoding="utf-8", stdin=subprocess.PIPE,
@@ -71,12 +78,11 @@ def main(out: Path, kinds) -> int:
 
     check("8-bit sound stays close to the original", worst < .06, worst)
     room = np.random.default_rng(3)
-    for k, i, text, pcm in jobs:
+    for k, i, text, pcm, tail in jobs:
         n += 1
         loud = np.flatnonzero(np.abs(pcm.astype(int)) > 0.15 * np.abs(pcm.astype(int)).max())
         said = (loud[-1] + 1) / 16000                                     # when the talking stopped
-        tail = pcm[-8000:] if k in ("noise", "music") else room.normal(0, 12, 8000).astype(np.int16)
-        b = to_ulaw(np.concatenate([pcm] + [tail] * 8))
+        b = to_ulaw(np.concatenate([pcm, tail]))
         t0, stop, heard, bad = time.monotonic(), None, None, i % 3 == 2
         for c in range(0, len(b), 4000):
             at = (c + 4000) / 16000

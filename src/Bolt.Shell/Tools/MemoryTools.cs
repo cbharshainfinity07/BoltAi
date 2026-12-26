@@ -58,7 +58,7 @@ public static class MemoryTools
             var cuts = Memory.Shortcuts();
             if (facts.Count == 0 && cuts.Count == 0)
                 return Task.FromResult(new ToolResult(true, "I haven't saved anything yet", "Say \"remember my city is …\""));
-            string detail = string.Join(" · ", facts.Select(f => $"{f.Key}: {f.Value}").Concat(cuts.Select(s => $"“{s.Phrase}” → {s.Does}")));
+            string detail = string.Join(" · ", facts.Select(f => Messages.IsPrivate(f) ? $"{f.Key}: saved" : $"{f.Key}: {f.Value}").Concat(cuts.Select(s => $"“{s.Phrase}” → {s.Does}")));
             return Task.FromResult(new ToolResult(true, $"{facts.Count} {(facts.Count == 1 ? "thing" : "things")} and {cuts.Count} {(cuts.Count == 1 ? "shortcut" : "shortcuts")} saved", detail));
         }
     }

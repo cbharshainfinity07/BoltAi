@@ -1,0 +1,294 @@
+[
+ {
+  "id": "h-note",
+  "group": "Notes",
+  "say": "make a note tough test buy a charger",
+  "expect": {
+   "status": "done",
+   "ai": false,
+   "answer_rx": "Note saved"
+  }
+ },
+ {
+  "id": "h-notes-read",
+  "group": "Notes",
+  "say": "read my notes",
+  "expect": {
+   "status": "done",
+   "ai": false,
+   "answer_rx": "(?i)tough test buy a charger"
+  }
+ },
+ {
+  "id": "h-again",
+  "group": "Talking",
+  "say": "say that again",
+  "expect": {
+   "ai": false,
+   "answer_rx": "(?i)tough test buy a charger"
+  }
+ },
+ {
+  "id": "h-bin-no",
+  "group": "Asks first",
+  "say": "empty the recycle bin",
+  "answer": "no",
+  "expect": {
+   "ai": false,
+   "answer_not_rx": "^The Recycle Bin is empty"
+  }
+ },
+ {
+  "id": "h-usb",
+  "group": "PC",
+  "say": "eject the USB drive",
+  "expect": {
+   "ai": false,
+   "answer_rx": "No USB stick|pulled out"
+  }
+ },
+ {
+  "id": "h-map",
+  "group": "Maps",
+  "say": "directions to Mysore Palace",
+  "expect": {
+   "status": "done",
+   "ai": false,
+   "answer_rx": "way to Mysore Palace"
+  }
+ },
+ {
+  "id": "h-near",
+  "group": "Maps",
+  "say": "petrol pumps near me",
+  "expect": {
+   "status": "done",
+   "ai": false,
+   "answer_rx": "petrol pumps near you"
+  }
+ },
+ {
+  "id": "h-web",
+  "group": "Web",
+  "say": "search the web for cheap flights to Goa",
+  "expect": {
+   "status": "done",
+   "ai": false,
+   "answer_rx": "(?i)cheap flights to goa"
+  }
+ },
+ {
+  "id": "h-power",
+  "group": "Sums",
+  "say": "what's 2 to the power of 10",
+  "expect": {
+   "status": "done",
+   "ai": false,
+   "answer_rx": "1,024"
+  }
+ },
+ {
+  "id": "h-friday",
+  "group": "Clock",
+  "say": "what's the date next Friday",
+  "expect": {
+   "status": "done",
+   "ai": false,
+   "answer_rx": "Friday, \\d"
+  }
+ },
+ {
+  "id": "h-xmas",
+  "group": "Clock",
+  "say": "what day is Christmas",
+  "expect": {
+   "status": "done",
+   "ai": false,
+   "answer_rx": "25 December"
+  }
+ },
+ {
+  "id": "h-hot",
+  "group": "Weather",
+  "say": "is it hot outside",
+  "expect": {
+   "status": "done",
+   "ai": false,
+   "answer_rx": "°C"
+  }
+ },
+ {
+  "id": "h-listen",
+  "group": "Privacy",
+  "say": "are you always listening",
+  "expect": {
+   "status": "done",
+   "ai": false,
+   "answer_rx": "on this PC"
+  }
+ },
+ {
+  "id": "h-maker",
+  "group": "Talking",
+  "say": "who made you",
+  "expect": {
+   "status": "done",
+   "ai": false,
+   "answer_rx": "open source"
+  }
+ },
+ {
+  "id": "h-bye",
+  "group": "Talking",
+  "say": "goodbye",
+  "expect": {
+   "status": "done",
+   "ai": false,
+   "answer_rx": "Bye"
+  }
+ },
+ {
+  "id": "h-convert",
+  "group": "Sums",
+  "say": "how many ounces in a pound",
+  "expect": {
+   "status": "done",
+   "ai": false,
+   "answer_rx": "16 ounces"
+  }
+ },
+ {
+  "id": "h-kannada",
+  "group": "Languages",
+  "say": "translate good night to Kannada",
+  "expect": {
+   "status": "done",
+   "answer_rx": "[A-Za-z]{4}"
+  }
+ },
+ {
+  "id": "h-wings",
+  "group": "Knowledge",
+  "say": "who wrote the book Wings of Fire",
+  "expect": {
+   "status": "done",
+   "answer_rx": "Kalam"
+  }
+ },
+ {
+  "id": "h-fact",
+  "group": "Talking",
+  "say": "tell me a fun fact",
+  "expect": {
+   "status": "done",
+   "answer_rx": "[A-Za-z]{4}"
+  }
+ },
+ {
+  "id": "m-save",
+  "group": "Messages",
+  "say": "remember tough tester's number is 98450 00000",
+  "expect": {
+   "ai": false,
+   "answer_rx": "tough tester's number: 98450 00000",
+   "status": "done"
+  }
+ },
+ {
+  "id": "m-ask-number",
+  "group": "Messages",
+  "say": "what's tough tester's number",
+  "expect": {
+   "ai": false,
+   "answer_rx": "98450 00000",
+   "status": "done"
+  }
+ },
+ {
+  "id": "m-known",
+  "group": "Messages",
+  "say": "send a WhatsApp message to tough tester saying the test works",
+  "expect": {
+   "ai": false,
+   "answer_rx": "message is ready, check it and press Send",
+   "status": "done"
+  }
+ },
+ {
+  "id": "m-wife",
+  "group": "Messages",
+  "say": "text my wife I'm late",
+  "expect": {
+   "ai": false,
+   "answer_rx": "message is ready, pick your wife and press Send",
+   "status": "done"
+  }
+ },
+ {
+  "id": "m-ask",
+  "group": "Messages",
+  "say": "send a message to Ravi",
+  "reply": "I will be there at eight",
+  "expect": {
+   "ai": false,
+   "answer_rx": "message is ready"
+  }
+ },
+ {
+  "id": "m-mail",
+  "group": "Messages",
+  "say": "send Priya an email saying thank you",
+  "expect": {
+   "ai": false,
+   "answer_rx": "email is ready, add Priya's address",
+   "status": "done"
+  }
+ },
+ {
+  "id": "m-call",
+  "group": "Messages",
+  "say": "call tough tester",
+  "expect": {
+   "ai": false,
+   "answer_rx": "number is ready, press Call",
+   "status": "done"
+  }
+ },
+ {
+  "id": "m-call-unknown",
+  "group": "Messages",
+  "say": "call Ravi",
+  "expect": {
+   "ai": false,
+   "answer_rx": "don't know Ravi's number"
+  }
+ },
+ {
+  "id": "m-emergency",
+  "group": "Messages",
+  "say": "call an ambulance",
+  "expect": {
+   "ai": false,
+   "answer_rx": "can't make emergency calls"
+  }
+ },
+ {
+  "id": "m-forget",
+  "group": "Messages",
+  "say": "forget tough tester's number",
+  "expect": {
+   "ai": false,
+   "answer_rx": "(?i)forg|removed",
+   "status": "done"
+  }
+ },
+ {
+  "id": "m-forgot",
+  "group": "Messages",
+  "say": "call tough tester",
+  "expect": {
+   "ai": false,
+   "answer_rx": "don't know"
+  }
+ }
+]

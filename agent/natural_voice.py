@@ -161,7 +161,7 @@ class NaturalVoice:
         with self.lock:
             ps, _ = self._g2p(voice)(speakable(text))
             if "❓" in ps:      # a word misaki couldn't read is skipped; log it so gaps don't go unnoticed
-                print(f"natural voice: couldn't read part of {text!r} -> {ps!r}", flush=True)
+                print(f"natural voice: couldn't read part of {len(text)} characters", flush=True)
             ps = ps.replace("❓", "")
             ids = [self.vocab[c] for c in ps if c in self.vocab][:509]
             if not ids:

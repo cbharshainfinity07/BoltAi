@@ -1181,3 +1181,12 @@ easier conditions, 222 of 450 with loud noise or other people talking.
 - Short answers ("No.", "At 6:30 in the evening") are written down in 0.2 s instead of 1.4 to 3.8 s; a "Yes" still needs both speech models.
 
 **The hard hearing test with the trained speech model** (run 51943350750, same 1,800 requests): woke 1,699 as before, woke and heard right 1,579 (87.7%, was 86.3%): 1,329 of 1,350 in the nine easier conditions (was 1,331) and 250 of 450 in loud ones (was 222). No wake in 22.7 hours of talk.
+
+**More everyday sentences, and people** (2026-12-26). 115 more sentences, read offline by the rules alone, showed what was missing. Now answered on the PC: directions and places nearby (Google Maps in the browser), reading notes and the clipboard, emptying the Recycle Bin (asks first, says how much), ejecting a USB stick, "say that again", powers, "what's the date next Friday", night light and updates (their Settings page), "find a flight to Delhi" (it searched the user's files). "Search the web for X" searched for "the web for X".
+
+- **Messages, emails, calls** (`Core/Messages.cs`): "text my wife I'm late" opens WhatsApp with the words ready (`whatsapp://send`), or a mail draft (`mailto:`), or the number in Phone Link (`tel:`). Bolt never sends: the user looks and presses Send. Without words it asks "What should it say?". Tested with the links written to the log instead of opened, so not yet in a real WhatsApp, mail app or Phone Link.
+- **Numbers and addresses** the user tells Bolt are kept in the encrypted memory, left out of what the AI is told about the user, and masked in the log and the action list. Remembered facts used to go to the AI whole.
+- "Call an ambulance" says plainly that Bolt can't, and which number to call.
+- An AI service error was shown as it came ("Groq: 400 Tool call validation failed…"); now in plain words, with the original in the log.
+
+**The phone in a noisy place.** The first cloud run of the phone test got 43 of 48: with someone else talking behind the user, the voice detector kept hearing talk, so the sentence never ended. The phone path now follows the user's own voice there, as the PC does, from the first second of the sentence instead of from "Hey Bolt". The test had made this harder than life by repeating one half second of the room over and over; now the room goes on naturally. On 24 fresh noisy sentences both rules get all 24, and the slowest end comes 0.8 s after the recording instead of 1.3 s; on the 16 of the cloud run the old rule never ended 4, the new one ends all.

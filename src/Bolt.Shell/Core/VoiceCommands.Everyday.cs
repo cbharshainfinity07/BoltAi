@@ -31,7 +31,11 @@ public static partial class VoiceCommands
         if (Rx(@"^save (this|the|my) (file|document|page|work|sheet|presentation)$|^save my work$").IsMatch(s)) return Keys("ctrl+s");
         if (Rx(@"^print( (this|it|that))?( (page|document|file))?$").IsMatch(s)) return Keys("ctrl+p");
 
+        if (Rx(@"^(start |begin |make |take )?(a |the )?(screen recording|recording (of )?(my |the )?screen)$|^(record|capture) (my |the )?screen$").IsMatch(s)) return new(VoiceIntentKind.OpenApp, Arg: "snipping tool");
+
         // music and sound
+        if (Rx(@"^(speak|talk) (louder|up)$|^(i can't|can't) hear you$").IsMatch(s)) return new(VoiceIntentKind.VolumeUp);
+        if (Rx(@"^(speak|talk) (quieter|softer|more quietly|more softly)$").IsMatch(s)) return new(VoiceIntentKind.VolumeDown);
         if (Rx(@"^(stop|pause) (playing|playback|(the |this )?(song|music|video)( now)?)$|^(turn|switch|shut) off( the| this)? (music|song|video)$|^(turn|switch|shut)( the| this)? (music|song|video) off$").IsMatch(s)) return new(VoiceIntentKind.Pause);
         if (Rx(@"^(play |go to |skip to )?(the )?next (one|video|song|track)$").IsMatch(s)) return new(VoiceIntentKind.Next);
         if (Rx(@"^(?:turn|crank|bring|put) (?<d>up|down)(?: the| my)? (?:volume|sound|music|song|audio)(?: a bit| a little)?$|^(?:turn|crank|bring|put)(?: the| my)? (?:music|song|audio|volume|sound) (?<d>up|down)(?: a bit| a little)?$").Match(s) is { Success: true } ud)

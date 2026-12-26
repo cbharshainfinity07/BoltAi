@@ -270,7 +270,7 @@ public sealed partial class IslandWindow
     // The last few finished requests, for "and tomorrow?" or "close it" said soon after. Kept in memory only, for three minutes, and
     // only sent along when the new request sounds like a follow-up. Notes, typed text and things to remember are never kept here.
     readonly List<(DateTime At, string User, string Bolt)> _recent = [];
-    static readonly Regex KeepOut = new(@"\b(note|notes|type|write|remember|forget|password|clipboard|copied|copy)\b", RegexOptions.IgnoreCase);
+    static readonly Regex KeepOut = new(@"\b(whats ?app|text|sms|messages?|e-?mails?|number|call|note|notes|type|write|remember|forget|password|clipboard|copied|copy)\b", RegexOptions.IgnoreCase);
     string _said = "";    // the whole answer, for _recent
 
     List<(string User, string Bolt)> Recent()
@@ -298,6 +298,7 @@ public sealed partial class IslandWindow
         _phone = null;
         _ai = true;
         _devSession = _watchRun = false;
+        Messages.Show = _settings.Current.DevVoiceTests;
         ChangeTools.DryRunPower = _settings.Current.DevVoiceTests;   // typed tests never really sleep, lock or shut down
         _session++;
         _relistens = 0;
@@ -314,7 +315,7 @@ public sealed partial class IslandWindow
     void OnHeard(string text, int ms)
     {
         if (!_ai) return;
-        Log.Information("Voice: heard {Text} (speech to text {Ms} ms)", text, ms);
+        Log.Information("Voice: heard {Text} (speech to text {Ms} ms)", _message is null || Messages.Show ? Messages.ForLog(text) : $"(a message, {text.Length} characters)", ms);
         bool locked = !_devSession && _phone is null && LockedPc.Now;       // whoever is asking may be anybody
         if (_ask is not null && locked && !_askCountdown)
         {
@@ -350,8 +351,11 @@ public sealed partial class IslandWindow
             return;
         }
 
-        // "open chrome and go to my youtube profile": run as steps, but only if every part is understood
-        // (so "search rock and roll" is not cut in two). Parts the patterns don't know go to the meaning matcher.
+        if (!locked && VoiceCommands.AsksRepeat(text))
+        {
+            if (_lastReply is { } r) Reply(r.Title, r.Detail, r.Speech); else Fail("I haven't said anything yet", "", "I haven't said anything yet.");
+            return;
+        }
         if ((VoiceCommands.OwnAnswer(text) ?? OwnAnswers.For(text) ?? (locked ? null : OwnAnswers.Known(text))) is { } own) { Reply(own, "", own + "."); return; }
         if (OwnRequests.WithoutTime(text) is { } what)
         {
@@ -360,12 +364,21 @@ public sealed partial class IslandWindow
             Reply("When should I remind you?", what, "When should I remind you?");
             return;
         }
+        if (!locked && Messages.Save(text) is null && Messages.Write(text) is { } msg && msg.Arg("text").Length == 0 && msg.Arg("about").Length == 0)
+        {
+            Log.Information("Voice: a message without words — asking for them");
+            _message = msg; _followUp = true;
+            Reply("What should it say?", $"To {msg.Arg("to")}", "What should it say?");
+            return;
+        }
+        // "open chrome and go to my youtube profile": run as steps, but only if every part is understood
+        // (so "search rock and roll" is not cut in two). Parts the patterns don't know go to the meaning matcher.
         bool back = VoiceCommands.PointsBack(text) && Recent().Count > 0;   // "close it", right after "open calculator"
         var whole = back ? new VoiceIntent(VoiceIntentKind.Unknown, Arg: text) : VoiceCommands.Parse(text);
         // "search rock and roll on youtube" is one search; "when I say lights down, set brightness to 30 and switch to dark
         // mode" is one shortcut (split, it saved half and ran the other half, 2026-12-09); so is "remember …"
         var parts = (whole is { Kind: VoiceIntentKind.OpenUrl, Arg: var u } && Regex.IsMatch(u, "search"))
-                    || whole.Call?.Name is "add_shortcut" or "remember" or "type_text"
+                    || whole.Call?.Name is "add_shortcut" or "remember" or "type_text" or "write_message" or "save_contact"
                     || back || VoiceCommands.NeedsThought(text)
                     || VoiceCommands.IsWatchRequest(text)   // "when X opens, restart the PC" must never run as two steps
             ? [text] : VoiceCommands.SplitChain(text);
@@ -452,7 +465,10 @@ public sealed partial class IslandWindow
 
     CancellationTokenSource? _planCts;
     string? _remindAbout;      // Bolt asked "When should I remind you?" about this
+    ToolCall? _message;        // Bolt asked "What should it say?" for this one
     VoiceIntent? _whichTimer;  // Bolt asked "Which timer?" for this
+
+    (string Title, string Detail, string Speech)? _lastReply;      // for "say that again"
 
     void WhichTimer(VoiceIntent i, IReadOnlyList<CountdownTimer> going)
     {
@@ -538,10 +554,17 @@ public sealed partial class IslandWindow
         _followUp = false;
         string? about = _remindAbout;
         var forTimer = _whichTimer;
-        _remindAbout = null; _whichTimer = null;
+        var message = _message;
+        _remindAbout = null; _whichTimer = null; _message = null;
         if (string.IsNullOrWhiteSpace(text)) { Fail("No answer heard", "Say \"Hey Bolt\" to ask again"); return; }
         if (VoiceCommands.Parse(text).Kind == VoiceIntentKind.Cancel) { Cancelled("voice"); return; }
         _heard = text;
+        if (message is not null)
+        {
+            string says = Regex.Replace(text.Trim(), @"^(?:say|tell (?:him|her|them)|write)(?: that)? ", "", RegexOptions.IgnoreCase);
+            Run(new VoiceIntent(VoiceIntentKind.Tool, Call: new("write_message", ("via", message.Arg("via")), ("to", message.Arg("to")), ("text", char.ToUpperInvariant(says[0]) + says[1..]))), "Send a message");
+            return;
+        }
         if (forTimer is not null && VoiceCommands.TimersMeant(text, CountdownTimer.Going) is { Count: > 0 })
         {
             Run(forTimer with { Arg = text }, text);
@@ -1137,6 +1160,7 @@ public sealed partial class IslandWindow
     void Reply(string title, string detail, string speech)
     {
         _doneTitle = title; _doneDetail = detail; _said = speech;
+        _lastReply = (title, detail, speech);
         if (_phone is not null)
         {
             _phone.Reply(ForPhone(title, detail, speech), true, speech, _followUp);
@@ -1153,7 +1177,7 @@ public sealed partial class IslandWindow
 
     void Done(string title, string detail = "")
     {
-        Log.Information("Voice: done — {Title} ({Ms} ms from start)", title, _aiClock.ElapsedMilliseconds);
+        Log.Information("Voice: done — {Title} ({Ms} ms from start)", Messages.Masked(title), _aiClock.ElapsedMilliseconds);
         KeepRecent(title, detail);
         _phone?.Reply(ForPhone(title, detail, ""), true);
         ShowAi(IslandStateId.AiDone, title, detail);

@@ -186,7 +186,7 @@ public static class SystemTools
         (@"display|screen|resolution|brightness|scale|scaling", "display", "Display"),
         (@"bluetooth|devices?|headphones?|earbuds|mouse pair", "bluetooth", "Bluetooth & devices"),
         (@"wi-?fi|wireless|wlan", "network-wifi", "Wi-Fi"),
-        (@"airplane|flight mode", "network-airplanemode", "Airplane mode"),
+        (@"air ?plane|aeroplane|flight mode", "network-airplanemode", "Airplane mode"),
         (@"hotspot", "network-mobilehotspot", "Mobile hotspot"),
         (@"vpn", "network-vpn", "VPN"),
         (@"network|internet|ethernet", "network", "Network & internet"),

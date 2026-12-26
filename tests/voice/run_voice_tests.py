@@ -326,7 +326,12 @@ def main() -> None:
         del args[i:i + 2]
     cases_path = Path(args[0])
     only = set(args[1:])
-    cases = [c for c in json.loads(cases_path.read_text(encoding="utf-8")) if not only or c["id"] in only]
+    # "{+1d day}" = tomorrow's day of the month, "{+10d weekday}", "{year-2004}": so that a case doesn't go stale
+    from datetime import date, timedelta
+    text = re.sub(r"\{\+(\d+)d (day|weekday)\}", lambda m: (lambda d: str(d.day) if m[2] == "day" else d.strftime("%A"))(date.today() + timedelta(int(m[1]))),
+                  cases_path.read_text(encoding="utf-8"))
+    text = re.sub(r"\{year-(\d+)\}", lambda m: str(date.today().year - int(m[1])), text)
+    cases = [c for c in json.loads(text) if not only or c["id"] in only]
     if not log_file().exists():
         sys.exit(f"No Bolt log for today at {log_file()} — is Bolt running?")
     if spoken:

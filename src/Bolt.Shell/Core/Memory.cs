@@ -154,13 +154,13 @@ public static class Memory
         lock (Gate) return Load().Shortcuts.FirstOrDefault(x => x.Phrase == s);
     }
 
-    /// <summary>For the AI's instructions: "city: Hyderabad; work folder: D:\work".</summary>
+    /// <summary>For the AI's instructions: "city: Hyderabad; work folder: D:\work". Never phone numbers or email addresses.</summary>
     public static string ForPrompt()
     {
         lock (Gate)
         {
             var d = Load();
-            var facts = string.Join("; ", d.Facts.Select(f => $"{f.Key}: {f.Value}"));
+            var facts = string.Join("; ", d.Facts.Where(f => !Messages.IsPrivate(f)).Select(f => $"{f.Key}: {f.Value}"));
             var shortcuts = string.Join("; ", d.Shortcuts.Select(s => $"\"{s.Phrase}\" = {s.Does}"));
             return (facts.Length > 0 ? $"What you know about the user: {facts}." : "You know nothing saved about the user yet.")
                  + (shortcuts.Length > 0 ? $" Their voice shortcuts: {shortcuts}." : "");

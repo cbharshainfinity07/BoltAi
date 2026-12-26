@@ -9,13 +9,18 @@ Shell -> agent                                       Agent -> shell
   {"t":"phone_cancel","id":n}  also stops speaking     {"t":"phone_sound","id":n,"rate":n,"b":"<base64>","last":bool}
   {"t":"phone_say","id":n,"text":"...","voice":"..."}  or "wav" instead of a text, as for "say"
 """
-import base64, io, queue, re, threading, time, wave
+import base64, collections, copy, io, queue, re, threading, time, wave
 
 import numpy as np
+
+from pc import words
 
 RATE, FRAME = 16000, 1280
 QUIET_S = 0.9            # a little longer than at the PC: nobody sees a chime or the island, and phones cut quiet sounds
 WAIT_S, LONGEST_S = 6.0, 13.5
+# In steady loud noise the voice detector keeps hearing "talk", and the end never came (4 of 8 sentences, 2026-12-26). There the user's own
+# voice counts (follow.py): when it was in at most OWN_MOST of the last OWN_LAST pieces (2.4 s), the sentence is over.
+OWN_FROM, OWN_LAST, OWN_MOST, OWN_VOICE = 10, 30, 6, 0.15
 GONE_S = 8.0             # nothing came for this long: the phone is gone
 PIECE = 16000            # bytes of sound per message to the phone
 
@@ -79,6 +84,7 @@ class PhoneVoice:
         a.warm_up()                                      # the voice for the answer, if it isn't loaded
         rest, audio = np.zeros(0, np.int16), []
         talked, speech, quiet, waited, over = 0, False, 0.0, 0.0, False
+        follow, own, same = None, collections.deque(maxlen=OWN_LAST), True
         while not over:
             try:
                 piece = q.get(timeout=GONE_S)
@@ -94,7 +100,16 @@ class PhoneVoice:
             while len(rest) >= FRAME and not over:
                 audio.append(rest[:FRAME].astype(np.float32) / 32768)
                 rest = rest[FRAME:]
-                if a._is_speech(audio):
+                talking = a._is_speech(audio)
+                if follow:
+                    if talking and len(audio) % (a.waker.every if a.waker else 1) == 0:       # on a slow PC, not for every piece
+                        same = follow.talking(np.concatenate(audio[-25:])) >= OWN_VOICE
+                    own.append(talking and same)
+                elif talking and talked + 1 == OWN_FROM and a.follower:
+                    follow = copy.copy(a.follower)          # its own copy: the microphone may be following somebody too
+                    if follow.start(np.concatenate(audio)) >= a.noisy_db:
+                        follow = None                       # a quiet place: silence is enough
+                if talking:
                     talked, quiet = talked + 1, 0.0
                     speech = speech or talked >= 3
                 else:
@@ -103,7 +118,8 @@ class PhoneVoice:
                         waited += dt
                         if quiet >= 0.4:
                             talked, audio = 0, audio[-6:]
-                over = (speech and quiet >= QUIET_S) or (not speech and waited >= WAIT_S) or len(audio) * dt >= LONGEST_S
+                over = (speech and quiet >= QUIET_S) or (not speech and waited >= WAIT_S) or len(audio) * dt >= LONGEST_S \
+                    or (len(own) == OWN_LAST and sum(own) <= OWN_MOST)
         self.send(t="phone_stop", id=n)
         text, t0 = "", time.perf_counter()
         if speech and audio:
@@ -116,10 +132,10 @@ class PhoneVoice:
                 guess = text
                 text = a.known_command(pcm, text) if text.strip() else ""
                 if unsure and text == guess and text:
-                    self.log(f"phone voice: too unsure of {text!r}")
+                    self.log(f"phone voice: too unsure of {words(text)}")
                     text = ""
         ms = int((time.perf_counter() - t0) * 1000)
-        self.log(f"phone voice: {len(audio) * dt:.1f}s written down in {ms} ms: {text!r}")
+        self.log(f"phone voice: {len(audio) * dt:.1f}s written down in {ms} ms: {words(text)}")
         if n not in self.stopped:
             self.send(t="phone_heard", id=n, text=text, ms=ms)
 

@@ -35,7 +35,13 @@ public static partial class VoiceCommands
         if (Rx(@"^(look at|check|read)( my| the| this)? (screen|window)$|^what('s| is) on (my|the|this) (screen|window)$|^what am i looking at$|^(describe|explain) (my|the|this) (screen|window)$").IsMatch(s))
             return Call("look_at_window", ("question", "Briefly describe what this window shows."));
 
-        // Settings pages
+        // Settings pages: things only Windows' own page can switch
+        if (Rx(@"^(?:(?:turn|switch) (?:on|off)|enable|disable|open)(?: the| my)? (?:night (?:light|mode|shift)|blue light filter)$|^(?:night light|blue light filter)(?: on| off)?$").IsMatch(s)) return Call("open_settings", ("page", "night light"));
+        if (Rx(@"^(?:(?:turn|switch|put) (?:on|off)|enable|disable|open)(?: the| my)? (?:airplane|aeroplane|flight) mode$|^(?:airplane|aeroplane|flight) mode(?: on| off)?$").IsMatch(s)) return Call("open_settings", ("page", "airplane mode"));
+        if (Rx(@"^(?:connect|pair)(?: to| with)?(?: my| the| a)?(?: new| bluetooth| wireless)* (?:head ?phones?|ear ?buds?|air ?pods?|ear ?phones?|headset|buds|speakers?|keyboard|mouse|controller|device)$").IsMatch(s)) return Call("open_settings", ("page", "bluetooth"));
+        if (Rx(@"^(?:check for|look for|get|install|run|any)(?: the| new| windows| latest)* updates?(?: available)?$|^(?:is|are) (?:my (?:pc|computer|laptop)|windows) up to date$|^update (?:windows|my (?:pc|computer|laptop))$").IsMatch(s)) return Call("open_settings", ("page", "windows update"));
+        if (Rx(@"^(?:uninstall|remove) (?:an app|a program|apps|programs)$|^(?:show|list)(?: me)?(?: my| the| all)* installed (?:apps|programs)$").IsMatch(s)) return Call("open_settings", ("page", "installed apps"));
+
         var set = Rx(@"^(open|show|go to|take me to|bring up)( me)?( the| my)? (?<p>.+?) settings$|^(?<p>.+?) settings$").Match(s);
         if (Rx(@"^(open|show|go to)( the)? (my |windows |pc |computer |laptop )?settings( app| page| menu)?$|^settings$").IsMatch(s)) return Call("open_settings");   // first: the rule below took "open" for the page
         if (set.Success && !Rx(@"\b(chrome|browser|spotify|whatsapp|discord|steam|zoom|teams|vs code|word|excel|game)\b").IsMatch(set.Groups["p"].Value))
@@ -155,6 +161,7 @@ public static partial class VoiceCommands
         var cutOff = Rx(@"^(remove|delete|forget)( the| my)? (voice )?shortcut (called )?(?<p>.+)$").Match(s);
         if (cutOff.Success) return Call("remove_shortcut", ("phrase", cutOff.Groups["p"].Value));
         var fg = Rx(@"^forget (about )?(my |the )(?<k>.+)$").Match(s);
+        if (!fg.Success) fg = Rx(@"^(forget|delete|remove) (?<k>[a-z' -]{2,30}s (number|email))$").Match(s);
         if (fg.Success) return Call("forget", ("key", fg.Groups["k"].Value));
         var cut = Rx(@"^(when|whenever|if) i say (?<p>.+?),? (you should |please |do |then |just )?(?<d>(open|play|turn|set|show|close|start|launch|search|go to|switch|minimi[sz]e|maximi[sz]e|snap|type|press|lock|mute|unmute|pause|dim|make|put|snap)\b.*)$").Match(s);
         if (cut.Success) return Call("add_shortcut", ("phrase", cut.Groups["p"].Value), ("does", RawPart(raw, cut.Groups["d"].Value)));

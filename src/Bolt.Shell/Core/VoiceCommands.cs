@@ -153,6 +153,10 @@ public static partial class VoiceCommands
         return going.Count == 1 ? [.. going] : [];
     }
 
+    /// <summary>"What did you say?", "repeat that": the last answer once more.</summary>
+    public static bool AsksRepeat(string raw) =>
+        Rx(@"^(?:sorry |pardon |huh )?(?:(?:repeat|say) (?:that|it)(?: again)?|repeat|come again|pardon(?: me)?|what did you (?:just )?say|what was that|once more|one more time|say again|i didn't (?:hear|catch|get) (?:that|you))$").IsMatch(Normalise(raw));
+
     // ------------------------------------------------------------------ while an alarm or a timer rings
 
     /// <summary>"snooze", "snooze for 5 minutes", "ten more minutes" → minutes; null when it's about something else.</summary>
@@ -222,9 +226,9 @@ public static partial class VoiceCommands
         if (SystemAction(s) is { } sys) return sys;   // Wi-Fi, Bluetooth, brightness, dark mode, Settings pages (M4)
         if (UiAction(s, raw) is { } ui) return ui;     // type, press keys, click buttons in apps (M4)
         if (PcAction(s) is { } pc) return pc;   // files, folders, windows (M1)
-        var gs = Rx(@"^(search|google|look up)( for| up)? (.+?)( on google| on the web| online)?$").Match(s);
-        if (gs.Success && !Rx(@"^(youtube|the web|online|google|chrome)$").IsMatch(gs.Groups[3].Value))
-            return Url("https://www.google.com/search?q=" + Uri.EscapeDataString(gs.Groups[3].Value), $"Google · {gs.Groups[3].Value}");
+        var gs = Rx(@"^(search|google|look up)( (?:the )?(?:web|internet|google|net)(?= for\b| about\b)| up)?( for| about| up)? (.+?)( on google| on the web| online)?$").Match(s);
+        if (gs.Success && !Rx(@"^(youtube|the web|online|google|chrome)$").IsMatch(gs.Groups[4].Value))
+            return Url("https://www.google.com/search?q=" + Uri.EscapeDataString(gs.Groups[4].Value), $"Google · {gs.Groups[4].Value}");
         var site = Rx(@"^(go to|visit|take me to|navigate to|open up|open|show me)( the)? (.+?)( website| site| home ?page| dot com| com)?$").Match(s);
         if (site.Success && Site(site.Groups[3].Value) is { } known && !site.Groups[1].Value.StartsWith("open"))
             return known;   // "open X" stays OpenApp: an installed app of that name wins, the site is the fallback

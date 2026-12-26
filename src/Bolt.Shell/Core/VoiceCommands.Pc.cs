@@ -85,6 +85,10 @@ public static partial class VoiceCommands
         if (where.Success && FileWords(where.Groups["rest"].Value) is { } wf)
             return Call("show_in_folder", ("name", wf.Name), ("kind", wf.Kind));
 
+        // "find a flight to Delhi", "find cheap hotels in Goa": the web, not the files
+        if (Rx(@"^(?:find|search for|look for|look up|show)(?: me)?(?: a| an| some| the| any)? (?<q>(?:cheap |cheapest |best |good |direct )*(?:flights?|hotels?|trains?|bus(?:es)?|tickets?|recipes?|jobs?|apartments?|rooms?|deals?)(?: (?:to|from|in|for|on|near|under|at|with) .+)?)$").Match(s) is { Success: true } net && !Rx(@"\b(?:pdf|file|files|document|folder|photo|photos|saved|download(?:s|ed)?)\b").IsMatch(s))
+            return Url("https://www.google.com/search?q=" + Uri.EscapeDataString(net.Groups["q"].Value), $"Google · {net.Groups["q"].Value}");
+
         // find files: "find my resume", "search for invoice pdf", "look for photos from goa"
         var find = Rx(@"^(?<v>find|search for|search|look for|look up)( all| me)?( (my|the|a|an|any))? (?<rest>.+)$").Match(s);
         if (find.Success && FileWords(find.Groups["rest"].Value) is { } ff &&

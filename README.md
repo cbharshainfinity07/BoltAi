@@ -66,6 +66,8 @@ Bolt puts a small black island at the top of your Windows screen. It shows your 
 | 🧮 **Inside apps** | "open Calculator, work out 125 divided by 5 and tell me the answer" |
 | ⏰ **Reminders** | "wake me up at 7" (it rings until you say stop or snooze) · "set a pasta timer for 8 minutes" · "remind me every Monday at 9 to send the report" |
 | 📅 **Your day** | "good morning" (weather, calendar, reminders) · "what's on my calendar tomorrow" · "add milk and eggs to my shopping list" · "read my messages" |
+| 💬 **People** | "text mom I'm on my way" · "email Priya about the trip saying we leave at 6" · "call Ravi": Bolt gets it ready, you press Send |
+| 🗺️ **Out and about** | "directions to the railway station" · "petrol pumps near me" · "will it rain tomorrow" |
 | ⚡ **Quick answers** | "100 dollars in rupees" · "when does the sun set" · "18 percent tip on 2400" · "why is my laptop so slow" |
 | 🌐 **The web** | "who won the last cricket world cup" · "what's the weather near me" |
 | 🧠 **Memory** | "remember my city is Hyderabad" · "when I say work mode, open VS Code and Chrome" |
@@ -121,6 +123,8 @@ It can watch notifications, downloads, new files, apps opening and closing, batt
 Keys, memory and watches are encrypted for your Windows account. There is no telemetry and no account. While your PC is locked, Bolt only does harmless things (timers, music, volume, the time). Weather requests send only the place to [Open-Meteo](https://open-meteo.com), and money questions only the two currencies to [Frankfurter](https://frankfurter.dev).
 
 **Your calendar and messages** never go to the AI: Bolt reads them out itself. The calendar comes straight from Google, Outlook or iCloud through your own private link (Settings › Utilities), which is stored encrypted.
+
+**Messages, emails and calls** are written on your PC, without the AI, when you ask in a sentence like the ones above. Bolt opens them in WhatsApp, your mail app or Phone Link, ready to go, and never presses Send. Numbers and addresses you tell it ("remember mom's number is …") are encrypted, never given to the AI and never written to the log.
 
 **No key?** The wake word, quick commands, alarms, reminders, lists, your calendar, weather, sums, money, files, windows, media and tools all work without any AI.
 

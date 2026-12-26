@@ -162,7 +162,7 @@ public sealed class Planner(string model)
                 Log.Information("Planner: Groq couldn't use the model's output — asking once more");
                 (reply, problem) = await PostAsync(body, ct);
             }
-            if (reply is null) return new(false, problem.Title, steps, problem.Detail);
+            if (reply is null) return new(false, problem.Title, steps, Plain(problem.Detail));
 
             var msg = reply["choices"]?[0]?["message"];
             var calls = msg?["tool_calls"] as JsonArray;
@@ -275,7 +275,7 @@ public sealed class Planner(string model)
             {
                 new JsonObject { ["role"] = "system", ["content"] =
                     $"Today is {DateTime.Now:dddd d MMMM yyyy}. Always search the web first, even if you think you know: the answer must " +
-                    $"be current. Answer for a voice assistant that reads it out: one or two short plain sentences, 30 words at most in all (news: 45), the answer itself first (\"He is 38 years old.\"), and no more than asked. Write big numbers like 17,000. {Units} The user is in {RegionInfo.CurrentRegion.EnglishName}: give prices in its currency and usual amounts unless they name another. No markdown, links or citations." },
+                    $"be current. Answer for a voice assistant that reads it out: one or two short plain sentences, 30 words at most in all (news: 45), the answer itself first (\"He is 38 years old.\"), and no more than asked. Write big numbers like 17,000. {Units} The user is in {RegionInfo.CurrentRegion.EnglishName}: give prices in its currency and usual amounts unless they name another, and if the name fits two well-known books, films or people, give both in one sentence, the one best known there first. No markdown, links or citations." },
                 new JsonObject { ["role"] = "user", ["content"] = question },
             },
             ["tools"] = new JsonArray { new JsonObject { ["type"] = "browser_search" } },
@@ -417,6 +417,9 @@ public sealed class Planner(string model)
         }
     }
 
+    /// <summary>"Groq: 400 Tool call validation failed…" helps nobody who only wanted a reminder; it's in the log.</summary>
+    static string Plain(string detail) => detail.StartsWith("Groq: 5") ? "The AI service has trouble. Try again in a minute" : detail.StartsWith("Groq: ") ? "Try saying it another way" : detail;
+
     static async Task<(JsonNode? Reply, (string Title, string Detail) Problem, HttpStatusCode? Status, TimeSpan? Wait)> PostOnceAsync(string key, int number, JsonObject body, CancellationToken ct)
     {
         var clock = Stopwatch.StartNew();
@@ -485,7 +488,7 @@ public sealed class Planner(string model)
             - The clock in another place: time_in. Another day's date: work it out from Now below.
             - For facts, news, scores, prices or anything you aren't sure of, use web_answer. Never make up facts. If a name fits several things, take the one best known in the user's country ({RegionInfo.CurrentRegion.EnglishName}); for a book or film, say which one you mean.
             - Reply in one or two short plain sentences: no markdown, lists, links or emoji. {Units} Only for a question with "spell" in it, say the letters one by one: "R, H, Y, T, H, M".
-            - An English voice reads the reply, so write words of another language as whole words in English letters, with their own script in brackets behind, and nothing more: In Hindi: station kahaan hai? (स्टेशन कहाँ है?) In Japanese: arigatou gozaimasu (ありがとうございます)
+            - An English voice reads the reply, so words of another language always come in English letters first, as whole words, with their own script in brackets behind, and nothing more: In Kannada: shubha raatri (ಶುಭ ರಾತ್ರಿ) In Hindi: station kahaan hai? (स्टेशन कहाँ है?) In Japanese: arigatou gozaimasu (ありがとうございます)
             - To open a file, call open_file directly (newest "yes" for the most recent match). find_files only shows a list; don't use it before opening.
             - Deleting means recycle_item: one file or folder per call, into the Recycle Bin, and Bolt asks the user first, so call it straight away instead of asking for confirmation yourself. Never delete everything in a folder or a batch of files; ask which one. Nothing is ever deleted for good.
             - Closing apps, sleep, restart and shut down also ask the user first (call the tool; don't ask yourself). Lock doesn't.

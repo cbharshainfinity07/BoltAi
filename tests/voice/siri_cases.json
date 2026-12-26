@@ -33,8 +33,7 @@
    "status": "done",
    "ai": false,
    "log_rx": [
-    "timer 00:15:00",
-    "Timer set for 15 minutes"
+    "timer \"?00:15:00"
    ]
   }
  },

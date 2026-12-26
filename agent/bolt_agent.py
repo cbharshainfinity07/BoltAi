@@ -97,7 +97,7 @@ def log(*a):
 
 
 sys.path.insert(0, str(ROOT))          # -I leaves the script folder off the path
-from pc import ROOMY_GB, memory_gb  # noqa: E402
+from pc import ROOMY_GB, memory_gb, words  # noqa: E402
 
 REST_AFTER = 120     # seconds
 
@@ -305,9 +305,10 @@ class Agent:
             return ""
         text = self.transcribe(x)
         rest = without_wake(text)
-        log(f"said before waking? {voiced:.1f}s of talk: {text!r}")
+        log(f"said before waking? {voiced:.1f}s of talk: {words(text)}")
         return rest if rest != text and not SCRAP.fullmatch(rest.strip()) else ""
 
+    noisy_db = NOISY_DB
     follower = waker = None                                    # Follower: tells the user's voice from others' (follow.py)
     def _check(self, sounds, ear, answer, room):
         """The strict check of a "maybe", on its own thread. Fills `answer`."""
@@ -401,14 +402,14 @@ class Agent:
                 text = without_wake(text)
             if follow and SCRAP.fullmatch(text.strip()):
                 # it lost the user's voice. Not a second try with the whole recording: that wrote down what somebody else said (2026-12-23)
-                log(f"only {text!r} from {len(audio) * dt:.1f}s in a noisy room: not heard")
+                log(f"only {words(text)} from {len(audio) * dt:.1f}s in a noisy room: not heard")
                 text = ""
             guess, text = text, self.known_command(pcm, text) if text.strip() else ""
             if self.unsure and text == guess and text:               # better "I didn't catch that" than doing something nobody asked for
-                log(f"too unsure of {text!r}: not heard")
+                log(f"too unsure of {words(text)}: not heard")
                 text = ""
             if self.doubt and not early and not self._meant_for_me(raw, text):
-                log(f"a doubtful wake, then {text!r}: that wasn't for me")
+                log(f"a doubtful wake, then {words(text)}: that wasn't for me")
                 send(t="notme")
                 self._rest()
                 return
@@ -419,7 +420,7 @@ class Agent:
         finally:
             self.words.release()
         ms = int((time.perf_counter() - t0) * 1000)
-        log(f"heard in {ms} ms ({len(pcm) / RATE:.1f}s audio): {text!r}")
+        log(f"heard in {ms} ms ({len(pcm) / RATE:.1f}s audio): {words(text)}")
         if not self.cancel.is_set():
             send(t="heard", text=text, ms=ms)
         self._rest()
@@ -506,7 +507,7 @@ class Agent:
             from second_guess import second_guess
             better = second_guess(self.whisper, pcm, text, cities=self.parakeet is None)      # with two models, understand() did the cities
             if better != text:
-                log(f"second look: {text!r} was more likely {better!r}")
+                log(f"second look: {words(text)} was more likely {words(better)}")
             return better
         except Exception as e:  # noqa: BLE001 - only an extra: what was heard still counts
             log("second look failed:", e)

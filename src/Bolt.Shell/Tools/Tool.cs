@@ -79,7 +79,7 @@ public static class ToolRegistry
 
     static ToolRegistry()
     {
-        foreach (var t in FileTools.All().Concat(WindowTools.All()).Concat(ChangeTools.All()).Concat(SystemTools.All()).Concat(UiTools.All()).Concat(MemoryTools.All()).Concat(ScreenTools.All()).Concat(WeatherTools.All()).Concat(EverydayTools.All()).Concat(WatchTools.All())) Tools[t.Name] = t;
+        foreach (var t in FileTools.All().Concat(WindowTools.All()).Concat(ChangeTools.All()).Concat(SystemTools.All()).Concat(UiTools.All()).Concat(MemoryTools.All()).Concat(ScreenTools.All()).Concat(WeatherTools.All()).Concat(EverydayTools.All()).Concat(HandyTools.All()).Concat(WatchTools.All())) Tools[t.Name] = t;
     }
 
     public static IEnumerable<ITool> All => Tools.Values;
@@ -126,6 +126,12 @@ public static class ToolRegistry
 
     static ToolResult Logged(string request, ToolCall call, Risk risk, ToolResult r, System.Diagnostics.Stopwatch clock)
     {
+        if (Messages.IsPersonal(call))          // somebody's number, or the words of a message: not in the log or the action list
+        {
+            Log.Information("Tool {Name} → {Ok} ({Ms} ms)", call.Name, r.Ok ? "ok" : "failed", clock.ElapsedMilliseconds);
+            ActionLog.Write($"({call.Name})", new ToolCall(call.Name), risk, r with { Title = "", Detail = "" }, clock.ElapsedMilliseconds);
+            return r;
+        }
         Log.Information("Tool {Name} {Args} → {Ok} {Title} · {Detail} ({Ms} ms)",
             call.Name, JsonSerializer.Serialize(call.Args), r.Ok ? "ok" : "failed", r.Title, r.Detail, clock.ElapsedMilliseconds);
         ActionLog.Write(request, call, risk, r, clock.ElapsedMilliseconds);
