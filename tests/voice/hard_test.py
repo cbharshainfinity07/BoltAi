@@ -60,13 +60,13 @@ class Listener:
     """Bolt's own way of deciding (Waker and WakeCheck), with every doubtful sound sent to the strict check and written down."""
 
     def __init__(self, threads):
-        from ear import Ear
+        import ear
         from wake_check import WakeCheck, Waker
         self.checker = WakeCheck.load(AGENT / "models", threads)
         if m := os.environ.get("MARKS"):                                     # other limits, to choose them for a new ear: "YES ASK TOGETHER NOTICE"
             Waker.YES, Waker.ASK, Waker.TOGETHER, Waker.NOTICE = map(float, m.split())
             Waker.TOGETHER_NORMAL, Waker.TOGETHER_QUIET = Waker.TOGETHER + 2, Waker.TOGETHER + 3
-        self.waker = Waker(Ear(self.checker.w, AGENT / "models" / "hey_bolt_ear.onnx"), every=int(os.environ.get("EVERY", "1")))
+        self.waker = Waker(ear.load(self.checker.w, AGENT / "models"), every=int(os.environ.get("EVERY", "1")))
 
     def feed(self, top, get):
         """top: the wake word models' best score; get(n): the last n frames. Returns None or {kind, ear, check, ok}."""

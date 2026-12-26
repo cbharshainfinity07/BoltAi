@@ -14,8 +14,15 @@ SIZE = SECONDS * RATE
 
 
 class Ear:
-    def __init__(self, whisper, head: Path):
+    # Two ears that learned differently make different mistakes: the first (hey_bolt_ear2.onnx) learned from real people and hears through crowds,
+    # the second (hey_bolt_ear.onnx) learned from computer voices on top of what Whisper hears. Together they are far better than either
+    # (docs/DEVLOG.md, 2026-12-26). The second is only asked when the first finds it possible: 3% of ordinary talk.
+    WORTH, POSSIBLE = 1.5, -3.0                                      # the first one's word against the second's; below this, no second opinion
+    MOVE, SHRINK = 2.4, 1.6                                          # the sum on the scale of one ear
+
+    def __init__(self, whisper, head: Path, first: Path | None = None):
         import onnxruntime as ort
+        self.first = Ear(whisper, first) if first else None
         o = ort.SessionOptions()
         o.inter_op_num_threads = 1
         big = Path(head).stat().st_size > 5_000_000                 # an ear with a listening half of its own does all the work itself
@@ -38,4 +45,20 @@ class Ear:
 
     def scores(self, sounds) -> np.ndarray:
         """For each sound: how sure it is that "Hey Bolt" was said, ending in the last half second. Above 0 is more likely than not."""
+        if self.first:
+            s = np.minimum(self.first.scores(sounds), 20.0)
+            ask = [i for i in range(len(s)) if s[i] >= self.POSSIBLE]
+            both = np.minimum(s, self.POSSIBLE)                      # not possible: a clear no
+            if ask:
+                both[ask] = (self.alone([sounds[i] for i in ask]) + self.WORTH * s[ask] + self.MOVE) / self.SHRINK
+            return both
+        return self.alone(sounds)
+
+    def alone(self, sounds) -> np.ndarray:
         return self.head.run(None, {"mel": self.pictures(sounds)} if self.own else {"heard": self.hear(sounds)})[0].reshape(-1)
+
+
+def load(whisper, models: Path) -> Ear:
+    """Both ears, or today's alone where the first one isn't there."""
+    first = models / "hey_bolt_ear2.onnx"
+    return Ear(whisper, models / "hey_bolt_ear.onnx", first if first.exists() else None)

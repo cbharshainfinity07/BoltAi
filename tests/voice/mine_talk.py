@@ -29,7 +29,8 @@ def look(args):
     from wake_check import Waker
     Waker.YES, Waker.ASK = 99.0, -1.0
     lis = H.Listener(1)                                  # MARKS may say otherwise
-    lis.waker.ear = Ear(lis.checker.w, d / "ear.onnx")
+    big = (d / "ear.onnx").stat().st_size > 5_000_000                        # a first ear is tried together with today's
+    lis.waker.ear = Ear(lis.checker.w, H.AGENT / "models" / "hey_bolt_ear.onnx", d / "ear.onnx") if big else Ear(lis.checker.w, d / "ear.onnx")
     oww = H.wake_model({"notice": str(d / "notice.onnx")} if (d / "notice.onnx").exists() else H.models())
     g, out, k, looks, near = np.random.default_rng(len(files)), [], 0, 0, 0
     ring = collections.deque(maxlen=25)

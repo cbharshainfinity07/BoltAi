@@ -121,11 +121,11 @@ class Agent:
         from faster_whisper.vad import get_vad_model
         self.vad = get_vad_model()                                             # Silero, part of faster-whisper
         if wake_path:
-            from ear import Ear
+            import ear as ears
             from follow import Follower
             from wake_check import WakeCheck, Waker
             self.checker = WakeCheck.load(MODELS, max(2, (os.cpu_count() or 4) // 2))
-            ear = Ear(self.checker.w, MODELS / "hey_bolt_ear.onnx")
+            ear = ears.load(self.checker.w, MODELS)
             self.waker, self.follower = Waker(ear), Follower(ear, MODELS / "hey_bolt_follow.onnx")
         self.load_cleaner()
         self.recent: "collections.deque[np.ndarray]" = collections.deque(maxlen=25)      # 2 s

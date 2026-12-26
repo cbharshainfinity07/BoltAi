@@ -96,7 +96,8 @@ jobs:
           case "$HEAD" in
             release:*) read -r tag file <<< "${HEAD#release:}"; gh release download "$tag" -R "$GITHUB_REPOSITORY" -p "$file" -D ear; HEAD="ear/$file";;
           esac
-          cp "$HEAD" agent/models/hey_bolt_ear.onnx; ls -l agent/models/hey_bolt_ear.onnx
+          # a big one is a first ear, which works together with the one that is there
+          TO=agent/models/hey_bolt_ear$([ $(stat -c %s "$HEAD") -gt 5000000 ] && echo 2).onnx; cp "$HEAD" $TO; ls -l agent/models/*ear*.onnx
       - run: pip install -r agent/requirements.txt piper-tts==1.9.2 soundfile
       - if: ${{ inputs.taught }}
         shell: bash
@@ -143,7 +144,7 @@ jobs:
     if: ${{ !inputs.taught || inputs.head }}
     needs: models
     runs-on: windows-latest
-    timeout-minutes: 60
+    timeout-minutes: 110
     strategy:
       fail-fast: false
       matrix:
@@ -171,7 +172,8 @@ jobs:
           case "$HEAD" in
             release:*) read -r tag file <<< "${HEAD#release:}"; gh release download "$tag" -R "$GITHUB_REPOSITORY" -p "$file" -D ear; HEAD="ear/$file";;
           esac
-          cp "$HEAD" agent/models/hey_bolt_ear.onnx; ls -l agent/models/hey_bolt_ear.onnx
+          # a big one is a first ear, which works together with the one that is there
+          TO=agent/models/hey_bolt_ear$([ $(stat -c %s "$HEAD") -gt 5000000 ] && echo 2).onnx; cp "$HEAD" $TO; ls -l agent/models/*ear*.onnx
       - run: pip install -r agent/requirements.txt soundfile
       - uses: actions/cache@v6           # the site is down now and then
         with:
