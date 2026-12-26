@@ -185,7 +185,7 @@ public static partial class VoiceCommands
     static VoiceIntent Keys(string keys) => new(VoiceIntentKind.Tool, Call: new ToolCall("press_keys", ("keys", keys)));
 
     /// <summary>"In too minutes", "for for hours": numbers that speech to text wrote as other words.</summary>
-    static string NumbersHeard(string raw)
+    internal static string NumbersHeard(string raw)
     {
         const string unit = @"(?=(?:second|minute|hour|day|week|month)s\b)";
         raw = Rx($@"\b(in|after|for|every|next) (?:too|to) {unit}").Replace(raw, "$1 2 ");

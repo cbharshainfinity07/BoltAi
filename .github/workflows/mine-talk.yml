@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
     inputs:
       head:
-        description: Folder with the ear.onnx and notice.onnx to test
+        description: Folder with the ear.onnx and notice.onnx to test, or "release:tag file.onnx"
         default: tests/voice/ear
       parts:
         description: A JSON list of LibriSpeech "clean.360/0001" or AMI "sdm/train-00000-of-00019"
@@ -41,8 +41,14 @@ jobs:
             *) url="https://huggingface.co/datasets/openslr/librispeech_asr/resolve/main/all/train.$PART.parquet";;
           esac
           curl -fL --retry 4 -o talk.parquet "$url"
-      - run: python -I tests/voice/mine_talk.py talk.parquet "${{ inputs.head }}" results "$(echo ${{ matrix.part }} | tr ./ --)"
+      - run: |
+          case "$HEAD" in
+            release:*) read -r tag file <<< "${HEAD#release:}"; gh release download "$tag" -R "$GITHUB_REPOSITORY" -p "$file" -D ear; mv "ear/$file" ear/ear.onnx; HEAD=ear;;
+          esac
+          python -I tests/voice/mine_talk.py talk.parquet "$HEAD" results "$(echo ${{ matrix.part }} | tr ./ --)"
         env:
+          GH_TOKEN: ${{ github.token }}
+          HEAD: ${{ inputs.head }}
           OPENBLAS_NUM_THREADS: 1
           OMP_NUM_THREADS: 1
       - uses: actions/upload-artifact@v7

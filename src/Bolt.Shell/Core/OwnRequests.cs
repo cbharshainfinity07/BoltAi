@@ -26,6 +26,7 @@ public static class OwnRequests
     /// <summary>"Remind me to call the bank": what to remind about, when nothing says when. Bolt then asks for the time itself.</summary>
     public static string? WithoutTime(string raw)
     {
+        raw = VoiceCommands.NumbersHeard(raw);
         string s = Rx(@"^\W*((hey|hi|okay|ok) )?(bolt\W+)?((please|so|and|can you|could you|will you|would you|bolt)\W+)*").Replace(raw.Replace('’', '\'').Trim(), "").TrimEnd('.', '!', '?', ' ');
         var m = Rx(@"^(?:remind me|(?:set|put|create|make|add)(?: me)? (?:a|another) reminder) (?:to|that|about|for) (?<what>.+)$").Match(s);
         string what = m.Groups["what"].Value;

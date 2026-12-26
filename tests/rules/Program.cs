@@ -225,6 +225,7 @@ Near("Hyder about", "Hyderabad"); Near("Ben galore", "Bangalore"); Near("Mum bye
 void Heard2(string said, VoiceIntentKind kind, int secs) { all++; var i = VoiceCommands.Parse(said); if (i.Kind != kind || i.Seconds != secs) { bad++; Console.WriteLine($"HEARD {said}: {i.Kind} {i.Seconds}"); } }
 Heard2("set a timer for too minutes", VoiceIntentKind.Timer, 120); Heard2("set a timer for for minutes", VoiceIntentKind.Timer, 240); Heard2("set a timer for two minutes", VoiceIntentKind.Timer, 120);
 all++; if (VoiceCommands.Parse("Remind me to drink water in too minutes").Call is not { } inTwo || !inTwo.Args.Values.Any(v => v.Contains("water"))) { bad++; Console.WriteLine("HEARD in too minutes: " + string.Join("; ", VoiceCommands.Parse("Remind me to drink water in too minutes").Call?.Args.Select(a => $"{a.Key}={a.Value}") ?? [])); }
+all++; if (OwnRequests.WithoutTime("Remind me to drink water in too minutes") is not null || OwnRequests.WithoutTime("remind me to drink water") is null) { bad++; Console.WriteLine("HEARD a time in too minutes"); }
 // the moon, against published times (UTC): eclipses and the quarters of April 2024
 foreach (var (kind, after, want) in new[] { (0, "2024-04-01", "2024-04-08 18:21"), (1, "2024-04-01", "2024-04-15 19:13"), (2, "2024-04-01", "2024-04-23 23:49"), (3, "2024-04-01", "2024-04-02 03:15"),
     (2, "2025-03-01", "2025-03-14 06:55"), (2, "2025-09-01", "2025-09-07 18:09"), (0, "2026-08-01", "2026-08-12 17:37"), (2, "2026-08-15", "2026-08-28 04:18"), (2, "2026-12-01", "2026-12-24 01:28") })

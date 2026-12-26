@@ -17,18 +17,25 @@ class Ear:
     def __init__(self, whisper, head: Path):
         import onnxruntime as ort
         o = ort.SessionOptions()
-        o.intra_op_num_threads = o.inter_op_num_threads = 1
+        o.inter_op_num_threads = 1
+        big = Path(head).stat().st_size > 5_000_000                 # an ear with a listening half of its own does all the work itself
+        o.intra_op_num_threads = 2 if big else 1
         self.whisper, self.head = whisper, ort.InferenceSession(str(head), o, providers=["CPUExecutionProvider"])
+        self.own = self.head.get_inputs()[0].name == "mel"
 
-    def hear(self, sounds) -> np.ndarray:
-        """What the encoder hears in each 2 s sound: (n, 100, 512)."""
+    def pictures(self, sounds) -> np.ndarray:
+        """Each 2 s sound as Whisper sees it: (n, 80, 200)."""
         f = []
         for x in sounds:
             x = np.asarray(x, np.float32)[-SIZE:]
             x = np.pad(x, (SIZE - len(x), 0))
             f.append(self.whisper.feature_extractor(x / (np.abs(x).max() + 1e-6) * 0.5)[:, :SECONDS * 100])
-        return np.asarray(self.whisper.encode(np.stack(f)), dtype=np.float32)
+        return np.stack(f).astype(np.float32)
+
+    def hear(self, sounds) -> np.ndarray:
+        """What the encoder hears in each 2 s sound: (n, 100, 512)."""
+        return np.asarray(self.whisper.encode(self.pictures(sounds)), dtype=np.float32)
 
     def scores(self, sounds) -> np.ndarray:
         """For each sound: how sure it is that "Hey Bolt" was said, ending in the last half second. Above 0 is more likely than not."""
-        return self.head.run(None, {"heard": self.hear(sounds)})[0].reshape(-1)
+        return self.head.run(None, {"mel": self.pictures(sounds)} if self.own else {"heard": self.hear(sounds)})[0].reshape(-1)
