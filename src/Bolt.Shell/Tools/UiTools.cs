@@ -364,6 +364,7 @@ public static class UiTools
             ["ctrl"] = 0x11, ["control"] = 0x11, ["shift"] = 0x10, ["alt"] = 0x12, ["win"] = 0x5B, ["windows"] = 0x5B,
             ["enter"] = 0x0D, ["return"] = 0x0D, ["escape"] = 0x1B, ["esc"] = 0x1B, ["tab"] = 0x09, ["space"] = 0x20,
             ["backspace"] = 0x08, ["delete"] = 0x2E, ["del"] = 0x2E, ["home"] = 0x24, ["end"] = 0x23,
+            ["plus"] = 0xBB, ["minus"] = 0xBD,
             ["pageup"] = 0x21, ["page up"] = 0x21, ["pagedown"] = 0x22, ["page down"] = 0x22,
             ["left"] = 0x25, ["up"] = 0x26, ["right"] = 0x27, ["down"] = 0x28,
         };

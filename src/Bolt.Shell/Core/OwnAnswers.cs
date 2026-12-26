@@ -29,6 +29,7 @@ public static class OwnAnswers
         string s = Rx(@"^\W*((hey|hi|okay|ok) )?(bolt\W+)?((please|can you tell me|could you tell me|tell me|do you know|do you remember)\W+)*").Replace(raw.ToLowerInvariant().Replace('’', '\''), "").TrimEnd('.', '!', '?', ' ');
         if (Rx(@"^(where am i|where do i live|where i live|what city am i in|which city am i in|what's my (city|location)|what is my (city|location)|my (city|location))( right now| now)?$").IsMatch(s))
             return Memory.City() is { Length: > 0 } c ? $"You told me you're in {c}" : null;
+        if (Later.Birthday(s, () => Memory.Facts().FirstOrDefault(f => Rx(@"^(birth ?day|date of birth|birth ?date|dob)$").IsMatch(f.Key))?.Value, DateTime.Today) is { } born) return born;
         if (Rx(@"^(who am i|what am i called)$").IsMatch(s)) s = "what is my name";
         var m = Rx(@"^(?:what's|what is|who's|who is|when's|when is|what was) my (.{2,40})$|^my (.{2,40})$").Match(s);
         if (!m.Success) m = Rx(@"^(?:what's|what is) (?:the )?(.{2,30}'?s (?:phone |mobile |whatsapp )?(?:number|email))(?: address)?$").Match(s);
@@ -98,6 +99,10 @@ public static class OwnAnswers
         const string money = @"(?: ?(?:rupees?|dollars?|euros?|pounds?|rs|bucks))?";
         if (Rx($@"^(?:an? |the )?({Num}) ?(?:%|percent|per cent) tip (?:on|for|of) (?:a bill of |a |an )?({Num}){money}(?: bill)?$").Match(s) is { Success: true } tip)
             return $"{(tip.Groups[1].Value is "11" or "18" || tip.Groups[1].Value.StartsWith('8') ? "An" : "A")} {tip.Groups[1].Value}% tip on {Say(N(tip.Groups[2].Value))} is {Say(N(tip.Groups[1].Value) / 100 * N(tip.Groups[2].Value))}, so {Say(N(tip.Groups[2].Value) * (1 + N(tip.Groups[1].Value) / 100))} in all".Replace("An ", tip.Groups[1].Value is "8" or "11" or "18" ? "An " : "A ");
+        if (Rx($@"^({Num}) ?(?:%|percent|per cent) (?:off|discount on)(?: of)? (?:a price of |a |an )?({Num}){money}$").Match(s) is { Success: true } off && N(off.Groups[1].Value) <= 100)
+            return $"{off.Groups[1].Value}% off {Say(N(off.Groups[2].Value))} is {Say(N(off.Groups[2].Value) * (1 - N(off.Groups[1].Value) / 100))}, you save {Say(N(off.Groups[2].Value) * N(off.Groups[1].Value) / 100)}";
+        if (Rx($@"^(?:the |a )?(?:good |right )?tip (?:on|for) (?:a bill of |a |an )?({Num}){money}(?: bill)?$").Match(s) is { Success: true } any)
+            return $"10% on {Say(N(any.Groups[1].Value))} is {Say(N(any.Groups[1].Value) * 0.1)}, 15% is {Say(N(any.Groups[1].Value) * 0.15)}, 20% is {Say(N(any.Groups[1].Value) * 0.2)}";
         if (Rx($@"^(?:split|divide|share) (?:a bill of |the bill of |a )?({Num}){money}(?: bill)? (?:between|among|by|with|for) ({Num})(?: people| friends| of us| persons)?(?: with (?:an? )?({Num}) ?(?:%|percent|per cent) tip)?$").Match(s) is { Success: true } split && N(split.Groups[2].Value) >= 1)
             return $"That's {Say(N(split.Groups[1].Value) * (1 + (split.Groups[3].Success ? N(split.Groups[3].Value) / 100 : 0)) / N(split.Groups[2].Value))} each";
         if (Rx($@"^(?:the )?square root of ({Num})$").Match(s) is { Success: true } r && N(r.Groups[1].Value) >= 0)

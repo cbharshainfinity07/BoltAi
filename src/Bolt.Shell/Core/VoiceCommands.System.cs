@@ -156,6 +156,7 @@ public static partial class VoiceCommands
     static VoiceIntent? MemoryAction(string s, string raw)
     {
         var rem = Rx(@"^remember (that )?my (?<k>.+?) (is|are|is called) (?<v>.+)$").Match(s);
+        if (!rem.Success) rem = Rx(@"^my (?<k>birthday) (?:is|falls)(?: on)? (?<v>(?:the )?(?:\d|jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec).{2,24})$").Match(s);       // told, not asked: worth keeping
         if (rem.Success) return Call("remember", ("key", rem.Groups["k"].Value), ("value", RawPart(raw, rem.Groups["v"].Value)));
         if (Rx(@"^what do you (remember|know)( about me)?$|^what (have you|did you) (saved|save|remembered|remember)( about me)?$|^(show|list|tell)( me)? (my |your )?(memory|memories|shortcuts|saved shortcuts)$").IsMatch(s))
             return Call("recall");

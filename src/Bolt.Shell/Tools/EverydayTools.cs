@@ -247,7 +247,7 @@ public static class EverydayTools
 
         static string? Reminders(DateTime now)
         {
-            var mine = Watches.All().Where(w => w.When == "time" && w.Do.Length == 0 && !WatchTools.IsAlarm(w) && Watches.NextTime(w) is { } at && at > now && at.Date == now.Date).OrderBy(Watches.NextTime).ToList();
+            var mine = Watches.All().Where(w => w.When == "time" && w.Do.Length == 0 && Watches.Every(w.On) is null && !WatchTools.IsAlarm(w) && Watches.NextTime(w) is { } at && at > now && at.Date == now.Date).OrderBy(Watches.NextTime).ToList();
             if (mine.Count == 0) return null;
             return $"I'll remind you {And([.. mine.Take(4).Select(w => $"at {Watches.SayTime(w.At)}: {(w.Say.Length > 0 ? char.ToLowerInvariant(w.Say[0]) + w.Say[1..] : "your reminder")}")])}";
         }

@@ -1220,3 +1220,9 @@ From the phone, "text my wife" and "call Ravi" now say to use the phone itself, 
 **More weather without the AI:** humidity, wind, UV and sunscreen, how hot or cold it will get, "do I need a jacket", and the next seven days in one sentence. When the service hiccups (2 of 12 questions), it's asked once more. **The moon** (`Core/Moon.cs`) is worked out on the PC and agrees with nine published times to within 15 minutes.
 
 **What a follow-up carries:** the last requests go to the AI with a follow-up, and "what's on my calendar tomorrow" was among them, events and all, against what README says. `Messages.StaysHere` now keeps the calendar, notifications, notes, messages and "good morning" out.
+
+**"Mute in 5 minutes" muted at once.** The rule for "mute" didn't read on. `Core/Later.cs` now takes everything of the kind "do this at that time": shut down, restart, sleep, lock, pause, mute, do not disturb, Wi-Fi and Bluetooth, open an app. It becomes a Bolt Watch, as the AI made them, without the AI. Shutting down and its kind still ask when set, and count down 30 seconds before.
+
+**Reminders that come back:** "remind me to drink water every hour" (from every 5 minutes to every 12 hours, only while somebody is at the PC), "on the 1st of every month", "every year on 14 March". Until now Bolt knew only every day and days of the week. The 31st means the last day in a shorter month.
+
+**Small ones:** "play some music" goes on with what was paused, else plays YouTube's top hit; "play Kannada songs" and "play … by …" go there directly; "20% off 1500", "what's the tip on 850"; "how old am I" and "how long until my birthday" from a birthday the user told Bolt; zoom; storage, hotspot and Windows Security pages.

@@ -20,7 +20,7 @@ public static class OwnRequests
         s = Rx(@"[\s,.!?]*(\b(please|for me|thanks|thank you|bolt)[\s,.!?]*)*$").Replace(s, "");
         s = Rx(@"\b([ap])\.? ?m\b\.?").Replace(s, "$1m");
         s = OwnAnswers.Digits(s);
-        return Reminder(s, now) ?? OnDay(s, now) ?? Weather(Rx(@" (?:near me|near here|around here|here|in my (?:city|town|area))(?= (?:today|tomorrow|tonight|now|this|right|on)\b|$)").Replace(s, ""), now) ?? NewEvent.For(s, now) ?? Clock(s) ?? Money(s) ?? List(s) ?? Calendar(s, now) ?? Notifications(s) ?? AboutPc(s) ?? MyDay(s) ?? Handy(s);
+        return Later.For(s, now) ?? Reminder(s, now) ?? OnDay(s, now) ?? Weather(Rx(@" (?:near me|near here|around here|here|in my (?:city|town|area))(?= (?:today|tomorrow|tonight|now|this|right|on)\b|$)").Replace(s, ""), now) ?? NewEvent.For(s, now) ?? Clock(s) ?? Money(s) ?? List(s) ?? Calendar(s, now) ?? Notifications(s) ?? AboutPc(s) ?? MyDay(s) ?? Handy(s);
     }
 
     /// <summary>"Remind me to call the bank": what to remind about, when nothing says when. Bolt then asks for the time itself.</summary>
@@ -173,7 +173,7 @@ public static class OwnRequests
         return new ToolCall("add_watch", [.. args]);
     }
 
-    static string You(string s)
+    internal static string You(string s)
     {
         s = Rx(@"\bmy\b").Replace(s, "your");
         s = Rx(@"\bI'm\b|\bI am\b").Replace(s, "you're");
@@ -378,6 +378,9 @@ public static class OwnRequests
         if (call.Name != "add_watch" || !title.StartsWith("Watching for ")) return title;
         if (call.Arg("when") == "back" && call.Arg("do").Length == 0 && call.Arg("say") is { Length: > 0 } what)
             return $"OK, I'll remind you when you're back at this PC: {char.ToLowerInvariant(what[0])}{what[1..]}";
+        if (call.Arg("when") == "time" && call.Arg("do") is { Length: > 0 } later && !later.Contains(" and ")) return $"OK, I'll {char.ToLowerInvariant(later[0])}{later[1..]} at {title["Watching for ".Length..]}";
+        if (Watches.Every(call.Arg("on")) is not null && call.Arg("say") is { Length: > 0 } often)
+            return title.Replace("Watching for ", "OK, I'll remind you ") + $": {char.ToLowerInvariant(often[0])}{often[1..]}";
         if (call.Arg("when") != "time" || call.Arg("do").Length > 0) return title.Replace("Watching for ", "OK, watching for ");
         bool next = TimeSpan.TryParse(call.Arg("at"), out var t) && t <= DateTime.Now.TimeOfDay && call.Arg("repeat") != "true" && call.Arg("on").Length == 0;
         string say = call.Arg("say");

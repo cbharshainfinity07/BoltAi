@@ -32,7 +32,7 @@ public static class WatchTools
             new("folder", "new_file: the folder (\"downloads\", \"desktop\", or a full path); default Downloads"),
             new("kind", "download / new_file: pdf, image, video, music, document, zip, installer, or an extension"),
             new("at", "time: 24-hour HH:mm in the user's local time (\"17:30\"); for \"in 20 minutes\" work it out from the current time"),
-            new("on", "time: the day as yyyy-MM-dd, unless it is simply the next time the clock shows \"at\"; for weekly ones the days (\"mon,thu\") with repeat true"),
+            new("on", "time: the day as yyyy-MM-dd, unless it is simply the next time the clock shows \"at\"; for weekly ones the days (\"mon,thu\") with repeat true; for \"every hour\" \"every 60 min\", for the 5th of every month \"month 5\", for 14 March every year \"year 03-14\""),
             new("say", "What to tell the user when it happens, if not just the event (\"Time to leave for the gym\")"),
             new("do", "A command to run when it happens, written as the user would say it (\"turn on do not disturb and close chrome\"); empty to only tell"),
             new("file_action", "download / new_file only: move, copy or open the new file", Choices: ["move", "copy", "open"]),
@@ -80,7 +80,8 @@ public static class WatchTools
             int.TryParse(Regex.Match(c.Arg("percent"), @"\d+").Value, out int pct);
             bool repeat = c.Arg("repeat").Equals("true", StringComparison.OrdinalIgnoreCase);
             string on = when == "time" ? c.Arg("on").Trim().ToLowerInvariant() : "";
-            if (Watches.Day(on) is null && Watches.Days(on).Count == 0) on = "";
+            if (Watches.Day(on) is null && Watches.Days(on).Count == 0 && Watches.Every(on) is null && Watches.Dated(on) is null) on = "";
+            if (Watches.Every(on) is not null || Watches.Dated(on) is not null) repeat = true;
 
             if (Memory.Secret.IsMatch($"{say} {doIt} {contains}") && !(when == "time" && doIt.Length == 0 && !say.Any(char.IsDigit)))      // "remind me to change my password" is fine { problem = ToolResult.Fail("I won't watch for or type passwords, PINs or card details"); return null; }
             if (doIt.Length > 300 || say.Length > 200) { problem = ToolResult.Fail("That's too long", "Keep it to one short sentence"); return null; }
@@ -153,6 +154,7 @@ public static class WatchTools
                     case "app_close" when WindowTools.Find(w.App, titles: false) is null:
                         return $"{w.App} isn't open now";
                     case "time":
+                        if (Watches.Every(w.On) is { } min) return $"the first one at {DateTime.Now.AddMinutes(min):h:mm tt}, while you're at this PC";
                         return $"at {Watches.SayTime(w.At)}{Watches.SayDay(w.On, w.Repeat, DateTime.Now)}";
                     case "online" or "offline":
                         return "";
@@ -178,7 +180,7 @@ public static class WatchTools
                 bool alarm = c.Arg("kind") == "alarm";
                 var mine = all.Where(w => w.When == "time" && w.Do.Length == 0 && IsAlarm(w) == alarm && Watches.NextTime(w) is not null).OrderBy(Watches.NextTime).ToList();
                 if (mine.Count == 0) return Task.FromResult(new ToolResult(true, $"You have no {c.Arg("kind")}s", alarm ? "Say: wake me up at 7" : "Say: remind me at 5 to call mom"));
-                var said = mine.Take(4).Select(w => $"{(alarm || w.Say is "" or "Your reminder" ? "" : Lower(w.Say) + " at ")}{Watches.SayTime(w.At)}{(w.On.Length > 0 || w.Repeat ? Watches.SayDay(w.On, w.Repeat, DateTime.Now) : Watches.NextTime(w)!.Value.Date > DateTime.Today ? " tomorrow" : " today")}").ToList();
+                var said = mine.Take(4).Select(w => Watches.Every(w.On) is { } min ? $"{Lower(w.Say)} {Watches.SayEvery(min)}" : $"{(alarm || w.Say is "" or "Your reminder" ? "" : Lower(w.Say) + " at ")}{Watches.SayTime(w.At)}{(w.On.Length > 0 || w.Repeat ? Watches.SayDay(w.On, w.Repeat, DateTime.Now) : Watches.NextTime(w)!.Value.Date > DateTime.Today ? " tomorrow" : " today")}").ToList();
                 return Task.FromResult(new ToolResult(true, $"You have {(mine.Count == 1 ? alarm ? "an alarm" : "one reminder" : $"{mine.Count} {c.Arg("kind")}s")}{(alarm && mine.Count == 1 ? " at" : ":")} {string.Join("; ", said)}{(mine.Count > 4 ? $"; and {mine.Count - 4} more" : "")}"));
             }
             if (all.Count == 0) return Task.FromResult(new ToolResult(true, "I'm not watching for anything", "Say \"tell me when …\""));

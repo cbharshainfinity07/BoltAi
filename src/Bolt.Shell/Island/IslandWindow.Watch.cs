@@ -103,6 +103,7 @@ public sealed partial class IslandWindow
     {
         bool onTime = w.When == "time" && w.Do.Length == 0 && what.StartsWith("It's ");
         if (onTime && WatchTools.IsAlarm(w)) { Ring(new Ringing(w.Say == "Time to wake up" ? w.Say : "Alarm", Watches.SayTime(w.At), true, DateTime.Now)); return; }
+        if (Watches.Every(w.On) is not null && NobodyHere()) { Log.Information("Watch: {Id} skipped — nobody at the PC", w.Id); return; }     // "drink water every hour" is for somebody sitting here
         if (onTime && NobodyHere()) Ring(new Ringing(w.Say.Length > 0 ? w.Say : "Your reminder", $"Reminder for {Watches.SayTime(w.At)}", false, DateTime.Now, Quiet: true));
         BeginSession();
         _watchRun = true;

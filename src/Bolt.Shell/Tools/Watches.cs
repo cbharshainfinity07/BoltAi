@@ -25,7 +25,7 @@ public sealed record Watch(
     string App = "", string From = "", string Contains = "", int Percent = 0, string Folder = "", string Kind = "", string At = "",
     string Say = "", string Do = "", string FileAction = "", string To = "",
     bool Repeat = false, bool Approved = false, DateTime Created = default, DateTime? LastFired = null, int Fired = 0,
-    string On = "")      // time: "2026-12-28" = that day; "mon,thu" = on those days; empty = the next time the clock shows At
+    string On = "")      // time: "2026-12-28" = that day; "mon,thu" = on those days; "every 60 min" = again and again; "month 5" = on the 5th; "year 03-14" = on 14 March; empty = the next time the clock shows At
 {
     /// <summary>"Priya on WhatsApp", "battery at 20%": short, for lists and the island.</summary>
     public string Short => When switch
@@ -39,7 +39,7 @@ public sealed record Watch(
         "app_open" => $"{App} opening",
         "app_close" => $"{App} closing",
         "new_file" => $"new {(Kind.Length > 0 ? Kind + " " : "")}files in {Watches.FolderLabel(Folder)}",
-        "time" => $"{Watches.SayTime(At)}{Watches.SayDay(On, Repeat, DateTime.Now)}",
+        "time" => Watches.Every(On) is { } min ? Watches.SayEvery(min) : $"{Watches.SayTime(At)}{Watches.SayDay(On, Repeat, DateTime.Now)}",
         "online" => "the internet coming back",
         "offline" => "the internet going down",
         "back" => "you coming back to this PC",
@@ -373,12 +373,24 @@ public static class Watches
         var now = DateTime.Now;
         foreach (var w in All().Where(w => w.When == "time"))
             if (NextTime(w) is { } at && at <= now.AddSeconds(1))
-                Fire(w, now - at > TimeSpan.FromMinutes(10) ? $"This was for {SayTime(w.At)}{(at.Date == now.Date ? "" : $" on {at:dddd d MMMM}")}, but the PC was off or asleep" : $"It's {SayTime(w.At)}");
+                Fire(w, Every(w.On) is not null ? $"It's {now:h:mm tt}" : now - at > TimeSpan.FromMinutes(10) ? $"This was for {SayTime(w.At)}{(at.Date == now.Date ? "" : $" on {at:dddd d MMMM}")}, but the PC was off or asleep" : $"It's {SayTime(w.At)}");
         Rearm();
     }
 
     public static DateTime? Day(string on) =>
         DateTime.TryParseExact(on, "yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out var d) ? d : null;
+
+    /// <summary>"every 60 min" → 60.</summary>
+    public static int? Every(string on) => Regex.Match(on, @"^every (\d{1,3}) min$") is { Success: true } m && int.Parse(m.Groups[1].Value) is >= 5 and <= 720 and var n ? n : null;
+
+    /// <summary>"month 5" → the 5th of every month; "year 03-14" → every 14 March.</summary>
+    public static (int Day, int? Month)? Dated(string on)
+    {
+        if (Regex.Match(on, @"^month (\d{1,2})$") is { Success: true } m && int.Parse(m.Groups[1].Value) is >= 1 and <= 31 and var d) return (d, null);
+        return DateTime.TryParseExact("2024-" + (on.StartsWith("year ") ? on[5..] : ""), "yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out var y) ? (y.Day, y.Month) : null;
+    }
+
+    public static string SayEvery(int min) => min == 60 ? "every hour" : min % 60 == 0 ? $"every {min / 60} hours" : min == 90 ? "every hour and a half" : $"every {min} minutes";
 
     /// <summary>"mon,thu" → Monday and Thursday.</summary>
     public static HashSet<DayOfWeek> Days(string on) =>
@@ -392,6 +404,9 @@ public static class Watches
             int ahead = (d - now.Date).Days;
             return ahead switch { 0 => " today", 1 => " tomorrow", > 1 and < 7 => $" on {d:dddd}", _ => $" on {d:dddd d MMMM}{(d.Year == now.Year || ahead is > 0 and < 60 ? "" : $" {d.Year}")}" };
         }
+        if (Dated(on) is { } dated)
+            return dated.Month is { } month ? $" every year on {new DateTime(2024, month, dated.Day):d MMMM}"
+                : $" on the {dated.Day}{(dated.Day is 11 or 12 or 13 ? "th" : (dated.Day % 10) switch { 1 => "st", 2 => "nd", 3 => "rd", _ => "th" })} of every month";
         var days = Days(on);
         if (days.Count is 0 or 7) return repeat ? " every day" : "";
         bool weekend = days.Contains(DayOfWeek.Saturday) && days.Contains(DayOfWeek.Sunday);
@@ -404,8 +419,22 @@ public static class Watches
     /// <summary>When a time watch is next due: today at At, or tomorrow if that's gone (or it fired today already).</summary>
     public static DateTime? NextTime(Watch w)
     {
+        if (Every(w.On) is { } min) return (w.LastFired is { } last && last > w.Created ? last : w.Created).AddMinutes(min);
         if (!TimeSpan.TryParse(w.At, out var t) || t < TimeSpan.Zero || t >= TimeSpan.FromDays(1)) return null;
         if (Day(w.On) is { } day) return day + t;
+        if (Dated(w.On) is { } dated)
+        {
+            // the first one after it was made that hasn't gone off yet; one missed while the PC was off comes as soon as Bolt runs
+            var since = w.LastFired is { } gone && gone > w.Created ? gone : w.Created.AddSeconds(-30);
+            for (int i = 0; i <= 13; i++)
+            {
+                var month = new DateTime(since.Year, since.Month, 1).AddMonths(i);
+                if (dated.Month is { } only && month.Month != only) continue;
+                var at = month.AddDays(Math.Min(dated.Day, DateTime.DaysInMonth(month.Year, month.Month)) - 1) + t;      // "the 31st" in June: the last day
+                if (at >= since) return at;
+            }
+            return null;
+        }
         var today = DateTime.Today + t;
         if (Days(w.On) is { Count: > 0 } days)
         {

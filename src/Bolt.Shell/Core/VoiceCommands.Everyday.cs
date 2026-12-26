@@ -33,7 +33,20 @@ public static partial class VoiceCommands
 
         if (Rx(@"^(start |begin |make |take )?(a |the )?(screen recording|recording (of )?(my |the )?screen)$|^(record|capture) (my |the )?screen$").IsMatch(s)) return new(VoiceIntentKind.OpenApp, Arg: "snipping tool");
 
+        // zoom, in the window in front
+        if (Rx(@"^zoom (?<d>in|out)(?: a (?:bit|little)| more| here)?$|^make (?:this|the) page (?<b>bigger|smaller|larger)$").Match(s) is { Success: true } zm) return Keys(zm.Groups["d"].Value == "out" || zm.Groups["b"].Value == "smaller" ? "ctrl+minus" : "ctrl+plus");
+        if (Rx(@"^(?:reset|normal|undo)(?: the)? zoom$|^zoom (?:back )?to (?:normal|100(?: ?%| percent)?)$").IsMatch(s)) return Keys("ctrl+0");
+
+        // the PC's own pages for looking after it
+        if (Rx(@"^(?:clean(?: up)?|clear(?: up)?|free(?: up)?)(?: some| my| the| more)* (?:disk|storage|space|hard (?:disk|drive)|disk space|storage space|drive|pc|computer|laptop)(?: (?:on|in) (?:my |the |this )?(?:pc|computer|laptop|disk))?$").IsMatch(s)) return Call("open_settings", ("page", "storage"));
+        if (Rx(@"^(?:scan|check)(?: my (?:pc|computer|laptop)| the (?:pc|computer|laptop)| this (?:pc|computer|laptop))? for (?:viruses|virus|malware)$|^(?:run|start|do)(?: a| an)? (?:virus|antivirus|security|malware) (?:scan|check)$|^(?:open )?(?:windows )?(?:defender|security|antivirus)$").IsMatch(s)) return new(VoiceIntentKind.OpenApp, Arg: "windows security");
+        if (Rx(@"^(?:turn on|turn off|switch on|switch off|start|stop|open|enable|disable|share)(?: my| the| a)?(?: mobile| wi-?fi| personal)? ?(?:hot ?spot|internet with my phone)$").IsMatch(s)) return Call("open_settings", ("page", "hotspot"));
+
         // music and sound
+        if (Rx(@"^(?:play|put on|start)(?: me)?(?: some| a| any)?(?: good| nice)? (?:music|songs?|tunes?)$|^(?:play|put on) (?:me )?something(?: nice| good| to listen to)?$|^turn on(?: the| some)? music$").IsMatch(s)) return new(VoiceIntentKind.Play, Arg: "popular songs");
+        var kindOf = Rx(@"^(?:play|put on)(?: me)?(?: some)? (?<x>(?!my |the |this |that |these |those |next |previous |last |all |more |another |other |same |video |new ?ly ?downloaded )[\p{L}\d' -]+ (?:music|songs|beats|bhajans?|tunes))$|^(?:play|put on) (?:the )?(?:song |track )?(?<x>.{2,50} by (?!me$|my |tomorrow|\d|then|now|mistake).{2,40})$").Match(s);
+        if (kindOf.Success && !Rx(@"\b(?:on|in|from|with|and|then|file|folder|downloads?|spotify|youtube|vlc)\b").IsMatch(kindOf.Groups["x"].Value))
+            return Url("youtube:play:" + Uri.EscapeDataString(kindOf.Groups["x"].Value), $"YouTube · {kindOf.Groups["x"].Value}");
         if (Rx(@"^(speak|talk) (louder|up)$|^(i can't|can't) hear you$").IsMatch(s)) return new(VoiceIntentKind.VolumeUp);
         if (Rx(@"^(speak|talk) (quieter|softer|more quietly|more softly)$").IsMatch(s)) return new(VoiceIntentKind.VolumeDown);
         if (Rx(@"^(stop|pause) (playing|playback|(the |this )?(song|music|video)( now)?)$|^(turn|switch|shut) off( the| this)? (music|song|video)$|^(turn|switch|shut)( the| this)? (music|song|video) off$").IsMatch(s)) return new(VoiceIntentKind.Pause);

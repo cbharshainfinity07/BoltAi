@@ -819,6 +819,8 @@ public sealed partial class IslandWindow
 
             case VoiceIntentKind.PlayPause or VoiceIntentKind.Play or VoiceIntentKind.Pause or VoiceIntentKind.Next or VoiceIntentKind.Previous:
             {
+                // "play some music" with nothing to go on with: YouTube's top hit; a plain "play" only goes on
+                if (_media is null && i.Kind == VoiceIntentKind.Play && i.Arg.Length > 0) return await Act(new(VoiceIntentKind.OpenUrl, Arg: "youtube:play:" + Uri.EscapeDataString(i.Arg), Label: $"YouTube · {i.Arg}"), waitForWindow);
                 if (_media is not { } m) return (false, "Nothing is playing", "No app is sharing media with Windows");
                 bool playing = m.Playing;
                 if (i.Kind == VoiceIntentKind.Play && playing) return (true, "Already playing", m.Title);
