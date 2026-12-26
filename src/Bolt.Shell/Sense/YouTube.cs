@@ -12,8 +12,6 @@ namespace Bolt.Shell.Sense;
 /// </summary>
 public static class YouTube
 {
-    static readonly HttpClient Http = new(new HttpClientHandler { UseCookies = false }) { Timeout = TimeSpan.FromSeconds(6) };
-
     public sealed record Video(string Id, string Title)
     {
         public string Url => $"https://www.youtube.com/watch?v={Id}";
@@ -24,18 +22,15 @@ public static class YouTube
         var clock = System.Diagnostics.Stopwatch.StartNew();
         try
         {
-            using var req = new HttpRequestMessage(HttpMethod.Get, "https://www.youtube.com/results?search_query=" + Uri.EscapeDataString(query));
-            req.Headers.TryAddWithoutValidation("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36");
-            req.Headers.TryAddWithoutValidation("Accept-Language", "en-US,en;q=0.9");
-            using var res = await Http.SendAsync(req);
-            string html = await res.Content.ReadAsStringAsync();
+            string html = await Core.SteadyHttp.PageAsync("https://www.youtube.com/results?search_query=" + Uri.EscapeDataString(query), 9,
+                ("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36"), ("Accept-Language", "en-US,en;q=0.9"));
             var m = Regex.Match(html, @"var ytInitialData\s*=\s*(\{.+?\});\s*</script>", RegexOptions.Singleline);
             if (!m.Success)
             {
                 // the page isn't always laid out the same way (2026-12-08): find the first video entry directly
                 var id = Regex.Match(html, @"""videoRenderer"":\{""videoId"":""([\w-]{11})""");
                 var title = id.Success ? Regex.Match(html[id.Index..], @"""title"":\{""runs"":\[\{""text"":""((?:[^""\\]|\\.)*)""") : Match.Empty;
-                Log.Information("YouTube: page read the simple way ({Status}): {Found}", (int)res.StatusCode, id.Success ? id.Groups[1].Value : "nothing");
+                Log.Information("YouTube: page read the simple way: {Found}", id.Success ? id.Groups[1].Value : "nothing");
                 return id.Success ? new Video(id.Groups[1].Value, title.Success ? Regex.Unescape(title.Groups[1].Value) : "the top video") : null;
             }
             using var doc = JsonDocument.Parse(m.Groups[1].Value);

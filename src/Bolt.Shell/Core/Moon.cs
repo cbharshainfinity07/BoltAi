@@ -42,7 +42,7 @@ public static class Moon
         return next switch { 1 => "waxing crescent moon", 2 => "waxing gibbous moon, more than half full", 3 => "waning gibbous moon, more than half full", _ => "waning crescent moon" };
     }
 
-    static readonly Regex Asks = new(@"^(?:what(?:'s| is)|which|how(?:'s| is)|show me)? ?(?:the )?(?:current )?(?:moon phase|phase of the moon|moon)(?: is it| like| looking like)?(?: today| tonight| right now| now)?$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+    static readonly Regex Asks = new(@"^(?:what(?:'s| is)?|which|how(?:'s| is)|show me)? ?(?:the )?(?:current )?(?:moon phase|phase of the moon|moon|(?:phase )(?:is )?the moon)(?: is it| like| looking like| in| at)?(?: today| tonight| right now| now)?$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
     static readonly Regex When = new(@"^(?:when(?:'s| is| will)?|what day is|how (?:long|many days) (?:until|till|to)) (?:there be |it be )?(?:the |a )?(?:next )?(?<k>full|new) moon(?: be)?$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
     static readonly Regex Is = new(@"^(?:is (?:it|there|today|tonight)|will (?:it|there) be) (?:a |the )?(?<k>full|new) moon(?: today| tonight| now)?$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 

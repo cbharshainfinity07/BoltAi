@@ -226,6 +226,21 @@ void Heard2(string said, VoiceIntentKind kind, int secs) { all++; var i = VoiceC
 Heard2("set a timer for too minutes", VoiceIntentKind.Timer, 120); Heard2("set a timer for for minutes", VoiceIntentKind.Timer, 240); Heard2("set a timer for two minutes", VoiceIntentKind.Timer, 120);
 all++; if (VoiceCommands.Parse("Remind me to drink water in too minutes").Call is not { } inTwo || !inTwo.Args.Values.Any(v => v.Contains("water"))) { bad++; Console.WriteLine("HEARD in too minutes: " + string.Join("; ", VoiceCommands.Parse("Remind me to drink water in too minutes").Call?.Args.Select(a => $"{a.Key}={a.Value}") ?? [])); }
 all++; if (OwnRequests.WithoutTime("Remind me to drink water in too minutes") is not null || OwnRequests.WithoutTime("remind me to drink water") is null) { bad++; Console.WriteLine("HEARD a time in too minutes"); }
+// two windows side by side, and what the AI's answer looks like when it breaks
+void Split2(string said, string want) { all++; string got = string.Join("|", VoiceCommands.SplitChain(said)); if (got != want) { bad++; Console.WriteLine($"SPLIT {said}: {got}"); } }
+Split2("put chrome on the left side and claude on the right", "put chrome on the left|put claude on the right"); Split2("Hey Bolt, put Steam on the left and put WhatsApp on the right.", "put Steam on the left|put WhatsApp on the right");
+Split2("snap notepad to the right, and the calculator window to the left side", "put notepad on the right|put the calculator on the left");
+all++; if (VoiceCommands.ParseChain(VoiceCommands.SplitChain("put chrome on the left side and claude on the right")) is not [{ Call: { Name: "snap_window" } one2 }, { Call: { Name: "snap_window" } two2 }] || one2.Arg("side") != "left" || !two2.Arg("app").Equals("claude", StringComparison.OrdinalIgnoreCase)) { bad++; Console.WriteLine("SPLIT snap"); }
+foreach (var (said, want) in new[] { ("how many windows are open", true), ("what windows do I have open right now", true), ("which apps are running", true), ("how many apps are in the store", false) }) { all++; if ((VoiceCommands.Parse(said).Call?.Name == "list_windows") != want) { bad++; Console.WriteLine("WINDOWS " + said); } }
+foreach (var (said, want) in new[] { ("Chrome on \u200b \u200b \u200b \u200b … … ... …… …", true), ("Chrome on …", true), ("Done. Chrome is on the left.", false), ("Well… it depends on the weather, which looks fine.", false) }) { all++; if (Bolt.Shell.Tools.Planner.Garbled(said) != want) { bad++; Console.WriteLine("GARBLED " + said); } }
+// README's examples for the parts that need no AI
+foreach (string said in new[] { "play some music", "pause the music", "volume 40", "put Chrome on the left", "show desktop", "dark mode", "turn on Bluetooth", "wake me up at 7", "set a pasta timer for 8 minutes", "remind me every Monday at 9 to send the report",
+    "remind me to drink water every hour", "remind me when I'm back to call the bank", "shut down in 30 minutes", "mute at 10 pm", "open Spotify at 6", "will it rain tomorrow", "do I need a jacket", "weather this week", "18 percent tip on 2400", "20% off 1500",
+    "how many days until 1 January", "what phase is the moon", "100 dollars in rupees", "when does the sun set", "why is my laptop so slow", "directions to the railway station", "petrol pumps near me" })
+{
+    all++;
+    if (OwnRequests.For(said, DateTime.Now) is null && VoiceCommands.Parse(said).Kind == VoiceIntentKind.Unknown && OwnAnswers.For(said) is null && VoiceCommands.OwnAnswer(said) is null) { bad++; Console.WriteLine("README " + said); }
+}
 // the moon, against published times (UTC): eclipses and the quarters of April 2024
 foreach (var (kind, after, want) in new[] { (0, "2024-04-01", "2024-04-08 18:21"), (1, "2024-04-01", "2024-04-15 19:13"), (2, "2024-04-01", "2024-04-23 23:49"), (3, "2024-04-01", "2024-04-02 03:15"),
     (2, "2025-03-01", "2025-03-14 06:55"), (2, "2025-09-01", "2025-09-07 18:09"), (0, "2026-08-01", "2026-08-12 17:37"), (2, "2026-08-15", "2026-08-28 04:18"), (2, "2026-12-01", "2026-12-24 01:28") })
@@ -238,7 +253,7 @@ Moons("what's the moon phase tonight", "moon"); Moons("when is the next full moo
 // richer weather
 Asks("what's the UV index", "weather today uv"); Asks("do I need sunscreen tomorrow", "weather tomorrow uv"); Asks("what's the wind speed", "weather today wind"); Asks("is it windy outside", "weather today wind"); Asks("how humid is it", "weather today humid"); Asks("what's the humidity in Chennai", "weather Chennai today humid");
 Asks("how hot will it get today", "weather today high"); Asks("how cold will it get tonight", "weather tonight low"); Asks("how hot will it be in Delhi tomorrow", "weather Delhi tomorrow high"); Asks("will I need a jacket tomorrow", "weather tomorrow jacket"); Asks("should I wear a sweater tonight", "weather tonight jacket");
-Asks("what's the weather this week", "weather today week"); Asks("how's the weather for the next few days in Goa", "weather Goa today week"); Asks("weather forecast for the week", "weather today week"); Asks("how hot is the CPU", null); Asks("how hot will my laptop get", null); Asks("what's the high score", null);
+Says("what phase is the moon", "moon"); Says("what phase is the moon in tonight", "moon"); Asks("what's the weather this week", "weather today week"); Asks("how's the weather for the next few days in Goa", "weather Goa today week"); Asks("weather forecast for the week", "weather today week"); Asks("how hot is the CPU", null); Asks("how hot will my laptop get", null); Asks("what's the high score", null);
 // what a follow-up must not carry to the AI
 void Stays(string q, bool want) { all++; if (Messages.StaysHere(q) != want) { bad++; Console.WriteLine($"STAYS want {want}: {q}"); } }
 foreach (var q in new[] { "what's on my calendar tomorrow", "good morning", "what's my day like", "do I have any meetings today", "read my notifications", "tell mom I'm late", "add lunch with Priya tomorrow at noon", "I want to die", "what did I miss" }) Stays(q, true);

@@ -508,6 +508,10 @@ public static partial class VoiceCommands
     /// </summary>
     public static List<string> SplitChain(string raw)
     {
+        // "put Chrome on the left and Claude on the right": the second half has no verb of its own
+        if (new Regex(@"^\W*(?:(?:hey|ok|okay) )?(?:bolt\W+)?(?:please )?(?:put|snap|move|place|keep) (?<a>.+?)(?: window)? (?:on|to|at) (?:the |my )?(?<x>left|right)(?:[ -](?:hand )?side)?,? (?:and |then )+(?:put |snap |move |place )?(?<b>.+?)(?: window)? (?:on|to|at) (?:the |my )?(?<y>left|right)(?:[ -](?:hand )?side)?(?: of the screen)?\W*$",
+                RegexOptions.IgnoreCase).Match(raw) is { Success: true } two && !two.Groups["x"].Value.Equals(two.Groups["y"].Value, StringComparison.OrdinalIgnoreCase))
+            return [$"put {two.Groups["a"].Value} on the {two.Groups["x"].Value.ToLowerInvariant()}", $"put {two.Groups["b"].Value} on the {two.Groups["y"].Value.ToLowerInvariant()}"];
         var parts = Rx(@"\s*(?:,\s*)?\b(?:and then|and after that|after that|then|and also|and)\b\s*")
             .Split(raw.Trim().TrimEnd('.', '!', '?'))
             .Select(p => p.Trim(' ', ',', '.')).Where(p => p.Length > 0).ToList();

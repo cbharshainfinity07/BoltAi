@@ -18,7 +18,7 @@ public static class EverydayTools
 {
     public static IEnumerable<ITool> All() => [new Money(), new Lists(), new CalendarTool(), new Notifications(), new AboutPc(), new MyDay()];
 
-    static readonly HttpClient Http = new() { Timeout = TimeSpan.FromSeconds(8) };
+    static readonly HttpClient Http = new(Core.SteadyHttp.Packed()) { Timeout = TimeSpan.FromSeconds(8) };
 
     /// <summary>
     /// Reference rates of central banks from Frankfurter (frankfurter.dev: open source, no key, no limits, keeps no request logs). Only the two

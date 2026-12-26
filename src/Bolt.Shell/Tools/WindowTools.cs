@@ -196,7 +196,9 @@ public static class WindowTools
         public Task<ToolResult> RunAsync(ToolCall c, ToolContext ctx) => ctx.Ui.InvokeAsync(() =>
         {
             var w = Windows();
-            return new ToolResult(true, $"{w.Count} windows open", string.Join(" · ", w.Take(12).Select(x => $"{Short(x)}: {Clip(x.Title)}")));
+            var apps = w.Select(Short).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+            string names = apps.Count == 0 ? "" : apps.Count == 1 ? apps[0] : apps.Count <= 6 ? $"{string.Join(", ", apps[..^1])} and {apps[^1]}" : $"{string.Join(", ", apps[..5])} and {apps.Count - 5} more apps";
+            return new ToolResult(true, w.Count == 0 ? "No windows are open" : $"{w.Count} window{(w.Count == 1 ? "" : "s")} open: {names}", string.Join(" · ", w.Take(12).Select(x => $"{Short(x)}: {Clip(x.Title)}")));
         }).Task;
     }
 

@@ -27,7 +27,7 @@ public sealed class Planner(string model)
 {
     const string WebModel = "openai/gpt-oss-20b";
     const int MaxSteps = 8;
-    static readonly HttpClient Http = new() { BaseAddress = new Uri("https://api.groq.com/openai/v1/"), Timeout = TimeSpan.FromSeconds(40) };
+    static readonly HttpClient Http = new(Core.SteadyHttp.Packed()) { BaseAddress = new Uri("https://api.groq.com/openai/v1/"), Timeout = TimeSpan.FromSeconds(40) };
 
     /// <summary>True when the user has saved at least one Groq key.</summary>
     public static bool HasKey => GroqKeys.Any;
@@ -152,6 +152,7 @@ public sealed class Planner(string model)
         var clock = Stopwatch.StartNew();
         int steps = 0;
         bool nudged = false;
+        var did = new List<string>();
         for (int round = 0; round <= MaxSteps; round++)
         {
             var body = new JsonObject
@@ -191,6 +192,12 @@ public sealed class Planner(string model)
             if (calls is null || calls.Count == 0)
             {
                 string answer = Speakable(msg?["content"]?.GetValue<string>() ?? "");
+                // "Chrome on … … …" with invisible letters in between (2026-12-26): what was done, in the tools' own words
+                if (did.Count > 0 && Garbled(msg?["content"]?.GetValue<string>() ?? ""))
+                {
+                    Log.Information("Planner: a garbled answer — saying what was done instead");
+                    answer = string.Join(". ", did.Distinct()) + ".";
+                }
                 // it sometimes stops mid-plan with no words ("side by side": snapped one window, said nothing, 2026-12-08)
                 if (answer.Length == 0 && !nudged && round < MaxSteps)
                 {
@@ -211,7 +218,9 @@ public sealed class Planner(string model)
                 steps++;
                 step(steps, call);
                 ct.ThrowIfCancellationRequested();
+                _last = null;                                    // a refused call leaves none
                 string result = await RunToolAsync(call, request, ctx, quick, ct);
+                if (_last is { Ok: true, Title.Length: > 0 }) did.Add(_last.Title);
                 // the user said no to the only thing they asked for: no need to ask the AI how to say so
                 if (calls.Count == 1 && result.Contains("declined: the user said no") && !Regex.IsMatch(request, @"\b(and|then|after)\b|,", RegexOptions.IgnoreCase))
                     return new(true, "OK, I left it alone.", steps);
@@ -645,9 +654,14 @@ public sealed class Planner(string model)
         s = Regex.Replace(s, @"https?://\S+", "");
         s = Regex.Replace(s, @"[*_`#>]+", "");
         s = Regex.Replace(s, @"^\s*[-•]\s+", "", RegexOptions.Multiline);
+        s = Regex.Replace(s, @"\p{Cf}+", "");
+        s = Regex.Replace(s, @"(?:\s*(?:…|\.{3,}))+", "…");
         s = Regex.Replace(s, @"\s+", " ").Trim();
         return IndianScripts.Readable(Regex.Replace(s, @"^(.{4,}?[.!?]) ?\1$", "$1"));      // "Calculator is open.Calculator is open."
     }
+
+    /// <summary>An answer that broke off into dots or invisible letters.</summary>
+    public static bool Garbled(string s) => Regex.Count(s, @"…|\.{3,}") >= 3 || Regex.Count(s, @"\p{Cf}") >= 3 || s.EndsWith('…') && s.Length < 40;
 
     static string Clip(string s, int n) => s.Length <= n ? s : s[..(n - 1)] + "…";
 }

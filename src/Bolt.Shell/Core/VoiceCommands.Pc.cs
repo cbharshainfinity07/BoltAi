@@ -24,7 +24,7 @@ public static partial class VoiceCommands
             return Call("show_desktop");
         if (Rx(@"^(restore|bring back|unminimi[sz]e)( all| my| the)* windows( back)?$|^bring (all |my |the )*windows back$|^(undo|cancel) show desktop$").IsMatch(s))
             return Call("restore_windows");
-        if (Rx(@"^(what('s| is| are)|(what|which) (apps|windows|programs) are|show( me)? (my |the |all )*(open )?(windows|apps)( that are)?) ?(open|running)?( right now)?$|^list (my |the |all )*(open )?(windows|apps)$").IsMatch(s))
+        if (Rx(@"^(what('s| is| are)|(what|which) (apps|windows|programs) are|show( me)? (my |the |all )*(open )?(windows|apps)( that are)?) ?(open|running)?( right now)?$|^list (my |the |all )*(open )?(windows|apps)$|^(what|which|how many) (apps|windows|programs) (are|do i have) (currently |now )?(open|running)( right( now)?| now| currently)?$").IsMatch(s))
             return Call("list_windows");
 
         // snap, minimize, maximize, restore one window
