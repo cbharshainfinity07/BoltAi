@@ -26,7 +26,7 @@ export async function fromCode(code) {
 
 export class Link {
   /** on: { state(name), message(object) }; state is "connecting", "pc-off", "open" or "closed" (with a reason). */
-  constructor({ relay, room, device, key, on }) { Object.assign(this, { relay, room, device, key, on, work: Promise.resolve() }); }
+  constructor({ relay, room, device, key, on }) { Object.assign(this, { relay, room, device, key, on, work: Promise.resolve(), out: Promise.resolve() }); }
 
   connect() {
     this.on.state("connecting");
@@ -77,7 +77,9 @@ export class Link {
   }
 
   /** Sends one message; false when there is no locked connection right now. */
-  async send(object) {
+  send(object) { return this.out = this.out.then(() => this.#send(object)).catch(() => false); }      // one after the other: the PC wants them in order
+
+  async #send(object) {
     const k = this.keys, ws = this.ws;
     if (!k || ws?.readyState !== 1) return false;
     const c = k.sent++;

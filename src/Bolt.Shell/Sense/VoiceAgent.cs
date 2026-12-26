@@ -39,6 +39,10 @@ public sealed class VoiceAgent : IDisposable
     public event Action? ReadyChanged, Wake, Spoken, Exited, NotForMe;
     public event Action<string>? StateChanged, Error;
     public event Action<string, int>? Heard;
+    /// <summary>A phone's voice, by its number: the sentence is over; what was said; a piece of the spoken answer (rate, base64, last).</summary>
+    public event Action<int>? PhoneStop;
+    public event Action<int, string, int>? PhoneHeard;
+    public event Action<int, int, string, bool>? PhoneSound;
 
     public VoiceAgent(Dispatcher ui)
     {
@@ -182,6 +186,9 @@ public sealed class VoiceAgent : IDisposable
                 }
                 Spoken?.Invoke();
                 break;
+            case "phone_stop": PhoneStop?.Invoke((int?)m["id"] ?? 0); break;
+            case "phone_heard": PhoneHeard?.Invoke((int?)m["id"] ?? 0, (string?)m["text"] ?? "", (int?)m["ms"] ?? 0); break;
+            case "phone_sound": PhoneSound?.Invoke((int?)m["id"] ?? 0, (int?)m["rate"] ?? 0, (string?)m["b"] ?? "", (bool?)m["last"] ?? true); break;
             case "matched":
                 if (_matchWaiting.Remove((int?)m["id"] ?? -1, out var done))
                     done(m["results"]?.AsArray().Select(r => (string?)r?["phrase"] ?? "").ToArray() ?? []);
@@ -253,6 +260,22 @@ public sealed class VoiceAgent : IDisposable
         if (wav is null || !Running) { Spoken?.Invoke(); return; }   // nothing to play: move on as if it was said
         Send(new { t = "say", wav = Convert.ToBase64String(wav) });
     }
+
+    // ---- a phone's voice (agent/phone_voice.py): its sound comes in and the answer goes out through Bolt, not this PC's microphone and speakers
+    public void PhoneAudio(int id, string sound) { Touch(); Send(new { t = "phone_audio", id, b = sound }); }
+    public void PhoneEnd(int id) => Send(new { t = "phone_end", id });
+    public void PhoneCancel(int id) => Send(new { t = "phone_cancel", id });
+    public async void PhoneSay(int id, string text)
+    {
+        Touch();
+        text = SpokenText.For(text);
+        string voice = VoiceId?.Invoke() ?? "";
+        if (Speech.Natural(voice, NaturalVoices) is { } natural) { Send(new { t = "phone_say", id, text, voice = natural }); return; }
+        var wav = await Task.Run(() => Speech.WavAsync(text, voice));
+        if (wav is null) PhoneSound?.Invoke(id, 0, "", true);
+        else Send(new { t = "phone_say", id, wav = Convert.ToBase64String(wav) });
+    }
+
     /// <summary>Names speech to text should expect: artists played on this PC, and the user's saved city. Used only on this PC.</summary>
     public void Hints(string[] words) => Send(new { t = "hints", words, place = Memory.City().Split(',')[0].Trim() });
 

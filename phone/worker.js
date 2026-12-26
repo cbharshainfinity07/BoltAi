@@ -2,7 +2,7 @@
 // It can't read them: they are encrypted on the phone and on the PC (phone/page/link.js, src/Bolt.Shell/Remote). It keeps nothing.
 import { DurableObject } from "cloudflare:workers";
 
-const ROOM = /^[0-9a-f]{32}$/, MAX_PHONES = 5, MAX_CHARS = 32768, MAX_IN_10S = 60;
+const ROOM = /^[0-9a-f]{32}$/, MAX_PHONES = 5, MAX_CHARS = 32768, MAX_IN_10S = 120;      // talking takes 4 a second, and after a gap in the mobile internet they come all at once
 
 export default {
   async fetch(request, env) {

@@ -1,6 +1,8 @@
 """The relay on this PC, for tests without a Cloudflare account: the same rules as phone/worker.js, and it serves the phone page.
 
-    python tests/phone/local_relay.py [port]        needs aiohttp; listens on 127.0.0.1 only
+    python tests/phone/local_relay.py [port] [folder]        needs aiohttp; listens on 127.0.0.1 only
+
+A folder's .wav files are at /test/wav/<name>, to play into the page's microphone code in a browser.
 """
 import hashlib, re, secrets, sys, time
 from pathlib import Path
@@ -54,7 +56,7 @@ async def ws(request):
         if time.monotonic() - since > 10:
             since, n = time.monotonic(), 0
         n += 1
-        if n > 60:
+        if n > 120:
             await s.close(code=4008)
             break
         if is_on(r["pc"]):
@@ -85,7 +87,12 @@ async def passed(request):
     return web.json_response(seen)
 
 
+async def wav(request):
+    f = Path(sys.argv[2]) / request.match_info["name"] if len(sys.argv) > 2 else None
+    return web.FileResponse(f) if f and f.suffix == ".wav" and f.parent == Path(sys.argv[2]) and f.is_file() else web.Response(status=404)
+
+
 app = web.Application()
-app.add_routes([web.get("/ws", ws), web.get("/test/seen", passed), web.get("/{name:.*}", page)])
+app.add_routes([web.get("/ws", ws), web.get("/test/seen", passed), web.get("/test/wav/{name}", wav), web.get("/{name:.*}", page)])
 if __name__ == "__main__":
     web.run_app(app, host="127.0.0.1", port=int(sys.argv[1]) if len(sys.argv) > 1 else 8790)

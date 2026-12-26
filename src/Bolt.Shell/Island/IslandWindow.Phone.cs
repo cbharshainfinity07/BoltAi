@@ -1,6 +1,7 @@
 using System.Windows.Threading;
 using Bolt.Shell.Core;
 using Bolt.Shell.Remote;
+using Bolt.Shell.Sense;
 using Serilog;
 
 namespace Bolt.Shell.Island;
@@ -50,6 +51,76 @@ public partial class IslandWindow : IPhoneHost
         if (yes) ShowAi(IslandStateId.AiExecuting, "Working…");
         waiting.TrySetResult(yes);
     });
+
+    // ---- talking to the phone: this PC writes down what was said there, and the answer is spoken there
+
+    readonly Dictionary<int, PhoneSpeech> _speaking = [];      // by number at the voice agent: a phone that is talking (its own N), or being talked to (another)
+
+    public void SoundFromPhone(PhoneSpeech speech, string? sound) => _ui.BeginInvoke(() =>
+    {
+        if (!speech.Known)
+        {
+            speech.Known = true;
+            string? why = !_settings.Current.Voice ? "Bolt's voice is switched off on the PC. You can type instead."
+                : VoiceAgent.Problem() is { } missing ? missing + ". You can type instead."
+                : Agent().Start() ? null : "Bolt's voice couldn't start on the PC. You can type instead.";
+            if (why is not null) { speech.Heard(""); speech.Turn(null).Reply(why, false); return; }
+            _speaking[speech.N] = speech;
+        }
+        if (!_speaking.ContainsKey(speech.N)) return;      // already written down, or cancelled
+        if (sound is null) Agent().PhoneEnd(speech.N); else Agent().PhoneAudio(speech.N, sound);
+    });
+
+    public void HushFromPhone(PhoneSpeech speech) => _ui.BeginInvoke(() => Hush(speech.Phone, true));
+
+    void Hush(string phone, bool listening)
+    {
+        foreach (var (n, s) in _speaking.Where(p => p.Value.Phone == phone && (listening || p.Key != p.Value.N)).ToArray())
+        {
+            _speaking.Remove(n);
+            _agent?.PhoneCancel(n);
+        }
+    }
+
+    void SayOnPhone(PhoneSpeech speech, string text)
+    {
+        Hush(speech.Phone, false);      // "Delete X?" doesn't go on under the answer
+        int n = PhoneSpeech.Next();
+        _speaking[n] = speech;
+        Agent().PhoneSay(n, text);
+    }
+
+    void ListenToPhones(VoiceAgent a)
+    {
+        a.PhoneStop += n => _speaking.GetValueOrDefault(n)?.Stop();
+        a.PhoneSound += (n, rate, b, last) =>
+        {
+            if (!_speaking.TryGetValue(n, out var s)) return;
+            s.Sound(n, rate, b, last);
+            if (last) _speaking.Remove(n);
+        };
+        a.PhoneHeard += (n, text, ms) =>
+        {
+            if (!_speaking.Remove(n, out var s)) return;
+            Log.Information("Phone: heard {Text} (speech to text {Ms} ms)", text, ms);
+            if (text.Trim().Length == 0) { s.Heard("", "I didn't catch that. Tap the microphone and try again."); return; }
+            if (s.Question > 0)      // said while a yes/no question was on the phone's screen: it can only be the answer to that one
+            {
+                string said = VoiceCommands.Normalise(text);
+                bool no = No.IsMatch(said), yes = !no && Yes.IsMatch(said), open = _ask is not null && _phone?.Question == s.Question;
+                s.Heard(text, !open ? "That question is already over." : yes || no ? "" : "Say yes or no, or tap one.");
+                if (open && (yes || no)) AnswerFromPhone(s.Question, yes);
+                return;
+            }
+            s.Heard(text);
+            FromPhone(text, s.Turn(t => SayOnPhone(s, t)), 0);
+        };
+        a.Exited += () =>
+        {
+            foreach (var (n, s) in _speaking) if (n == s.N) s.Heard("", "Bolt's voice stopped on the PC. Try again.");
+            _speaking.Clear();
+        };
+    }
 
     /// <summary>The whole answer in words: the island's two lines, or what would have been said if that is more.</summary>
     static string ForPhone(string title, string detail, string speech) =>

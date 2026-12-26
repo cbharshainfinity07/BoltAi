@@ -1154,3 +1154,11 @@ The full exam with these limits (run 51574251786): 1,699 of 1,800 woke, as worke
 easier conditions, 222 of 450 with loud noise or other people talking.
 
 **The taught speech model is out** (2026-12-26, the owner said yes). It is a release of its own, `speech-1` (`bolt-speech-1.zip`, 204 MB), and `agent/setup_models.py` fetches it instead of the original Whisper small.en, checked by its SHA-256. An older `whisper-small.en` folder is replaced. The file has the MIT licence, what it was taught with (a Piper voice and LibriSpeech, both CC BY 4.0) and no recordings of the owner. Bolt's download is about 235 MB smaller for it.
+
+**Phone control, step 2: talking** (2026-12-26). The phone page has a microphone. Its sound (16 kHz, 8-bit mu-law, made in an AudioWorklet with its own filter, `phone/page/mic.js`) goes through the locked connection in pieces of a quarter second to Bolt, and on to the voice agent (`agent/phone_voice.py`), which finds the end of the sentence and writes it down with the same models as at the PC; the microphone there keeps waiting for "Hey Bolt". The answer is spoken by the same voice and played on the phone (`phone/page/voice.js`). After a question from Bolt the phone listens again by itself; a spoken yes or no counts only for the question that was on the screen.
+
+- `phone_voice_test.py`, computer voices, every third sentence over a line that stalls for 1.5 s: clear 8 of 8, Indian accent 8 of 8, household noise 8 of 8. It noticed the end 1.2 to 1.3 s after the last word and needed 0.2 to 1.9 s to write it down.
+- `phone_test.mjs`: 34 of 34, now with 13.5 s of sound arriving at once, the spoken answer, "be quiet", and the limit of 20 requests a minute for talking too.
+- The page in a browser against the real Bolt, with recordings in place of the microphone: the time, delete a test file with a spoken no, a reminder with "when?" and the reply, cancelling it, interrupting an answer by tapping the microphone.
+- Not tried: a real phone, its microphone, an iPhone, the relay online.
+- Found on the way: messages sent quickly one after the other could overtake each other while being encrypted, and the PC then closed the connection. They now wait for each other (`link.js`). The relay's limit went from 60 to 120 messages in 10 s, because sound after a gap comes all at once.

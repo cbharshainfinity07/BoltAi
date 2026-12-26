@@ -20,9 +20,44 @@ public sealed class PhoneTurn(long id, Action<object> send)
     public int Question { get; private set; }
 
     public void Doing(string text) { if (!Answered && text.Length > 0) send(new { t = "doing", id, text }); }
-    public void Ask(string text, string detail) { Question = Interlocked.Increment(ref _questions); send(new { t = "question", q = Question, text, detail }); }
+    /// <summary>Says something out loud on the phone; only for a request that was spoken there.</summary>
+    public Action<string>? Aloud { get; init; }
+
+    public void Ask(string text, string detail)
+    {
+        Question = Interlocked.Increment(ref _questions);
+        send(new { t = "question", q = Question, text, detail, sound = Aloud is not null });
+        Aloud?.Invoke(text);
+    }
     public void AskOver() { if (Question == 0) return; send(new { t = "over", q = Question }); Question = 0; }
-    public void Reply(string text, bool ok) { if (Answered) return; Answered = true; AskOver(); send(new { t = "reply", id, text, ok }); }
+    /// <summary>speech: how to say it, if that differs from the text. more: Bolt asked something back.</summary>
+    public void Reply(string text, bool ok, string speech = "", bool more = false)
+    {
+        if (Answered) return;
+        Answered = true;
+        AskOver();
+        send(new { t = "reply", id, text, ok, more, sound = Aloud is not null });
+        Aloud?.Invoke(speech.Length > 0 ? speech : text);
+    }
+}
+
+/// <summary>Something said into a phone, while it is heard and answered. Its sound goes to the voice agent on this PC (agent/phone_voice.py).</summary>
+public sealed class PhoneSpeech(string phone, long id, int question, Action<object> send, Action<object> sendNow)
+{
+    static int _n;
+    public static int Next() => Interlocked.Increment(ref _n);
+    public string Phone => phone;
+    public long Id => id;
+    /// <summary>The yes/no question that was on the phone's screen, 0 if none.</summary>
+    public int Question => question;
+    public int N { get; } = Next();
+    public bool Known { get; set; }
+    public int Chars;
+
+    public void Stop() => sendNow(new { t = "stop", id });
+    public void Heard(string text, string note = "") => sendNow(new { t = "heard", id, text, note });
+    public void Sound(int part, int rate, string b, bool last) => sendNow(new { t = "sound", id, part, rate, b, last });
+    public PhoneTurn Turn(Action<string>? aloud) => new(id, send) { Aloud = aloud };
 }
 
 /// <summary>What Bolt does with a phone's messages (the island window).</summary>
@@ -30,6 +65,10 @@ public interface IPhoneHost
 {
     void AskFromPhone(string text, PhoneTurn turn);
     void AnswerFromPhone(int question, bool yes);
+    /// <summary>A piece of what is being said into the phone (base64, 8-bit mu-law, 16 kHz); null: that was all.</summary>
+    void SoundFromPhone(PhoneSpeech speech, string? sound);
+    /// <summary>The phone's user wants quiet: stop listening, stop talking.</summary>
+    void HushFromPhone(PhoneSpeech speech);
 }
 
 /// <summary>
@@ -164,6 +203,8 @@ public sealed class PhoneLink : IDisposable
         public Phone? Phone;
         public bool In;
         int _asks; DateTime _since;
+        PhoneSpeech? _speech;
+        bool _tooMuch;
 
         public void Send(object message)
         {
@@ -185,6 +226,16 @@ public sealed class PhoneLink : IDisposable
             kept.Enqueue((DateTime.UtcNow, message));
             while (kept.Count > 10) kept.TryDequeue(out _);
         }
+
+        /// <summary>For sound: worth nothing once the phone is gone.</summary>
+        void SendNow(object message) { lock (this) if (_keys is not null && In) Send(message); }
+
+        bool TooMany()
+        {
+            if (DateTime.UtcNow - _since > TimeSpan.FromMinutes(1)) { _since = DateTime.UtcNow; _asks = 0; }
+            return ++_asks > 20;
+        }
+        const string Slowly = "That's a lot at once. Wait a minute, then ask again.";
 
         public void Gone() { lock (this) { _keys?.Dispose(); _keys = null; In = false; } }
 
@@ -271,13 +322,30 @@ public sealed class PhoneLink : IDisposable
                 case "ask":
                     long id = m.TryGetProperty("id", out var i) && i.TryGetInt64(out long v) ? v : 0;
                     var turn = new PhoneTurn(id, SendOrKeep);
-                    if (DateTime.UtcNow - _since > TimeSpan.FromMinutes(1)) { _since = DateTime.UtcNow; _asks = 0; }
-                    if (++_asks > 20) { turn.Reply("That's a lot at once. Wait a minute, then ask again.", false); return; }
+                    if (TooMany()) { turn.Reply(Slowly, false); return; }
                     string text = Text(m, "text", 500).Trim();
                     if (text.Length > 0) link._host.AskFromPhone(text, turn);
                     return;
                 case "answer":
                     link._host.AnswerFromPhone(m.GetProperty("q").GetInt32(), m.GetProperty("yes").GetBoolean());
+                    return;
+                case "talk":      // a quarter of a second of sound
+                    long said = m.GetProperty("id").GetInt64();
+                    if (_speech?.Id != said)
+                    {
+                        if (_speech is not null) link._host.HushFromPhone(_speech);
+                        _speech = new PhoneSpeech(phone.Id, said, m.TryGetProperty("q", out var q) ? q.GetInt32() : 0, SendOrKeep, SendNow);
+                        if (_tooMuch = TooMany()) _speech.Turn(null).Reply(Slowly, false);
+                    }
+                    string sound = Text(m, "b", 12000);
+                    if (_tooMuch || (_speech.Chars += sound.Length) > 480_000) return;      // about 22 seconds; the voice agent stops after 14
+                    link._host.SoundFromPhone(_speech, sound);
+                    return;
+                case "end" when _speech is not null && !_tooMuch:
+                    link._host.SoundFromPhone(_speech, null);
+                    return;
+                case "hush" when _speech is not null:
+                    link._host.HushFromPhone(_speech);
                     return;
             }
         }

@@ -1,10 +1,10 @@
 # Bolt on your phone
 
-Ask Bolt on your PC from your phone, from anywhere: type a request, get the answer, and tap **Yes** or **No** when something is risky. There is no
-app to install: it is a web page you save to your phone's home screen.
+Ask Bolt on your PC from your phone, from anywhere: talk or type, get the answer in words and in Bolt's voice, and say or tap **Yes** or **No** when
+something is risky. There is no app to install: it is a web page you save to your phone's home screen.
 
-*State on 24 December 2026: works from end to end on one PC with a pretend phone and with the page in a browser. Not yet tried on a real phone over the
-internet, because the relay isn't online yet. It is off unless you switch it on.*
+*State on 26 December 2026: works from end to end on one PC with a pretend phone and with the page in a browser (computer voices instead of a real
+microphone). Not yet tried on a real phone over the internet, because the relay isn't online yet. It is off unless you switch it on.*
 
 ## How it fits together
 
@@ -25,6 +25,17 @@ along. They are locked on the phone and opened on the PC, and the other way roun
 
 On an iPhone, open the address in Safari first, tap **Share › Add to Home Screen**, open Bolt from there and type the code: an iPhone keeps a saved
 page's data apart from Safari's.
+
+## Talking
+
+Tap the microphone and say what you want, without "Hey Bolt". Bolt notices by itself when you have finished (or tap ✓), writes it down **on your PC**,
+and answers on the screen and out loud. When it asks something ("Delete taxes.txt?", "When should I remind you?"), the phone listens again by itself.
+Tap the microphone while Bolt talks to interrupt it. Your voice goes to your own PC and nowhere else, locked like everything else; the relay can't hear
+it. What you type is answered silently. The microphone is on only while the bar with the moving bars is showing.
+
+A minute of talking is about 0.9 MB of data, a minute of Bolt's voice about 1.8 MB.
+
+## Good to know
 
 One relay is enough for you and your friends. Each PC has its own room there, and the free plan allows 100,000 requests a day.
 
@@ -48,5 +59,6 @@ when, and from which internet addresses, but not what they say. Your request the
 ## What it can't do yet
 
 - Wake a sleeping PC. Bolt can keep the PC awake while it is plugged in (a switch in Settings).
-- Voice from the phone, alerts from Bolt Watch, files and pictures of a window. Those come next.
+- Hear "Hey Bolt" on the phone: a web page may not listen all the time, so it needs a tap.
+- Alerts from Bolt Watch, files and pictures of a window. Those come next.
 - Cards such as notes or the clipboard open on the PC's screen; the phone only says so.

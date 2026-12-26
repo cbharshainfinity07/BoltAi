@@ -38,4 +38,9 @@ button:disabled { opacity: .5; }
 #tries button { white-space: nowrap; font-size: 14px; border-radius: 18px; min-height: 36px; padding: 6px 14px; }
 #askform { display: flex; gap: 8px; padding: 10px 16px 12px; border-top: 1px solid var(--line); }
 #ask { border-radius: 22px; }
-#send { width: 46px; min-height: 46px; padding: 0; border-radius: 50%; font-size: 20px; flex: none; }
+.round { width: 46px; min-height: 46px; padding: 0; border-radius: 50%; font-size: 20px; flex: none; display: grid; place-items: center; }
+button.main.round { width: 46px; }
+#talkbar { display: flex; align-items: center; gap: 12px; padding: 10px 16px 12px; border-top: 1px solid var(--line); }
+#talkmid { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; }
+#bars { width: 100%; max-width: 300px; height: 32px; }
+#talkstate { font-size: 13px; line-height: 14px; color: var(--soft); }

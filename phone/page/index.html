@@ -52,8 +52,16 @@
   </div>
   <form id="askform">
     <input id="ask" aria-label="Ask Bolt" placeholder="Ask Bolt" autocomplete="off" maxlength="500" enterkeyhint="send">
-    <button id="send" class="main" aria-label="Send">↑</button>
+    <button id="send" class="main round" aria-label="Send" hidden>↑</button>
+    <button id="mic" class="main round" type="button" aria-label="Talk to Bolt">
+      <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>
+    </button>
   </form>
+  <div id="talkbar" hidden>
+    <button id="talkstop" class="round" type="button" aria-label="Cancel">✕</button>
+    <div id="talkmid"><canvas id="bars" width="480" height="64" aria-hidden="true"></canvas><span id="talkstate" aria-live="polite">Listening…</span></div>
+    <button id="talkdone" class="main round" type="button" aria-label="Done talking">✓</button>
+  </div>
 </main>
 <noscript>Bolt needs JavaScript.</noscript>
 </body>

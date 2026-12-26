@@ -84,6 +84,34 @@ jobs:
           path: results
           retention-days: 14
 
+  phone-voice:
+    name: Talking to Bolt from a phone
+    needs: models
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: agent/requirements.txt
+      - uses: actions/cache/restore@v6
+        with:
+          path: |
+            agent/models
+            training/hey_bolt/voices
+          key: models-${{ hashFiles('agent/setup_models.py', 'tests/voice/cloud_setup.py', 'agent/models/hey_bolt*.onnx') }}
+          fail-on-cache-miss: true
+      - run: pip install -r agent/requirements.txt
+      - run: python -I tests/voice/phone_voice_test.py phone-results
+      - if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: phone-voice
+          path: phone-results
+          retention-days: 14
+
   report:
     name: Voice results
     needs: voice

@@ -69,5 +69,21 @@ static class Program
         }
 
         public void AnswerFromPhone(int question, bool yes) { if (_turn?.Question == question) _ask?.TrySetResult(yes); }
+
+        readonly List<byte> _sound = [];
+        PhoneSpeech? _speech;
+        public void SoundFromPhone(PhoneSpeech speech, string? sound)
+        {
+            if (_speech != speech) { _speech = speech; _sound.Clear(); }
+            if (sound is not null) { _sound.AddRange(Convert.FromBase64String(sound)); return; }
+            speech.Stop();
+            string words = $"{_sound.Count} bytes {Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(_sound.ToArray()))[..12]}";
+            speech.Heard(words);
+            AskFromPhone(words, speech.Turn(_ =>
+            {
+                for (int i = 0; i < 6; i++) speech.Sound(1, 16000, Convert.ToBase64String(Enumerable.Repeat((byte)i, 16000).ToArray()), i == 5);
+            }));
+        }
+        public void HushFromPhone(PhoneSpeech speech) { Asked.Add("hush"); }
     }
 }

@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { createInterface } from "node:readline";
 import { fileURLToPath } from "node:url";
-import { Link, fromCode, lockKey, unb64 } from "../../phone/page/link.js";
+import { Link, b64, fromCode, lockKey, unb64 } from "../../phone/page/link.js";
 
 const here = dirname(fileURLToPath(import.meta.url)), data = mkdtempSync(join(tmpdir(), "bolt-phone-"));
 const local = !process.argv[2], web = process.argv[2] ?? "http://127.0.0.1:8791", relay = web.replace(/^http/, "ws");
@@ -68,9 +68,25 @@ check("no leaves it alone", r?.text.includes("left it alone"), r);
 let slow = [];
 for (let i = 0; i < 12; i++) { const a = performance.now(); await p.link.send({ t: "ask", id: 10 + i, text: "hi" }); await until(() => p.got.some((m) => m.t === "reply" && m.id === 10 + i)); slow.push(performance.now() - a); }
 console.log(`       there and back: ${Math.round(slow.sort((a, b) => a - b)[6])} ms`);
+p.link.close(); p = phone(me); await p.is("open"); await p.link.send({ t: "in" }); await p.next("in");      // a new line, a new minute
+const piece = (i) => b64(new Uint8Array(4000).map((_, k) => (k * 7 + i * 31) & 255)), all = new Uint8Array(54 * 4000);
+for (let i = 0; i < 54; i++) all.set(unb64(piece(i)), i * 4000);
+for (let i = 0; i < 54; i++) p.link.send({ t: "talk", id: 100, b: piece(i) });      // 13.5 seconds of talk at once, as after a gap in the internet
+p.link.send({ t: "end", id: 100 });
+const words = `${all.length} bytes ${[...new Uint8Array(await crypto.subtle.digest("SHA-256", all))].map((b) => b.toString(16).padStart(2, "0")).join("").slice(0, 12)}`;
+check("13 seconds of sound arrive complete and in order", (await p.next("stop"))?.id === 100 && (await p.next("heard"))?.text === words, words);
+r = await p.next("reply");
+const parts = await until(() => p.got.filter((m) => m.t === "sound").length === 6 && p.got.filter((m) => m.t === "sound"));
+check("the answer comes back as words and as sound", r?.sound === true && parts?.map((m) => unb64(m.b)[0] + (m.last ? "!" : "")).join() === "0,1,2,3,4,5!" && unb64(parts[0].b).length === 16000, parts?.length);
+await p.link.send({ t: "hush" });
+check("“be quiet” reaches Bolt", await until(async () => (await tell("status")).Asked.includes("hush")));
 p.got.length = 0;
 for (let i = 0; i < 12; i++) await p.link.send({ t: "ask", id: 30 + i, text: "hi" });
-await until(() => p.got.filter((m) => m.t === "reply").length === 12);
+for (let i = 0; i < 9; i++) await p.link.send({ t: "talk", id: 200 + i, b: "AAAA" });
+check("talking counts as asking: not more than 20 in a minute", await until(() => p.got.some((m) => m.t === "reply" && m.id >= 200 && !m.ok)));
+p.link.close(); p = phone(me); await p.is("open"); await p.link.send({ t: "in" }); await p.next("in"); p.got.length = 0;
+for (let i = 0; i < 21; i++) await p.link.send({ t: "ask", id: 30 + i, text: "hi" });
+await until(() => p.got.filter((m) => m.t === "reply").length === 21);
 check("more than 20 requests in a minute are held back", p.got.some((m) => m.ok === false && m.text.includes("Wait a minute")));
 
 console.log("\nComing back");
@@ -79,8 +95,8 @@ p = phone(me);
 await p.is("open"); await p.link.send({ t: "in" });
 check("it asks for the PIN", (await p.next("pin?"))?.left === 5);
 const before = (await tell("status")).Asked.length;
-await p.link.send({ t: "ask", id: 4, text: "open my mail" });
-check("without the PIN nothing reaches Bolt", (await p.next("pin?"))?.left === 5 && (await tell("status")).Asked.length === before);
+await p.link.send({ t: "ask", id: 4, text: "open my mail" }); await p.link.send({ t: "talk", id: 5, b: "AAAA" }); await p.link.send({ t: "end", id: 5 });
+check("without the PIN nothing reaches Bolt", (await p.next("pin?"))?.left === 5 && await p.next("pin?") && await p.next("pin?") && (await tell("status")).Asked.length === before);
 await p.link.send({ t: "pin", pin: "1111" });
 check("a wrong PIN is refused and counted", (await p.next("pin?"))?.left === 4);
 await p.link.send({ t: "pin", pin: "2580" });

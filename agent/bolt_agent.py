@@ -110,6 +110,7 @@ class Agent:
         self.cancel = threading.Event()
         self.speaking = threading.Event()
         self.lock = threading.Lock()
+        self.words = threading.Lock()                  # one sentence is written down at a time: the microphone's or a phone's
 
         t0 = time.perf_counter()
         from faster_whisper import WhisperModel
@@ -393,6 +394,7 @@ class Agent:
         if follow and speech:
             audio = audio[: end + KEEP_AFTER]                   # others may still be talking
         pcm = np.concatenate(audio)
+        self.words.acquire()
         try:
             text = raw = early or self.transcribe(pcm)
             if has_wake and not early:
@@ -414,6 +416,8 @@ class Agent:
             send(t="error", msg=f"speech to text failed: {e}")
             self._rest()
             return
+        finally:
+            self.words.release()
         ms = int((time.perf_counter() - t0) * 1000)
         log(f"heard in {ms} ms ({len(pcm) / RATE:.1f}s audio): {text!r}")
         if not self.cancel.is_set():
@@ -687,12 +691,20 @@ def main():
         if (MODELS / "parakeet" / "encoder-model.int8.onnx").exists():
             threading.Thread(target=agent.load_parakeet, daemon=True).start()
 
+    from phone_voice import PhoneVoice
+    phone = PhoneVoice(agent, send, log, without_wake)
     for line in sys.stdin:
         try:
             msg = json.loads(line)
         except ValueError:
             continue
-        t = msg.get("t")
+        t = msg.get("t") or ""
+        if t.startswith("phone_"):                     # a phone's voice (phone_voice.py)
+            try:
+                phone.message(msg)
+            except Exception as e:  # noqa: BLE001
+                log("phone voice: a bad message:", e)
+            continue
         if t == "listen":
             agent.start_listening()
         elif t == "cancel":

@@ -180,6 +180,7 @@ public sealed partial class IslandWindow
             if (_ai && _phone is null && _content.Id is IslandStateId.AiWake or IslandStateId.AiListening or IslandStateId.AiUnderstanding)
                 Fail("Voice stopped", "The voice agent closed — see logs\\voice-agent.log");
         };
+        ListenToPhones(a);
         return _agent = a;
     }
 
@@ -1079,7 +1080,7 @@ public sealed partial class IslandWindow
         _doneTitle = title; _doneDetail = detail; _said = speech;
         if (_phone is not null)
         {
-            _phone.Reply(ForPhone(title, detail, speech), true);
+            _phone.Reply(ForPhone(title, detail, speech), true, speech, _followUp);
             if (_followUp) ListenForAnswer(); else Done(title, detail);
         }
         else if (_settings.Current.VoiceReplies && _agent?.Ready == true)
