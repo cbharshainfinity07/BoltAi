@@ -113,14 +113,13 @@ class Agent:
         self.words = threading.Lock()                  # one sentence is written down at a time: the microphone's or a phone's
 
         t0 = time.perf_counter()
-        from faster_whisper import WhisperModel
-        self.whisper = WhisperModel(str(MODELS / "whisper-small.en"), device="cpu", compute_type="int8",
-                                    cpu_threads=max(2, (os.cpu_count() or 4) // 2))
+        sys.path.insert(0, str(ROOT))                  # -I leaves the script folder off the path
+        import hearing
+        self.whisper = hearing.load(MODELS / "whisper-small.en", max(2, (os.cpu_count() or 4) // 2))
         log(f"whisper loaded in {time.perf_counter() - t0:.1f}s")
 
         from faster_whisper.vad import get_vad_model
         self.vad = get_vad_model()                                             # Silero, part of faster-whisper
-        sys.path.insert(0, str(ROOT))                  # -I leaves the script folder off the path
         if wake_path:
             from ear import Ear
             from follow import Follower
@@ -490,6 +489,15 @@ class Agent:
     def whisper_alone(self, pcm: np.ndarray) -> str:
         """One greedy-ish pass (no temperature retries), capped length, and Silero VAD so room noise gives "" instead
         of a hallucinated "Bye. Bye." (measured: noise took 21 s and produced exactly that without these)."""
+        if getattr(self.whisper, "short", False):                               # the same steps, on just the request
+            from two_minds import Whisper, speech_only
+            w, x = Whisper(self.whisper), speech_only(pcm)
+            if not len(x):
+                return ""
+            w.listen(x, self.prompt())
+            texts = w.write()
+            self.unsure = bool(texts) and w.sure < UNSURE
+            return texts[0] if texts else ""
         segs, _ = self.whisper.transcribe(
             pcm, language="en", beam_size=3, temperature=0.0, condition_on_previous_text=False,
             without_timestamps=True, max_new_tokens=48, vad_filter=True,

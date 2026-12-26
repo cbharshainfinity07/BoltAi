@@ -1238,3 +1238,7 @@ From the phone, "text my wife" and "call Ravi" now say to use the phone itself, 
 **"Put Chrome on the left and Claude on the right"** went to the AI because the second half has no verb; one time in the hard run its answer broke off into dots ("Chrome on … … …") after both windows were in place. Two windows are now two steps without the AI, "how many windows are open" is answered with their names, and an answer that is mostly dots is replaced by what the tools say they did.
 
 **Pages are asked for packed.** "Play relaxing music on YouTube" opened the result list instead of a video when the line was busy: the page took longer than 6 seconds. It is 1.4 MB plain and 124 KB packed (10.2 s against 1.0 s, measured one after the other on the same line). All of Bolt's web readers now ask for packed answers, and the YouTube page gets a second try.
+
+**The first release** (v0.1.0, 2026-12-26). `.github/workflows/release.yml` publishes the very file an Installer run built, installed, used and removed on two fresh PCs, with its SHA-256 in the notes, so nothing goes through anybody's own PC.
+
+**Listening to 30 seconds of silence.** Whisper fills every request up to 30 s. With two threads that costs 4.1 s, a 6 s window 0.46 s. Today's speech model wrote 57 of 60 requests right with short windows and 59 with 30 s (2.36 s against 0.44 s each with four threads), and two of the three misses were city names, so `agent/hearing.py` uses short windows only for a model that learned them ("bolt-speech-2" on).

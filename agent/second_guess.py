@@ -11,6 +11,8 @@ from pathlib import Path
 
 import numpy as np
 
+import hearing
+
 LIKELY = -9.0        # a known command must be at least this likely in the sound
 LIKELY_CITY = -12.0  # a city's sentence is longer
 CLOSE = 8.0          # and at most this much less likely than what was written: Bolt hears commands far more often than odd remarks
@@ -71,8 +73,7 @@ def likelihoods(whisper, pcm: np.ndarray, texts: list[str]) -> list[float]:
     tk = whisper.hf_tokenizer
     start = [tk.token_to_id("<|startoftranscript|>"), tk.token_to_id("<|notimestamps|>")]      # the English-only model
     x = pcm[-30 * 16000:]
-    f = whisper.feature_extractor(np.pad(x, (0, 30 * 16000 - len(x))))[:, :3000]
-    e = np.asarray(whisper.encode(f))
+    e = hearing.encode(whisper, x)
     ids = [tk.encode(" " + t[:1].upper() + t[1:], add_special_tokens=False).ids for t in texts]
     return opinions(whisper, e, start, ids, max(2, len(x) // 160))
 

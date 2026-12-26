@@ -177,14 +177,13 @@ def frames(a):
 
 def listener():
     """Bolt's own Agent, without its microphone, window or voice."""
-    import bolt_agent as B
-    from faster_whisper import WhisperModel
+    import bolt_agent as B, hearing
     from faster_whisper.vad import get_vad_model
     B.log, B.sd.play = lambda *a: None, lambda *a, **k: None
     got = {}
     B.send = lambda **m: got.update(m) if m.get("t") == "heard" else None
     ag = B.Agent.__new__(B.Agent)
-    ag.whisper = WhisperModel(str(AGENT / "models" / "whisper-small.en"), device="cpu", compute_type="int8", cpu_threads=os.cpu_count() or 4)
+    ag.whisper = hearing.load(AGENT / "models" / "whisper-small.en", os.cpu_count() or 4)
     ag.vad, ag.lock, ag._rest = get_vad_model(), threading.Lock(), lambda: None
     if os.environ.get("PARAKEET", "1") == "1" and (AGENT / "models" / "parakeet").exists():          # as on a PC with 12 GB or more
         ag.load_parakeet()
@@ -218,7 +217,7 @@ def listener():
 
 def test_wake(cond, out, count=150):
     from run_voice_tests import heard_score
-    import bolt_agent as B
+    import bolt_agent as B, hearing
     import soundfile
     out.mkdir(parents=True, exist_ok=True)
     ms, hear, rows = models(), listener(), []

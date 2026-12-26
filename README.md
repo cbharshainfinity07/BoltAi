@@ -135,7 +135,11 @@ Keys, memory and watches are encrypted for your Windows account. There is no tel
 
 ## 🚀 Install
 
-There's no installer yet, so for now you build it yourself.
+**[Download BoltSetup.exe](https://github.com/cbharshainfinity07/BoltAi/releases/latest)** (about 800 MB), open it, and say "Hey Bolt, what time is it". No Python, .NET or administrator password needed. Windows 10 (2004) or 11, 64-bit, about 1.4 GB of disk space.
+
+Windows will probably say "Windows protected your PC", because the installer isn't signed yet: **More info › Run anyway**, if you trust it. The release page has the file's SHA-256 to check it first. This is a first version, tried on two fresh Windows PCs at GitHub and the laptop it is made on, so please [report what breaks](https://github.com/cbharshainfinity07/BoltAi/issues). Notifications from other apps can't show on the island in the installed version; they do when you build it yourself.
+
+### Or build it yourself
 
 **You need:** Windows 10 (2004) or 11, the [.NET 10 SDK](https://dotnet.microsoft.com/download), [Python 3.12](https://www.python.org/downloads/), and about 700 MB for the speech models.
 
@@ -244,7 +248,7 @@ Computer voices are easier than real people in real rooms, so expect less from y
 - [x] "Hey Bolt", offline commands and natural voice replies
 - [x] AI planner, PC control, memory and screen vision
 - [x] Bolt Watch
-- [ ] One-click installer
+- [x] One-click installer (not signed yet)
 - [ ] Control your PC from your phone, anywhere ([steps 1 and 2 are built](docs/phone.md): talk or type, hear the answer, say yes or no)
 
 <br>

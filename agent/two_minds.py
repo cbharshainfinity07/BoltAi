@@ -8,6 +8,8 @@ import difflib, itertools, re
 
 import numpy as np
 
+import hearing
+
 SURE = -0.5        # Parakeet's log chance for its own text: above this, Whisper isn't asked
 SURE_ANSWER, APART = -2.0, 4.0   # the same for a short answer, and how much likelier than anything that means something else
 MOST = 5           # versions that Whisper is asked about (0.15 s each), none of them
@@ -82,15 +84,14 @@ class Whisper:
     def listen(self, pcm, prompt):
         import ctranslate2
         t = self.tk.token_to_id
-        x = pcm[-30 * 16000:]
-        f = self.w.feature_extractor(np.pad(x, (0, 30 * 16000 - len(x))))[:, :3000]
-        self.e = np.asarray(self.w.encode(f))
+        self.e = hearing.encode(self.w, pcm)
         self.view = ctranslate2.StorageView.from_array
         self.start = [t("<|startofprev|>"), *self.ids(prompt), t("<|startoftranscript|>"), t("<|notimestamps|>")]
 
     def write(self, texts=3):
         r = self.w.model.generate(self.view(self.e), [self.start], beam_size=max(3, texts), num_hypotheses=texts, max_length=len(self.start) + 48,
                                   return_scores=True, return_no_speech_prob=True)[0]
+        self.sure = r.scores[0] * len(r.sequences_ids[0]) / (len(r.sequences_ids[0]) + 1)          # as faster_whisper counts it
         if r.no_speech_prob >= 0.6 and r.scores[0] < -1.0:
             return []
         return [x for x in (self.tk.decode(s).strip() for s in r.sequences_ids) if x]
