@@ -31,8 +31,10 @@ public static class MessageSound
     public static void Arrived(string app, BoltSettings s)
     {
         long now = Environment.TickCount64;
-        if (!Wanted(app, s.MessageSound, Busy?.Invoke() ?? false, now, _last)) return;
+        // a test message is sent as PowerShell (tests/voice/toast.ps1)
+        if (!Wanted(s.DevVoiceTests && app == "Windows PowerShell" ? "SMS" : app, s.MessageSound, Busy?.Invoke() ?? false, now, _last)) return;
         _last = now;
+        Log.Information("Message sound for {App}", app);
         Play(s.MessageSoundFile);
     }
 
@@ -48,6 +50,7 @@ public static class MessageSound
                 // a whole song picked by mistake shouldn't play on
                 var stop = new DispatcherTimer { Interval = TimeSpan.FromSeconds(6) };
                 stop.Tick += (_, _) => { stop.Stop(); p.Close(); };
+                p.MediaOpened += (_, _) => Log.Information("Message sound: playing the user's own file");
                 p.MediaFailed += (_, e) => { Log.Warning("Message sound: {File} can't be played ({Err}), so Bolt's own", Path.GetFileName(file), e.ErrorException?.Message); stop.Stop(); Play(); };
                 p.Open(new Uri(file));
                 p.Play();

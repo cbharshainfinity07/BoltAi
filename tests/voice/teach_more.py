@@ -36,9 +36,21 @@ def written(words: str) -> str:
     return t[:1].upper() + t[1:] + ("?" if ASK.match(t) else ".")
 
 
+def slurp_file(name):
+    """From SLURP's word lists. GitHub's server says "too many" now and then, with twenty of these at once."""
+    import time
+    for go in range(8):
+        try:
+            with urllib.request.urlopen(f"https://raw.githubusercontent.com/pswietojanski/slurp/master/dataset/slurp/{name}", timeout=120) as f:
+                return f.read().decode("utf-8")
+        except OSError as e:
+            print("again:", e, flush=True)
+            time.sleep(5 + 10 * go)
+    sys.exit(f"{name} couldn't be read")
+
+
 def slurp_lines(which="train"):
-    with urllib.request.urlopen(f"https://raw.githubusercontent.com/pswietojanski/slurp/master/dataset/slurp/{which}.jsonl", timeout=120) as f:
-        return [json.loads(x) for x in f.read().decode("utf-8").splitlines() if x.strip()]
+    return [json.loads(x) for x in slurp_file(f"{which}.jsonl").splitlines() if x.strip()]
 
 
 class Writer:
@@ -186,8 +198,7 @@ def at_16k(a, sr):
 
 def slurp(part, of, out, most=3600):
     """Recordings that SLURP's own checks call correct. The near and the far microphone of one sentence go to the same part."""
-    with urllib.request.urlopen("https://raw.githubusercontent.com/pswietojanski/slurp/master/dataset/slurp/metadata.json", timeout=120) as w:
-        who = {f: m.get("usrid", "?") for x in json.load(w).values() for f, m in x["recordings"].items()}
+    who = {f: m.get("usrid", "?") for x in json.loads(slurp_file("metadata.json")).values() for f, m in x["recordings"].items()}
     want = {}
     for x in slurp_lines():
         for m in x["recordings"]:
