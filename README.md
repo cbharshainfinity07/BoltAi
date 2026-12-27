@@ -221,20 +221,26 @@ These were typed into Bolt, so they test what it does, not how well it hears.
 
 **Hearing is tested on every code change.** [GitHub's free Windows PCs](https://github.com/cbharshainfinity07/BoltAi/actions/workflows/tests.yml) build Bolt, then computer voices say "Hey Bolt, …" to its real voice agent: clearly, in an Indian accent, fast, quietly, across a room, and over noise and music. Open a run to see the scores.
 
-**A harder hearing test:** 1,800 requests spoken by 150 computer voices under 12 conditions, run on GitHub's PCs (2026-12-26, with Bolt's own trained speech model, as on a laptop with 12 GB of memory or more).
+**A harder hearing test** (2026-12-27): the same recordings played to version 0.1.0 and to this one, on GitHub's PCs. "Big" is a laptop with 12 GB of memory or more, where Bolt uses a second speech model; "small" is one with less.
 
-| | Result |
-|---|---|
-| Woke when called | **94.4%** (1,699 of 1,800) |
-| Woke **and** got the words right in 9 easier conditions (soft, fast, far away, music…) | **98.4%** (1,329 of 1,350) |
-| Woke **and** got the words right with loud noise or other people talking | **56%** (250 of 450), the weak spot (49% with the untrained model) |
-| Woke by mistake | **0** times in 22.7 hours of people reading aloud; 3 times in 18.7 hours of recorded meetings, before the rules for quiet and normal rooms got stricter |
+| | 0.1.0, big | **Now, big** | 0.1.0, small | **Now, small** |
+|---|---|---|---|---|
+| **Real people's "Hey Bolt"** (2,016 calls by people it never learned from): woke | 39.9% | **90.4%** | | **87.3%** |
+| **Computer voices** (1,800 requests, 150 voices): woke **and** got the words right | 87.7% | **95.6%** | 87.2% | **94.8%** |
+| … in the 9 easier conditions (soft, fast, far away, music…) | 98.4% | **99.3%** | 98.6% | **99.3%** |
+| … with loud noise or other people talking | 55.6% | **84.4%** | 53.1% | **81.3%** |
+| **Real people's requests** (480 recordings by 9 people), calm room: right | 60.4% | **71.9%** | 35.6% | **66.7%** |
+| … with loud noise or other people talking: right | 18.2% | **34.9%** | 8.3% | **33.9%** |
+| … all rooms: wrong, instead of "I didn't catch that" | 56.5% | **28.4%** | 46.9% | **24.0%** |
+| **Woke by mistake:** 22.7 hours of people reading aloud | 0 times | **0 times** | | **0 times** |
+| … 9.1 hours of recorded meetings | 1 time | **0 times** | | |
 
-Computer voices are easier than real people in real rooms, so expect less from your own.
+"Right" means at least 85% of the words, so "turn off the porch lights" instead of "light" already counts as wrong. The real people talked to a home assistant in their own words, half of the time from across the room, and they are much harder than computer voices. Expect something in between from your own voice.
 
 **Known limits**
 
-- "Hey Bolt" doesn't always wake. Of 32 recordings of one real voice, an earlier version caught 31 as recorded, 28 with a loud fan added, but only 11 with other people talking. You can also press `Ctrl+Alt+Space` (if another app uses it, the tray menu shows the shortcut Bolt picked instead).
+- "Hey Bolt" doesn't always wake: about one call in ten by strangers is missed, and more with other people talking. You can also press `Ctrl+Alt+Space` (if another app uses it, the tray menu shows the shortcut Bolt picked instead).
+- Loud rooms are still hard. With a loud fan or somebody else talking just as near, expect to repeat yourself.
 - The voice agent uses about 0.7 to 1.2 GB of memory while it's running, and about 0.4 of a processor core while it waits for "Hey Bolt" (i5-13450HX). On laptops with less than 12 GB it unloads what it isn't using.
 - Groq's free tier covers roughly 40 AI requests a day. Quick commands have no limit.
 - An alarm needs the PC on or asleep, not shut down. A sleeping PC wakes for it only where Windows allows wake timers, usually when it's plugged in (not yet tried on a PC that was really asleep), so don't trust it with a flight.
@@ -268,6 +274,7 @@ Copyright © 2026 cbharshainfinity07. Bolt is free software under the [GNU GPL v
 Two parts are separate:
 
 - **The "Hey Bolt" wake word** (`agent/models/hey_bolt*.onnx`) was trained partly on non-commercial data, so it's shared for non-commercial use only, under [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/). Bolt works without it, using the keyboard shortcut.
+- **The speech model** (`bolt-speech-2`, downloaded by the setup) is a changed Whisper (MIT). Some of the recordings it learned from may only be used non-commercially, so please don't use it commercially.
 - **Other people's work** keeps its own licence, listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
 <div align="center"><br>

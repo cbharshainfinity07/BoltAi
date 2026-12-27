@@ -14,7 +14,7 @@ Check this list before adding anything new.
 |---|---|---|---|
 | Kokoro-82M v1.0 (int8 ONNX) and its voices | natural spoken replies | Apache-2.0 | hexgrad/Kokoro-82M, onnx-community/Kokoro-82M-v1.0-ONNX |
 | g2p_en checkpoint20 (weights only) | guessing how names are pronounced | Apache-2.0 | Kyubyong/g2p (Kyubyong Park, Jongseok Kim) |
-| Whisper small.en (changed: taught to follow one voice in noise and crowds, then made smaller; `bolt-speech-1`) | speech to text | MIT, like Whisper | openai/whisper-small.en; taught with a Piper voice (`en_US-libritts_r-medium`, trained on LibriTTS-R, CC BY 4.0) and LibriSpeech readings (CC BY 4.0) |
+| Whisper small.en (changed: taught to follow one voice in noise and crowds, on short pieces of sound and with real people's requests, then made smaller; `bolt-speech-2`) | speech to text | MIT, like Whisper; some of the recordings it learned from may only be used non-commercially (below), so please don't use it commercially | openai/whisper-small.en; what it learned from: "Data used only to teach the speech model" |
 | Whisper base (faster-whisper conversion) | hearing "Hey Bolt" through noise, and the strict last check on it | MIT | openai/whisper, Systran/faster-whisper-base |
 | Parakeet TDT 0.6B v2 (int8 ONNX conversion, unmodified) | a second speech to text opinion, on PCs with 12 GB of memory or more | CC BY 4.0 | NVIDIA, nvidia/parakeet-tdt-0.6b-v2; istupakov/parakeet-tdt-0.6b-v2-onnx |
 | Hush (`agent/models/hush.onnx`, included with Bolt; changed: made into one ONNX file by `training/hush/export.py`) | taking other voices and noise out in a loud room | Apache-2.0, `agent/models/hush-LICENSE.txt` | weya-ai/hush, pulp-vision/Hush; built on DeepFilterNet (Hendrik Schröter and others, MIT/Apache-2.0) |
@@ -93,6 +93,17 @@ decision, 2026-12-08); a commercial release would need the wake word retrained w
 | ESC-50 | background sounds mixed into clips | CC BY-NC 3.0 | karolpiczak/ESC-50 |
 | MIT impulse responses (270 rooms) | room echo mixed into clips | not stated on the mirror; from the MIT IR Survey (McDermott lab) | davidscripka/MIT_environmental_impulse_responses |
 | 1,000 music clips (Free Music Archive tracks) | background music mixed into clips | not stated on the mirror; FMA tracks carry their own Creative Commons licences, some non-commercial | lewtun/music_genres_small |
+
+## Data used only to teach the speech model (not shipped)
+
+`bolt-speech-2` learned from these as well as from the LibriSpeech readings and background sounds listed above.
+
+| Data | Used for | Licence | Source |
+|---|---|---|---|
+| Piper voices `en_US-libritts_r-medium` and `en_GB-vctk-medium` | requests to Bolt in hundreds of voices | trained on LibriTTS-R and VCTK, both CC BY 4.0 | rhasspy/piper-voices |
+| Kokoro-82M voices | more requests | Apache-2.0 | hexgrad/Kokoro-82M |
+| SLURP | real people giving commands, near and far from the microphone | words CC BY 4.0, recordings **CC BY-NC 4.0** (non-commercial) | pswietojanski/slurp, zenodo.org/records/4274930 |
+| Timers and Such | real people asking for timers, alarms and sums | CC0 | zenodo.org/records/4623772 |
 
 The full licence texts come with each package (pip `*.dist-info` folders, NuGet packages) and on each model's page.
 Apache-2.0 requires keeping these attributions when Bolt is distributed.

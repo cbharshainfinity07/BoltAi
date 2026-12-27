@@ -1304,3 +1304,28 @@ Waiting costs a little more than before: 0.14 of a processor core while people t
 The new ear wakes while "Bolt" is still being said. The rest of the word counted as the start of the request, and whoever then waited 0.7 s, as people do, was cut off with "Hey Bolt," as the request. The exam hid it, because it leaves only 0.15 to 0.6 s there: a big laptop lost 8 of 1,350 calls in easy rooms, a small one, which wakes a little later, none. Now, when so little was said, Bolt writes it down first, and if it is only the wake word it goes on listening. The microphone keeps recording meanwhile. `tests/voice/listen_test.py` checks 20 such cases in a second (10 were wrong before), and the hard exam has two new rooms with 0.8 to 3 s in between, which are not part of the 1,800: **150 of 150** right in a quiet room on both kinds of laptop, 97 and 96 of 150 with other people talking.
 
 **Doubt is now counted per word.** Both models' doubt was compared with one number for the whole sentence, so long requests ("rename the report file to final report") looked like something made up. In 2,139 loud requests where the models disagreed it was 758 right and 620 wrong, and is 788 and 545. On the data of an older speech model, which played no part in choosing the limit: 649 and 678 before, 656 and 589 after.
+
+### The second speech model, taught with real people (2026-12-27)
+
+`bolt-speech-1` had learned from computer voices and audiobook readers. It understood computer voices well and real people badly: the first exam with 480 recordings of real people talking to a home assistant (SLURP, nine people, close and from across the room) had it at 60% right in a calm room, on a small laptop at 36%. So the model learned again on the laptop's own graphics card (`training/speech/`), from readers, computer voices and real people giving commands, each time with a new room, crowd, noise and microphone, and on short windows of 6 to 15 seconds next to Whisper's 30. That last part is why it's faster: a small laptop needs 0.4 s for a request instead of 2.9 s (middle value on GitHub's PCs).
+
+The nine people of the exam and all 665 sentences of theirs were left out of the training. The limits (which model to believe, when to say "I didn't catch that") were chosen on 878 *other* recordings of the same nine people, so for the limits, not for the model, the exam's people aren't entirely new.
+
+Three rounds, always on the same recordings:
+
+| | Computer voices, big | small | Real people, big: right / wrong | small: right / wrong |
+|---|---|---|---|---|
+| 0.1.0 | 87.7% | 87.2% | 32.3% / 56.5% | 17.4% / 46.9% |
+| round 1 (165 min) | 94.4% | 94.3% | 44.0% / 32.2% | 41.5% / 30.7% |
+| round 2 (+60 min, real people three times as often) | 94.9% | 94.0% | 46.2% / 27.7% | 44.0% / 29.0% |
+| round 3 (+120 min, 30,537 more recordings of 157 people) | 95.6% | 94.8% | 47.2% / 28.4% | 44.8% / 24.0% |
+
+Round 3 is `bolt-speech-2`, in a release of its own. With the first round's model the cleaner (Hush) still won 6.6 points among other people talking (computer voices) and changed nothing for real people, so it stays. Averages of the rounds' weights were no better than round 3 alone (707 to 709 wrong of 2,400 in a check of 480 requests in five rooms).
+
+Single rows can still be lower than in 0.1.0, by one or two of 150 recordings: music on a big laptop (98.7 to 98.0%), slow speech on a small one (100 to 98.7%, one of them "Thime is it", now understood).
+
+**How it's counted.** "Right" is 85% of the words or more; a request Bolt answers with "I didn't catch that" is counted as such and not by the words it had in mind. The first tables of the day missed that for small laptops and made them look better in loud rooms than they are.
+
+**Small laptops** have only one model to ask, and its limit for "I didn't catch that" moved from -0.5 to -0.4. In 2,634 requests of real people that is 200 fewer wrong answers and 38 fewer right ones. Computer voices lose more than they win by it (20 right ones for 9 wrong ones of 1,800), and real people decided.
+
+**Tried and dropped:** a small model of how requests are worded, to choose between Whisper's three guesses. It won 1 to 2% in calm rooms and nothing in loud ones, and was made from the same collection as the exam, so it may only have learned that collection's style.

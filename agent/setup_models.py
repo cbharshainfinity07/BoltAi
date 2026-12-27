@@ -25,15 +25,15 @@ def whisper_base():
     from huggingface_hub import snapshot_download
     snapshot_download("Systran/faster-whisper-base", local_dir=M / "whisper-base")
 
-SPEECH = "bolt-speech-1"
-SPEECH_SHA = "12c6bcc76b8fec0b689f622aaedb7341375311000dfa0f8405634b833c0fc77f"
+SPEECH = "bolt-speech-2"
+SPEECH_SHA = "f64bb3fde781d6f9d9d0f37ec1390ab8eba3844ea049bfcc1134a8d9c3d9e039"
 
 def whisper():
     d, new = M / "whisper-small.en", M / "speech-new"
     if (d / "bolt-speech.txt").exists() and (d / "bolt-speech.txt").read_text().strip() == SPEECH:
         return
     z = M / f"{SPEECH}.zip"
-    urllib.request.urlretrieve(f"https://github.com/cbharshainfinity07/BoltAi/releases/download/speech-1/{SPEECH}.zip", z)
+    urllib.request.urlretrieve(f"https://github.com/cbharshainfinity07/BoltAi/releases/download/speech-2/{SPEECH}.zip", z)
     with open(z, "rb") as f:
         if hashlib.file_digest(f, "sha256").hexdigest() != SPEECH_SHA:
             sys.exit("The speech model that arrived isn't the right one. Try again.")

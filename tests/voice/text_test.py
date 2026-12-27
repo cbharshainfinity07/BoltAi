@@ -28,6 +28,7 @@ SLIPS = {                                                       # the text comes
     "That I am is it.": "what time is it",
     "When I'm is it?": "what time is it",
     "So that I miss it.": "what time is it",
+    "Thime is it.": "what time is it",
     "When I am home, remind me.": "When I am home, remind me.",
     "Where'd I miss it?": "what time is it",
     "Did I miss it?": "what time is it",
