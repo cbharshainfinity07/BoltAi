@@ -1,7 +1,8 @@
 r"""Does Bolt write down right what real people ask? Commands that people spoke to a home assistant (SLURP), by speakers nobody taught Bolt with.
 
-    python -I tests/voice/real_requests.py get <folder> [count]          fetches them (once; the workflow keeps them)
-    python -I tests/voice/real_requests.py run <folder> <out> <part> <of>
+    python -I tests/voice/real_requests.py get <folder> [count] [rest]   fetches them (once; the workflow keeps them); rest: all the others, to
+                                                                         choose settings with, so that the exam stays an exam
+    python -I tests/voice/real_requests.py run <folder> <out> <part> <of> [votes]
 
 .github/workflows/real-requests.yml runs it. Computer voices made Bolt's hearing look better than it is (docs/DEVLOG.md, 2026-12-26), so this one has none.
 SLURP: Bastianelli and others, 2020; the words are CC BY 4.0, the sound CC BY-NC 4.0. Only used for this check, not passed on.
@@ -18,7 +19,7 @@ import hard_test as H
 ROOMS = {"as it is": None, "people 5 dB": ("people", 5), "noise 5 dB": ("rumble", 5)}
 
 
-def get(out: Path, count: int):
+def get(out: Path, count: int, rest: bool = False):
     import soundfile
     import teach_more as M
     out.mkdir(parents=True, exist_ok=True)
@@ -30,7 +31,8 @@ def get(out: Path, count: int):
             if m.get("status") == "correct" and zlib.crc32(p.encode()) % 10 == 0 and 2 <= len(x["sentence"].split()) <= 14:
                 want[f] = (x["sentence"], p)
     keep = sorted(want, key=lambda f: zlib.crc32(f"3{f}".encode()))
-    keep = set([f for f in keep if "headset" in f][: count // 2] + [f for f in keep if "headset" not in f][: count // 2])
+    exam = set([f for f in keep if "headset" in f][: count // 2] + [f for f in keep if "headset" not in f][: count // 2])
+    keep = set(keep) - exam if rest else exam
     print(len(want), "recordings by", len({p for _, p in want.values()}), "people nobody was taught with;", len(keep), "chosen", flush=True)
     rows = []
     with urllib.request.urlopen("https://zenodo.org/records/4274930/files/slurp_real.tar.gz?download=1", timeout=300) as web, tarfile.open(fileobj=web, mode="r|gz") as t:
@@ -47,7 +49,22 @@ def get(out: Path, count: int):
     print(len(rows), "recordings by", len({r["who"] for r in rows}), "people")
 
 
-def run(src: Path, out: Path, part: int, of: int):
+def vote(ag, pcm) -> dict:
+    """What each speech model makes of it alone, and what the choice between them is made from (two_minds.choose)."""
+    import two_minds as T
+    out = {"loud": bool(ag.cleaner and ag.cleaner.noisy(pcm)), "vote": {}, "whisper": "", "parakeet": []}
+    if out["loud"]:
+        pcm = ag.cleaner(pcm)
+    out["whisper"] = ag.whisper_alone(pcm)
+    if ag.parakeet and len(T.speech_only(pcm)):
+        e = ag.parakeet.listen(pcm)
+        fast = [t for t, _ in ag.parakeet.write(e, 5) if t][:1]
+        out["parakeet"] = [[t, round(float(p), 2)] for t, p in zip(fast, ag.parakeet.likely(e, fast))]
+        out["now"], out["how"] = T.understand(ag.whisper, ag.parakeet, pcm, ag.prompt(), out["loud"], out["vote"])
+    return out
+
+
+def run(src: Path, out: Path, part: int, of: int, votes: bool = False):
     import re, soundfile
     from run_voice_tests import heard_score
     from bolt_agent import without_wake
@@ -81,6 +98,8 @@ def run(src: Path, out: Path, part: int, of: int):
             text = ag.known_command(a, text) if text else ""
             res.append({"i": i, "who": r["who"], "near": r["near"], "room": room, "say": r["say"], "heard": text, "ms": round((time.perf_counter() - t) * 1000),
                         "score": heard_score(clean(r["say"]), clean(without_wake(text))) if text else 0.0})
+            if votes:
+                res[-1].update(vote(ag, a))
     (out / f"real-{part}.json").write_text(json.dumps(res), encoding="utf-8")
     print(len(res), "in", round(time.time() - t0), "s")
     for room in ROOMS:
@@ -91,6 +110,6 @@ def run(src: Path, out: Path, part: int, of: int):
 if __name__ == "__main__":
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     if sys.argv[1] == "get":
-        get(Path(sys.argv[2]).resolve(), int(sys.argv[3]) if len(sys.argv) > 3 else 480)
+        get(Path(sys.argv[2]).resolve(), int(sys.argv[3]) if len(sys.argv) > 3 else 480, "rest" in sys.argv)
     else:
-        run(Path(sys.argv[2]).resolve(), Path(sys.argv[3]).resolve(), int(sys.argv[4]), int(sys.argv[5]))
+        run(Path(sys.argv[2]).resolve(), Path(sys.argv[3]).resolve(), int(sys.argv[4]), int(sys.argv[5]), "votes" in sys.argv)

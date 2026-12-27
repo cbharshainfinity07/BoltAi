@@ -15,12 +15,17 @@ on:
         type: boolean
         default: false
 
+      rest:
+        description: Not the exam, but the other recordings, to choose settings with; also writes down what each speech model thought
+        type: boolean
+        default: false
+
 permissions:
   contents: read
   actions: read
 
 concurrency:
-  group: requests-${{ github.ref }}-${{ inputs.taught }}-${{ inputs.code }}-${{ inputs.small }}
+  group: requests-${{ github.ref }}-${{ inputs.taught }}-${{ inputs.code }}-${{ inputs.small }}-${{ inputs.rest }}
   cancel-in-progress: true
 
 env:
@@ -62,7 +67,7 @@ jobs:
         uses: actions/cache@v6
         with:
           path: real
-          key: real-requests-1
+          key: real-requests-${{ inputs.rest && 'rest-' || '' }}1
       - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
@@ -74,7 +79,7 @@ jobs:
         shell: bash
         run: |
           for i in 1 2 3 4 5; do git clone --depth=1 https://github.com/pswietojanski/slurp slurp-words && break; rm -rf slurp-words; sleep 30; done
-          python -I tests/voice/real_requests.py get real 480
+          python -I tests/voice/real_requests.py get real 480 ${{ inputs.rest && 'rest' || '' }}
 
   requests:
     name: Part ${{ matrix.part }}
@@ -84,7 +89,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [0, 1, 2, 3]
+        part: ${{ fromJSON(inputs.rest && '[0,1,2,3,4,5,6,7]' || '[0,1,2,3]') }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
@@ -102,7 +107,7 @@ jobs:
       - uses: actions/cache/restore@v6
         with:
           path: real
-          key: real-requests-1
+          key: real-requests-${{ inputs.rest && 'rest-' || '' }}1
           fail-on-cache-miss: true
       - if: ${{ inputs.code }}
         shell: bash
@@ -123,7 +128,7 @@ jobs:
           esac
           ls -l taught/after agent/models/whisper-small.en
           cp taught/after/* agent/models/whisper-small.en/
-      - run: python -I tests/voice/real_requests.py run real results ${{ matrix.part }} 4
+      - run: python -I tests/voice/real_requests.py run real results ${{ matrix.part }} ${{ inputs.rest && '8 votes' || '4' }}
       - if: always()
         uses: actions/upload-artifact@v7
         with:
