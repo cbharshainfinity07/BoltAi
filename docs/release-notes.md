@@ -8,7 +8,7 @@ Bolt hears you much better, and answers faster. If you have Bolt already, just i
 - **Half as many wrong guesses.** When Bolt isn't sure, it says "I didn't catch that" instead of doing something you didn't ask for.
 - **Fixed:** "How is the weather" could turn into "what's the date"; "the twenty second of March" became "the 20 second"; a city with a time after it ("in Mysore this evening") lost the time.
 - **You can wait a moment after "Hey Bolt"** before you go on.
-- It didn't wake by mistake once in 32 hours of recorded readings and meetings.
+- It woke by mistake once in 32 hours of recorded readings and meetings, as often as 0.1.0. On a small laptop it never did in the 23 hours of readings.
 
 How this was measured, and what still goes wrong: [Tested](https://github.com/cbharshainfinity07/BoltAi#-tested).
 

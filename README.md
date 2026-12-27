@@ -225,14 +225,14 @@ These were typed into Bolt, so they test what it does, not how well it hears.
 
 | | 0.1.0, big | **Now, big** | 0.1.0, small | **Now, small** |
 |---|---|---|---|---|
-| **Real people's "Hey Bolt"** (2,016 calls by people it never learned from): woke | 39.9% | **90.4%** | | **87.3%** |
-| **Computer voices** (1,800 requests, 150 voices): woke **and** got the words right | 87.7% | **95.6%** | 87.2% | **94.8%** |
-| … in the 9 easier conditions (soft, fast, far away, music…) | 98.4% | **99.3%** | 98.6% | **99.3%** |
-| … with loud noise or other people talking | 55.6% | **84.4%** | 53.1% | **81.3%** |
+| **Real people's "Hey Bolt"** (2,016 calls by people it never learned from): woke | 39.9% | **90.2%** | | **87.2%** |
+| **Computer voices** (1,800 requests, 150 voices): woke **and** got the words right | 87.7% | **95.7%** | 87.2% | **94.6%** |
+| … in the 9 easier conditions (soft, fast, far away, music…) | 98.4% | **99.4%** | 98.6% | **99.3%** |
+| … with loud noise or other people talking | 55.6% | **84.4%** | 53.1% | **80.7%** |
 | **Real people's requests** (480 recordings by 9 people), calm room: right | 60.4% | **71.9%** | 35.6% | **66.7%** |
 | … with loud noise or other people talking: right | 18.2% | **34.9%** | 8.3% | **33.9%** |
 | … all rooms: wrong, instead of "I didn't catch that" | 56.5% | **28.4%** | 46.9% | **24.0%** |
-| **Woke by mistake:** 22.7 hours of people reading aloud | 0 times | **0 times** | | **0 times** |
+| **Woke by mistake:** 22.7 hours of people reading aloud | 0 times | **1 time** | 0 times | **0 times** |
 | … 9.1 hours of recorded meetings | 1 time | **0 times** | | |
 
 "Right" means at least 85% of the words, so "turn off the porch lights" instead of "light" already counts as wrong. The real people talked to a home assistant in their own words, half of the time from across the room, and they are much harder than computer voices. Expect something in between from your own voice.

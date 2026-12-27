@@ -1329,3 +1329,18 @@ Single rows can still be lower than in 0.1.0, by one or two of 150 recordings: m
 **Small laptops** have only one model to ask, and its limit for "I didn't catch that" moved from -0.5 to -0.4. In 2,634 requests of real people that is 200 fewer wrong answers and 38 fewer right ones. Computer voices lose more than they win by it (20 right ones for 9 wrong ones of 1,800), and real people decided.
 
 **Tried and dropped:** a small model of how requests are worded, to choose between Whisper's three guesses. It won 1 to 2% in calm rooms and nothing in loud ones, and was made from the same collection as the exam, so it may only have learned that collection's style.
+
+### The last exam on the finished 0.2.0 (4a7d067, 2026-12-27)
+
+All on the code and models of the installer that was released (runs 52091905560, 52091912814, 52091946461, 52091953392; installer 52091891585, tests 52091898776, all passed).
+
+| | 0.1.0, big | 0.2.0, big | 0.1.0, small | 0.2.0, small |
+|---|---|---|---|---|
+| 1,800 computer voices: woke and heard right | 87.7% | 95.7% | 87.2% | 94.6% |
+| the nine easier conditions | 98.4% | 99.4% | 98.6% | 99.3% |
+| the three loud ones | 55.6% | 84.4% | 53.1% | 80.7% |
+| 2,016 calls by strangers: woke | 39.9% | 90.2% | | 87.2% |
+| false wakes in 22.7 h of reading aloud | 0 | 1 | 0 | 0 |
+| false wakes in 9.1 h of meetings (kept back; measured in the morning, the wake code is the same) | 1 | 0 | | |
+
+**The one false wake:** a reader's sentence that starts with "Bull passes the season in London", a doubtful wake at -13.72 with the limit for calm rooms at -14. A limit of -13.5 would have stopped it and cost 14 of the strangers' calls. It stays where it was chosen, on other recordings: moving it for one sentence of the last exam would only make the table look better. (The first version of the README's table said 0 here. That was the small laptop's number.)
