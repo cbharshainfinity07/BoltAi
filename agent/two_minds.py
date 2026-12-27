@@ -110,6 +110,7 @@ class Whisper:
     def write(self, texts=3):
         r = self.w.model.generate(self.view(self.e), [self.start], beam_size=max(3, texts), num_hypotheses=texts, max_length=len(self.start) + 48,
                                   return_scores=True, return_no_speech_prob=True)[0]
+        self.scores = [round(float(x) * len(y), 2) for x, y in zip(r.scores, r.sequences_ids)]      # how likely each one is, for the exams
         self.sure = r.scores[0] * len(r.sequences_ids[0]) / (len(r.sequences_ids[0]) + 1)          # as faster_whisper counts it
         if r.no_speech_prob >= 0.6 and r.scores[0] < -1.0:
             return []

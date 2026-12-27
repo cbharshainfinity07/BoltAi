@@ -61,6 +61,7 @@ def vote(ag, pcm) -> dict:
 def opinions(ag, pcm, loud) -> dict:
     import two_minds as T
     out = {"vote": {}, "parakeet": [], "whisper": ag.whisper_alone(pcm), "sure": round(float(getattr(ag, "sure", 0)), 3)}
+    out["guesses"] = getattr(ag, "guesses", [])
     if ag.parakeet and len(T.speech_only(pcm)):
         e = ag.parakeet.listen(pcm)
         fast = [t for t, _ in ag.parakeet.write(e, 5) if t][:1]
