@@ -32,6 +32,7 @@ MADE_UP = -20.0, -3.0   # the same for a command Bolt knows, which is right far 
 # request itself is judged, with whichever of these fits the sound best in front of it.
 WAKE = ["Hey Bolt,", "Hey Bolt.", "Hey both,", "Habold", "Hable", "A bolt", "He bolts", "Hey bowl,"]
 HEY = re.compile(r"hey,? bolt\W+(?=\w)", re.I)
+JUST_WAKE = re.compile(r"\W*(?:hey|hi|he|a)?\W*bolt\W*", re.I)
 
 
 def key(word: str) -> str:
@@ -218,6 +219,10 @@ def understand(whisper, parakeet, pcm: np.ndarray, prompt: str, loud: bool = Tru
         return "", "Whisper heard no words"
     if not fast:
         return slow[0], "only Whisper heard words"
+    if JUST_WAKE.fullmatch(slow[0]):                              # it stopped after "Hey Bolt". Its second choice would be made up ("Hey Bolt, stop")
+        if starts_well(fast[0][0]) and parakeet.likely(e, [fast[0][0]])[0] >= DOUBT[0]:
+            return digits(fast[0][0]), "only Parakeet heard a request"
+        return slow[0], "only Hey Bolt"
     if is_command(slow[0]):
         if parakeet.likely(e, slow[:1])[0] < MADE_UP[0] and w.likely(slow[:1])[0] < MADE_UP[1]:
             return "", f"Whisper made up {slow[0]!r}, Parakeet heard {fast[0][0]!r}"
@@ -225,7 +230,7 @@ def understand(whisper, parakeet, pcm: np.ndarray, prompt: str, loud: bool = Tru
     cities = list(dict.fromkeys(cities + other_cities(slow[0])))
     if not cities and alike(slow[0], fast[0][0]):
         return digits(slow[0]), "both the same"
-    texts = [t for t in dict.fromkeys([slow[0], fast[0][0], *slow, *(t for t, _ in fast), *mix(slow[0], fast[0][0])]) if t]
+    texts = [t for t in dict.fromkeys([slow[0], fast[0][0], *slow, *(t for t, _ in fast), *mix(slow[0], fast[0][0])]) if t and not JUST_WAKE.fullmatch(t)]      # so few words that it won 4 of 1,800 times
     unique = {}
     for p, t in fair(parakeet, e, texts):
         unique.setdefault(same(t), (p, t))
