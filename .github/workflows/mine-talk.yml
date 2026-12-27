@@ -49,7 +49,7 @@ jobs:
           curl -fL --retry 4 -o talk.parquet "$url"
       - run: |
           case "$HEAD" in
-            release:*) read -r tag file <<< "${HEAD#release:}"; gh release download "$tag" -R "$GITHUB_REPOSITORY" -p "$file" -D ear; mv "ear/$file" ear/ear.onnx; HEAD=ear;;
+            release:*) bash tests/voice/try_ear.sh "$HEAD" ear; HEAD=ear;;
           esac
           python -I tests/voice/mine_talk.py talk.parquet "$HEAD" results "$(echo ${{ matrix.part }} | tr ./ --)"
         env:

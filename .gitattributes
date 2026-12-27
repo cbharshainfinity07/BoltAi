@@ -1,3 +1,4 @@
 * text=auto
 *.onnx binary
 docs/** linguist-documentation
+*.sh text eol=lf
