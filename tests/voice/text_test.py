@@ -59,11 +59,29 @@ TWO = [                                                         # Whisper's text
     (["Hey Bolt, what did I copy earlier?", "Hey Bolt,"], ["Hey Bolt, what did I coffee earlier?"], {"Hey Bolt,": -0.1, "Hey Bolt, what did I copy earlier?": -10.0, "Hey Bolt, what did I coffee earlier?": -14.0}, "Hey Bolt, what did I copy earlier?"),
 ]
 
+FAIR = [                                                        # what a real person said, what Bolt wrote; is that all right? (run_voice_tests.py, real_score)
+    ("what is the weather in beijing", "What's the weather in Beijing?", True),
+    ("what is elvis favorite ride", "What is Elvis' favourite ride?", True),
+    ("i want to listen to up beat music", "I want to listen to upbeat music.", True),
+    ("wake me at seven a m", "Wake me at 7:00 a.m.", True),
+    ("i can't hear it", "I cannot hear it.", True),
+    ("dont wake me", "Don't wake me.", True),
+    ("olly play it", "Bolt, play it.", True),
+    ("play it again", "Play Italian.", False),
+    ("turn on the light", "Turn off the light.", False),
+    ("i can hear it", "I can't hear it.", False),
+    ("whats on my list", "What was on my list?", False),
+    ("make it brighter", "Make its brighter.", False),
+    ("set it for seven", "Set it for eleven.", False),
+]
+
 if __name__ == "__main__":
     wrong = [(t, digits(t), want) for t, want in DIGITS.items() if digits(t) != want]
     wrong += [(t, got, want) for t, want in SLIPS.items() if (got := second_guess(None, None, t, cities=False)) != want]
     wrong += [(w, got, want) for w, p, sure, want in TWO if (got := two(w, p, sure)) != want]
+    from run_voice_tests import real_score
+    wrong += [(f"{said} / {heard}", got, want) for said, heard, want in FAIR if (got := real_score(said, heard) == 1) != want]
     for t, got, want in wrong:
         print(f"WRONG: {t!r} became {got!r}, not {want!r}")
-    print(f"{len(DIGITS) + len(SLIPS) + len(TWO) - len(wrong)} of {len(DIGITS) + len(SLIPS) + len(TWO)} right")
+    print(f"{len(DIGITS) + len(SLIPS) + len(TWO) + len(FAIR) - len(wrong)} of {len(DIGITS) + len(SLIPS) + len(TWO) + len(FAIR)} right")
     sys.exit(bool(wrong))

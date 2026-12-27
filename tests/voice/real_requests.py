@@ -71,7 +71,7 @@ def opinions(ag, pcm, loud) -> dict:
 
 def run(src: Path, out: Path, part: int, of: int, votes: bool = False):
     import re, soundfile
-    from run_voice_tests import heard_score
+    from run_voice_tests import real_score
     from bolt_agent import without_wake
     out.mkdir(parents=True, exist_ok=True)
     rows, res = json.loads((src / "real.json").read_text(encoding="utf-8")), []
@@ -79,9 +79,6 @@ def run(src: Path, out: Path, part: int, of: int, votes: bool = False):
     ag, t0 = hear.agent, time.time()
     load = lambda r: soundfile.read(src / r["f"], dtype="float32")[0]
     voiced = lambda a: a[np.abs(a) > .05 * np.abs(a).max()].std()
-    def clean(s):                                                               # the same words written another way: 7:00 a.m., okay
-        s = re.sub(r"\bolly\b", "bolt", s.lower().replace(":00", ""))
-        return re.sub(r"\bokay\b", "ok", re.sub(r"\b([ap])\.? ?m\b\.?", r"\1m", s))
     for i in range(part, len(rows), of):
         r, x = rows[i], load(rows[i])
         x = np.concatenate([np.zeros(int(.4 * H.SR), np.float32), x, np.zeros(int(.6 * H.SR), np.float32)])
@@ -102,7 +99,7 @@ def run(src: Path, out: Path, part: int, of: int, votes: bool = False):
             text = v.get("now", v["whisper"]) if votes else ag.transcribe(a)
             text = ag.known_command(a, text) if text else ""
             res.append({"i": i, "who": r["who"], "near": r["near"], "room": room, "say": r["say"], "heard": text, "ms": round((time.perf_counter() - t) * 1000),
-                        "score": heard_score(clean(r["say"]), clean(without_wake(text))) if text else 0.0} | v)
+                        "score": real_score(r["say"], without_wake(text)) if text else 0.0} | v)
     (out / f"real-{part}.json").write_text(json.dumps(res), encoding="utf-8")
     print(len(res), "in", round(time.time() - t0), "s")
     for room in ROOMS:

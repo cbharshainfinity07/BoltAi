@@ -93,9 +93,35 @@ def words(s: str) -> list[str]:
     return re.findall(r"[a-z']+", s.replace("-", " "))
 
 
-def heard_score(said: str, heard: str) -> float:
+SPELLED = {"favourite": "favorite", "favourites": "favorites", "colour": "color", "colours": "colors", "neighbour": "neighbor", "neighbours": "neighbors", "centre": "center",
+           "theatre": "theater", "programme": "program", "grey": "gray", "cancelled": "canceled", "organise": "organize", "okay": "ok", "alright": "all right"}
+
+
+def same_words(said: str, heard: str) -> tuple[list[str], list[str]]:
+    """Both as words, where writing the same thing another way counts as the same: what's = what is, co worker = coworker, favourite = favorite, 7:00 a.m. = 7 am.
+    For what real people said, which somebody else wrote down."""
+    def plain(s):
+        s = re.sub(r"\b([ap])\.? ?m\b\.?", r"\1m", re.sub(r"\bolly\b", "bolt", s.lower().replace("\u2019", "'").replace(":00", "")))
+        s = re.sub(r"\b(what|where|who|how|when|it|that|there|here|he|she)'s\b", r"\1 is", re.sub(r"\bwhats\b", "what is", s))
+        s = re.sub(r"\b(can|won|shan)'?t\b", lambda m: {"can": "can not", "won": "will not", "shan": "shall not"}[m[1]], s).replace("cannot", "can not")
+        s = re.sub(r"\b(do|did|does|is|are|was|were|could|should|would|have|has|had)n'?t\b", r"\1 not", re.sub(r"\bi'm\b", "i am", s))
+        s = re.sub(r"'(re|ve|ll)\b", lambda m: {"re": " are", "ve": " have", "ll": " will"}[m[1]], s)
+        return " ".join(SPELLED.get(w, w) for w in (w.replace("'", "") for w in words(s)) if w).split()
+    a, b = plain(said), plain(heard)
+    for x, y in ((a, b), (b, a)):                                # "up beat" in one of them, "upbeat" in the other
+        for i in range(len(x) - 2, -1, -1):
+            if x[i] + x[i + 1] in y and x[i] + x[i + 1] not in x:
+                x[i:i + 2] = [x[i] + x[i + 1]]
+    return a, b
+
+
+def real_score(said: str, heard: str) -> float:
+    return heard_score(said, heard, same_words)
+
+
+def heard_score(said: str, heard: str, as_words=lambda a, b: (words(a), words(b))) -> float:
     """1.0 = every word right (1 minus the word error rate)."""
-    a, b = words(said), words(heard)
+    a, b = as_words(said, heard)
     d = list(range(len(b) + 1))
     for i, x in enumerate(a, 1):
         prev, d[0] = d[0], i
