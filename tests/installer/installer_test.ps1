@@ -1,6 +1,6 @@
 # Installs BoltSetup.exe the way a friend would, uses Bolt, updates it, removes it. Made for GitHub's throwaway Windows PCs:
 # it stops Bolt and changes its settings, so don't run it on a PC where you use Bolt.
-param([Parameter(Mandatory)][string]$Setup, [string]$Out = 'installer-test', [switch]$Roomy)
+param([Parameter(Mandatory)][string]$Setup, [string]$Out = 'installer-test', [switch]$Roomy, [string]$Before)      # Before: an older BoltSetup.exe that is there first
 $ErrorActionPreference = 'Stop'
 if (-not $env:GITHUB_ACTIONS) { throw 'Only for GitHub''s test PCs.' }
 New-Item -ItemType Directory -Force $Out | Out-Null
@@ -18,10 +18,10 @@ function WaitLog($pattern, $secs, $after = 0) {
     while ((Get-Date) -lt $end) { $l = Log; if ($l.Length -gt $after -and ($m = [regex]::Match($l.Substring($after), $pattern)).Success) { return $m.Value.Trim() }; Start-Sleep 1 }
     return $null
 }
-function Install($name) {
+function Install($name, $file = $Setup) {
     $a = '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', "/LOG=$Out\$name.log"
     $a += if ($Roomy) { '/ROOMY=1' } else { '/ROOMY=0' }
-    $t = Get-Date; $p = Start-Process $Setup $a -PassThru; $null = $p.Handle; $p.WaitForExit()
+    $t = Get-Date; $p = Start-Process $file $a -PassThru; $null = $p.Handle; $p.WaitForExit()
     return @{ Code = $p.ExitCode; Secs = [int]((Get-Date) - $t).TotalSeconds }
 }
 function Picture($name) {
@@ -33,6 +33,16 @@ function Uninstaller { Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\Curren
 
 try {
     if (-not $Roomy) { $env:BOLT_TEST_MEMORY_GB = '4' }      # GitHub's PCs have 16 GB; act like a small laptop
+    if ($Before) {                                          # a friend who has the released Bolt, and has it open
+        $r = Install 'before' $Before
+        New-Item -ItemType Directory -Force $data | Out-Null
+        Set-Content "$data\settings.json" '{"DevVoiceTests": true}'
+        Start-Process "$app\Bolt.exe" '--welcome'
+        $old = WaitLog 'Voice: agent ready.*' 180
+        $was = "$((Get-Item "$app\Bolt.exe").VersionInfo.ProductVersion), $(Get-Content "$app\agent\models\whisper-small.en\bolt-speech.txt" -ErrorAction SilentlyContinue)"
+        $dll = (Get-FileHash "$app\Bolt.dll").Hash
+        Check 'The released Bolt was there and working' ($r.Code -eq 0 -and $null -ne $old) $was
+    }
     # what a friend sees: the first two pages; nothing is installed yet
     $p = Start-Process $Setup "/ROOMY=$([int][bool]$Roomy)" -PassThru; Start-Sleep 12
     $keys = New-Object -ComObject WScript.Shell
@@ -44,14 +54,18 @@ try {
     Check 'Bolt, its Python and the start menu entry are there' ((Test-Path "$app\Bolt.exe") -and (Test-Path $py) -and (Test-Path "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\Bolt.lnk"))
     Check 'Does not start with Windows unless asked' (-not (Test-Path "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\Startup\Bolt.lnk"))
     Check 'Shows up in Installed apps' ($null -ne (Uninstaller)) ('{0:n0} MB on disk' -f ((Get-ChildItem $app -Recurse -File -Force | Measure-Object Length -Sum).Sum / 1MB))
+    $speech = "$(Get-Content "$app\agent\models\whisper-small.en\bolt-speech.txt" -ErrorAction SilentlyContinue)".Trim()
+    $wanted = [regex]::Match((Get-Content "$repo\agent\setup_models.py" -Raw), '(?m)^SPEECH = "(.+?)"').Groups[1].Value
+    Check 'Has the newest speech model' ($speech -and $speech -eq $wanted) $speech
+    if ($Before) { Check 'Is the new Bolt now' ((Get-FileHash "$app\Bolt.dll").Hash -ne $dll) "$((Get-Item "$app\Bolt.exe").VersionInfo.ProductVersion), before: $was" }
     $big = Test-Path "$app\agent\models\parakeet\encoder-model.int8.onnx"
     Check $(if ($Roomy) { 'Fetched the better speech model' } else { 'Left the big speech model out' }) ($big -eq [bool]$Roomy)
 
     New-Item -ItemType Directory -Force $data | Out-Null
     Set-Content "$data\settings.json" '{"DevVoiceTests": true}'
-    $t = Get-Date
+    $t = Get-Date; $at = (Log).Length
     Start-Process "$app\Bolt.exe" '--welcome'
-    $ready = WaitLog 'Voice: agent ready.*' 180
+    $ready = WaitLog 'Voice: agent ready.*' 180 $at
     Check 'Bolt opens and its voice starts' ($null -ne $ready) "$([int]((Get-Date) - $t).TotalSeconds) s, $ready"
     Check 'It listens for "Hey Bolt"' ("$ready" -match 'wake word true')
     Start-Sleep 12
@@ -84,7 +98,7 @@ try {
 finally {
     Copy-Item "$data\logs" "$Out\logs" -Recurse -Force -ErrorAction SilentlyContinue
     $bad = @($rows | Where-Object { -not $_.OK }).Count
-    $md = "## Bolt's installer$(if ($Roomy) { ', PC with plenty of memory' })", '', "**$($rows.Count - $bad) of $($rows.Count) checks passed**", '', '| | Check | |', '|---|---|---|'
+    $md = "## Bolt's installer$(if ($Roomy) { ', PC with plenty of memory' })$(if ($Before) { ', updated from the released Bolt' })", '', "**$($rows.Count - $bad) of $($rows.Count) checks passed**", '', '| | Check | |', '|---|---|---|'
     $md += $rows | ForEach-Object { "| $(if ($_.OK) { '✅' } else { '❌' }) | $($_.What) | $($_.Note.Replace('|', '/')) |" }
     $md -join "`n" | Tee-Object "$Out\results.md" | Add-Content $env:GITHUB_STEP_SUMMARY
 }
