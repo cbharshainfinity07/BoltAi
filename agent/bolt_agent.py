@@ -510,7 +510,7 @@ class Agent:
         return " ".join(parts).strip()
 
     def known_command(self, pcm: np.ndarray, text: str) -> str:
-        """The known command that was more likely said, if the text is a near miss of one ("But I miss it" for "What time is it")."""
+        """The text without speech to text's usual slips ("But I miss it" for "What time is it"), and with the right city."""
         try:
             from second_guess import second_guess
             better = second_guess(self.whisper, pcm, text, cities=self.parakeet is None)      # with two models, understand() did the cities

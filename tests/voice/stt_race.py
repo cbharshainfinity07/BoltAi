@@ -29,6 +29,17 @@ OTHER = ["did I miss it", "what line is this", "who is it", "say it again please
          "is my friend online", "call it a day", "that was a good one", "what did they say about it", "who won the match in mudhol"]
 
 
+def similar(text, phrases, most=8, least=0.45):
+    """Known commands whose letters look a bit like the text; none if it is a known command, or long."""
+    import difflib
+    from second_guess import _letters
+    t = _letters(text)
+    if not t or len(text.split()) > 7 or any(_letters(p) == t for p in phrases):
+        return []
+    near = sorted(((difflib.SequenceMatcher(None, t, _letters(p)).ratio(), p) for p in phrases), reverse=True)
+    return [p for r, p in near[:most] if r >= least]
+
+
 def opinions(ag, pcm):
     """Everything two_minds.understand weighs, and known commands and cities that look like either text."""
     import second_guess as G, two_minds as M
@@ -45,7 +56,7 @@ def opinions(ag, pcm):
     texts, kind = [t for t in dict.fromkeys([slow[0], fast[0][0], *slow, *(t for t, _ in fast), *M.mix(slow[0], fast[0][0])]) if t], {}
     for t in (slow[0], fast[0][0]):
         t = without_wake(t).strip(" .?!,")
-        extra = [(c, "city") for c in G.with_places(t)] + [(c, "known") for c in G.similar(t, G.known(), strict=False)]
+        extra = [(c, "city") for c in G.with_places(t)] + [(c, "known") for c in similar(t, G.known())]
         for c, k in extra:
             kind.setdefault("Hey Bolt, " + c, k)
     texts = [t for p, t in M.fair(ag.parakeet, e, texts)[:8]] + [slow[0]] + list(kind)

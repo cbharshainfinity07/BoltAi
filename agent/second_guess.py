@@ -1,10 +1,11 @@
-"""A second look at a short request that speech to text wrote as something odd.
+"""A second look at what speech to text wrote: small slips it always makes the same way, and names of cities.
 
-"What time is it" came back as "But I miss it" or "Then I miss it" for about a third of the voices in the hard voice test. This
-takes the commands Bolt knows (command_match.py) that look a little like what was written, and asks the same speech model how
-likely each of them is in that sound. A real one scores about -3 to -7 (log probability), a wrong one -12 or worse; what was
-written has to be nearly beaten too. It takes about as long as writing the text, so it runs only when the text doesn't start the
-way requests do ("open", "what", "set"...) and a known command looks similar.
+For a city ("What's the weather in Hyder about?") the same speech model is asked how likely each similar name is in that sound.
+
+It did the same for every short request that didn't start the way requests do, with the commands Bolt knows. That was for an untaught
+Whisper, which wrote "But I miss it" for "What time is it". With Bolt's own model it could have helped 2 of 1,600 computer voices and no
+real person at all (2,307 tries, two versions of the model), and it turned "How is the weather?" into "what's the date". So it's gone
+(2026-12-27).
 """
 import difflib, re
 from pathlib import Path
@@ -13,11 +14,10 @@ import numpy as np
 
 import hearing
 
-LIKELY = -9.0        # a known command must be at least this likely in the sound
-LIKELY_CITY = -12.0  # a city's sentence is longer
-CLOSE = 8.0          # and at most this much less likely than what was written: Bolt hears commands far more often than odd remarks
-ONE_WORD, SPLIT = 0.45, 1.05   # the same for a city, for each letter of its name. "Hyder about" is no place, so a name in pieces gets
-                               # more room than a single word, which may be a small town: Athani sounds a lot like Athens
+LIKELY_CITY = -12.0  # a sentence with a city must be at least this likely in the sound
+ONE_WORD, SPLIT = 0.45, 1.05   # and at most this much less likely than what was written, for each letter of the city's name. "Hyder about"
+                               # is no place, so a name in pieces gets more room than a single word, which may be a small town: Athani
+                               # sounds a lot like Athens
 PIECES = 0.78        # how alike a name in pieces and a city must be; 0.7 if one piece is a small word, which real names don't have
 SMALL = re.compile(r"\b(about|a|an|or|by|my|her|his|and|to|at|i|you|we|it|is|what|bad|bud|but|are|our)\b", re.I)
 USUAL = set("""open close play pause stop start set turn make create put move rename copy delete remove send search find show tell remind
@@ -46,15 +46,6 @@ def _sound(s: str) -> str:
 def known() -> list[str]:
     from command_match import CATALOG
     return sorted({p for main, others in CATALOG.items() for p in (main, *others)})
-
-
-def similar(text: str, phrases, most=8, least=0.45, strict=True) -> list[str]:
-    """Known commands whose letters look a bit like the text; none if it is a known command, or long."""
-    t = _letters(text)
-    if not t or len(text.split()) > 7 or strict and text.lower().split()[0].strip(".,!?") in USUAL or any(_letters(p) == t for p in phrases):
-        return []
-    near = sorted(((difflib.SequenceMatcher(None, t, _letters(p)).ratio(), p) for p in phrases), reverse=True)
-    return [p for r, p in near[:most] if r >= least]
 
 
 def opinions(whisper, e: np.ndarray, start: list[int], ids: list[list[int]], frames: int) -> list[float]:
@@ -158,7 +149,7 @@ def spelled_like(text: str, least: float) -> str:
 
 
 def second_guess(whisper, pcm: np.ndarray, text: str, cities=True) -> str:
-    """The text, or the known command (or city) that was more likely said."""
+    """The text, without the usual slips and with the city that was more likely said."""
     for wrong, right in SMALL_SLIPS:
         text = wrong.sub(right, text)
     text = HYDERABAD.sub(" in Hyderabad", text)
@@ -166,13 +157,11 @@ def second_guess(whisper, pcm: np.ndarray, text: str, cities=True) -> str:
         return "what time is it"
     if m := NOT_CLOSE.fullmatch(text.strip(" .?!,")):
         return f"close {m[1]} {m[2]}".lower()
-    said, least = text.strip(" .?!,"), LIKELY_CITY
+    said = text.strip(" .?!,")
     if not (near := with_places(said) if cities else {}):
-        near, least = dict.fromkeys(similar(said, known()), CLOSE), LIKELY
-    if not near:
         return text
     mine, *others = likelihoods(whisper, pcm, [said, *near])
     score, best = max(zip(others, near))
-    if score >= least and score >= mine - near[best]:
+    if score >= LIKELY_CITY and score >= mine - near[best]:
         return best
-    return spelled_like(text, 0.85) if cities else text
+    return spelled_like(text, 0.85)
