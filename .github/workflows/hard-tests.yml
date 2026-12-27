@@ -72,7 +72,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        condition: [normal, soft-l, fast, slow, quiet, child, far, noise, people, music, badmic, worst]
+        condition: [normal, soft-l, fast, slow, quiet, child, far, noise, people, music, badmic, worst, pause, pausetalk]
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7

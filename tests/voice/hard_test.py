@@ -43,6 +43,8 @@ CONDITIONS = {
     "music":   ("Loud music (5 dB)", 1.0, 0.25, {"noise": "music", "snr": 5}),
     "badmic":  ("Cheap, distorting microphone", 1.0, 0.25, {"badmic": True}),
     "worst":   ("Across the room, with people talking", 1.0, 0.08, {"echo": True, "noise": "people", "snr": 8}),
+    "pause":   ("A moment between \"Hey Bolt\" and the request", 1.0, 0.25, {"wait": (0.8, 3.0)}),      # new on 2026-12-27, not among the 1,800
+    "pausetalk": ("The same with other people talking (5 dB)", 1.0, 0.25, {"wait": (0.8, 3.0), "noise": "people", "snr": 5}),
 }
 SAY = ["what time is it", "open my downloads folder", "set the brightness to forty five percent", "close the calculator", "turn off bluetooth",
        "play some relaxing music on youtube", "make a folder called college notes in documents", "don't shut down the laptop yet",
@@ -141,7 +143,7 @@ def make(voices, cond, text, speaker, seed):
         speech = voices.say(f"Hey Bolt {text}.", speaker, speed)             # truly one breath
     else:
         pitch = x.get("pitch", 1.0)
-        speech = np.concatenate([voices.say(wake, speaker, speed, pitch), np.zeros(int(g.uniform(0.15, 0.6) * SR)), voices.say(text + ".", speaker, speed, pitch)])
+        speech = np.concatenate([voices.say(wake, speaker, speed, pitch), np.zeros(int(g.uniform(*x.get("wait", (0.15, 0.6))) * SR)), voices.say(text + ".", speaker, speed, pitch)])
     return place(np.concatenate([np.zeros(int(1.5 * SR)), speech, np.zeros(int(2.5 * SR))]), cond, g, voices)
 
 

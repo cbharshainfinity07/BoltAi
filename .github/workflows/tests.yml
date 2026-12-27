@@ -105,6 +105,7 @@ jobs:
           fail-on-cache-miss: true
       - run: pip install -r agent/requirements.txt
       - run: python -I tests/voice/text_test.py                # numbers, dates and usual slips, after speech to text
+      - run: python -I tests/voice/listen_test.py              # when Bolt stops listening
       - run: python -I tests/voice/phone_voice_test.py phone-results
       - if: always()
         uses: actions/upload-artifact@v7

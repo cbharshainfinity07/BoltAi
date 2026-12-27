@@ -25,6 +25,7 @@ FAST, WORD, OWN = 0.5, 1.5, 1.0
 # in loud rooms got 526 wrong answers instead of 709, and 283 right ones instead of 289. Parakeet's doubt alone isn't enough: it loses a
 # fast or quiet "close the calculator" (25 of 1,350 in calm rooms, 2026-12-23)
 DOUBT = -10.0, -3.0
+CALM_DOUBT = -20.0, -3.0      # in a calm room -10 kept 1 of 878 real people from a wrong answer, and lost "rename the report file to final report" three times (2026-12-27)
 MADE_UP = -20.0, -3.0   # the same for a command Bolt knows, which is right far more often (not measured with -10)
 
 
@@ -32,7 +33,7 @@ MADE_UP = -20.0, -3.0   # the same for a command Bolt knows, which is right far 
 # request itself is judged, with whichever of these fits the sound best in front of it.
 WAKE = ["Hey Bolt,", "Hey Bolt.", "Hey both,", "Habold", "Hable", "A bolt", "He bolts", "Hey bowl,"]
 HEY = re.compile(r"hey,? bolt\W+(?=\w)", re.I)
-JUST_WAKE = re.compile(r"\W*(?:hey|hi|he|a)?\W*bolt\W*", re.I)
+JUST_WAKE = re.compile(r"\W*(?:hey|hi|he|a)?\W*bolts?\W*", re.I)
 
 
 def key(word: str) -> str:
@@ -188,7 +189,7 @@ def choose(asked: list, heard: list, named: int, wrote: str, loud: bool = True, 
     """The best of the versions, or None if neither model is sure of it. asked: (Parakeet's log chance, text), heard: Whisper's; the last
     `named` of them name a real city; wrote: Whisper's own first choice; loud: the room."""
     fast, word, own = weights or (FAST, WORD, OWN)
-    low = doubt or DOUBT
+    low = doubt or (DOUBT if loud else CALM_DOUBT)
     both = [(fast * p + q + word * len(t.split()) + STARTS * starts_well(t) + own * (t == wrote), t) for (p, t), q in zip(asked, heard)]
     sure = {t: p >= low[0] or q >= low[1] for (p, t), q in zip(asked, heard)}
     n = len(both) - named
