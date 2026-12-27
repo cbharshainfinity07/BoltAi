@@ -16,8 +16,9 @@ SIZE = SECONDS * RATE
 class Ear:
     # Two ears that learned differently make different mistakes: the first (hey_bolt_ear2.onnx) learned from real people and hears through crowds,
     # the second (hey_bolt_ear.onnx) learned from computer voices on top of what Whisper hears. Together they are far better than either
-    # (docs/DEVLOG.md, 2026-12-26). The second is only asked when the first finds it possible: 3% of ordinary talk.
-    WORTH, POSSIBLE = 1.5, -3.0                                      # the first one's word against the second's; below this, no second opinion
+    # (docs/DEVLOG.md, 2026-12-26). The second is only asked when the first finds it possible: 10% of ordinary talk. (From -3 on it would be
+    # 4%, but then the first one alone turned down calls in a quiet room that the second was sure of.)
+    WORTH, POSSIBLE = 1.5, -4.0                                      # the first one's word against the second's; below this, no second opinion
     MOVE, SHRINK = 2.4, 1.6                                          # the sum on the scale of one ear
 
     def __init__(self, whisper, head: Path, first: Path | None = None):
