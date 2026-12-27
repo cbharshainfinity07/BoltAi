@@ -17,13 +17,15 @@ STARTS = 6.0       # added for a version that starts the way requests do
 CITY, CLEAR = 20.0, 8.0   # added for a real city ("Koeya Mator" -> Coimbatore), if it beats every other city by the second number
 WORSE = 8.0        # this much less likely than the best one for Parakeet
 # How the two are weighed: Parakeet's word against Whisper's; per word, or short versions would win; Whisper's own first choice. Chosen on
-# 2026-12-27 on 947 requests they wrote differently, in voices that weren't taught: 599 right, 256 wrong, 92 times "I didn't catch that".
-# (Weights chosen on 240 requests the day before, 0.2, 1, 3, looked good there and gave nothing in the hard test: 20 better, 22 worse of 1,800)
-FAST, WORD, OWN = 0.5, 1.0, 3.0
+# 2026-12-27 on 878 recordings of nine real people, each in three rooms, together with 1,600 requests in computer voices. Before that only
+# computer voices were used (0.5, 1, 3), and real people had fewer words heard right with it than with 0.75, 0.5, 1 from the week before
+FAST, WORD, OWN = 0.5, 1.5, 1.0
 # In loud noise Whisper makes up a request it knows ("pause the video") and Parakeet heard nothing of the kind. If both doubt it (Parakeet
-# below the first, Whisper below the second), Bolt says that it didn't catch it: that stops 280 of 768 wrong answers and 13 of 1,426 right
-# ones. Parakeet's doubt alone isn't enough: it loses a fast or quiet "close the calculator" (25 of 1,350 in calm rooms, 2026-12-23)
-DOUBT = -20.0, -3.0
+# below the first, Whisper below the second), Bolt says that it didn't catch it. With -10 instead of -20, and the weights above, real people
+# in loud rooms got 526 wrong answers instead of 709, and 283 right ones instead of 289. Parakeet's doubt alone isn't enough: it loses a
+# fast or quiet "close the calculator" (25 of 1,350 in calm rooms, 2026-12-23)
+DOUBT = -10.0, -3.0
+MADE_UP = -20.0, -3.0   # the same for a command Bolt knows, which is right far more often (not measured with -10)
 
 
 # How Parakeet writes "Hey Bolt". In fast speech it takes it for a name and goes on with a story: "Habold paused the music". So the
@@ -217,7 +219,7 @@ def understand(whisper, parakeet, pcm: np.ndarray, prompt: str, loud: bool = Tru
     if not fast:
         return slow[0], "only Whisper heard words"
     if is_command(slow[0]):
-        if parakeet.likely(e, slow[:1])[0] < DOUBT[0] and w.likely(slow[:1])[0] < DOUBT[1]:
+        if parakeet.likely(e, slow[:1])[0] < MADE_UP[0] and w.likely(slow[:1])[0] < MADE_UP[1]:
             return "", f"Whisper made up {slow[0]!r}, Parakeet heard {fast[0][0]!r}"
         return digits(slow[0]), "Whisper wrote a command Bolt knows"          # right 129 of 147 times, and Parakeet's "He bought up a main box" used to win against "Open my inbox"
     cities = list(dict.fromkeys(cities + other_cities(slow[0])))
