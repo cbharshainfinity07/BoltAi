@@ -1268,3 +1268,22 @@ On computer voices the new ear won easily. On the owner it was no better at all.
 - When both write the same, or Parakeet is sure, Bolt is right as often as Whisper alone, and faster. The losses were all in the 947 requests they wrote differently: 550 right with the choice, 619 with the taught Whisper alone.
 - **Most of that was a bug.** The rule for city names knew only "today", "tomorrow" and six more. "What's the weather in Mysore this evening" lost its evening, and "will it rain in Pune on Sunday" became Ponda, because "Pune on Sunday" was compared with the cities. `second_guess.WHEN` now knows days, times of day, clock times and "in 3 hours".
 - With that and the weights 0.5, 1 and 3: 599 right, 256 wrong and 92 times "I didn't catch that", replayed on the same requests. In a calm room Bolt now takes the best version that one of the models is sure of, instead of saying nothing.
+
+## Real strangers wake Bolt: 40% became 90% (2026-12-27)
+
+The exam with 500 real people showed how weak today's hearing was with anybody it hadn't met: 40% of their calls woke Bolt. Three things changed together:
+
+- **A new always-on listener** (`hey_bolt.onnx`, the same 388 KB). It learned from real people too. At its limit it lets through every one of the strangers' calls; the one before stopped 13% in a normal room and 24% through a bad microphone, before any ear could look.
+- **The second ear pair** from the day before (`hey_bolt_ear2.onnx`, 26 MB). A second ear with 2,000 more real voices, and the average of the two, were tried and were no better (70.9% and 70.8% in the same exam, 9.7 h of meetings without a false wake each).
+- **Looser limits.** The pair is so rarely sure of anything else that YES went from 2.5 to 1, ASK from 0 to -1, and calm rooms from -10 to -14. The nearest ordinary talk came to waking Bolt in a calm room was -17.2, in a loud one -13.2.
+
+| "Hey Bolt" | Before | Now |
+|---|---|---|
+| 2,000 calls by real strangers, eight rooms | 39.9% | **90.3%** |
+| 2,000 calls in borrowed voices | 81.8% | **99.6%** |
+| 1,800 calls in computer voices | 94.4% | **100%** |
+| the owner's 160 test calls | 95 | **114** |
+
+The limits were chosen on these same exams, so the numbers can be a little too good. The strangers' calls are two words cut out of different sentences, which makes them harder than real ones.
+
+Waiting costs a little more than before: 0.14 of a processor core while people talk nearby (0.11 before) and 0.06 in a quiet room (0.04), on an i5-13450HX.

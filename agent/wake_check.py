@@ -14,21 +14,18 @@ SOUNDS = [" Hey Bolt", " Hey, Bolt", " Hey Bort", " Hey Burt", " Hey board", " A
 class Waker:
     """Decides, 12.5 times a second, whether "Hey Bolt" was just said. The hard voice test runs this same code.
 
-    1. The first listener, a tiny model, listens all the time. It is there to miss nothing, so it's often wrong (4 to 9% of
-       ordinary talk); from NOTICE on the second ear has a look (11 ms).
+    1. The first listener, a tiny model, listens all the time. It is there to miss nothing, so it's often wrong (a tenth of
+       ordinary talk, a quarter of a loud meeting); from NOTICE on the second ear has a look (22 ms; 11 more when it finds "Hey Bolt" possible).
     2. The second ear (ear.py) decides: at least YES = "sure"; between ASK and YES = "maybe"; less = nothing happens.
     3. A "maybe" goes to the strict check. The surer the ear, the less the check has to find (`passes`)."""
 
-    NOTICE = 0.2
-    # Chosen for the ear that also learned from real meetings (2026-12-24). In 18.7 h of other meetings 3 false wakes (before: 9, with the
-    # old ear at 3.5 and -11), in 22.7 h of reading aloud 0, and 24 more of 300 calls caught among people talking
-    YES, ASK, TOGETHER = 2.5, 0.0, -13.0
-    # In a quiet room the check has to find more. On the owner's laptop -13 woke Bolt 7 times in 3 hours (2026-12-24); of 1,800 calls in the hard
-    # test, -10 loses none in calm rooms, but 45 in loud ones
-    TOGETHER_QUIET, QUIET_ROOM = -10.0, 0.003
-    # A normal room, with some sound in it: two more there the same afternoon, at -12.5 and -12.9. Of the 1,800 calls -11 loses 19, all from
-    # across the room with other people talking; in really loud places it stays at -13
-    TOGETHER_NORMAL, NORMAL_ROOM = -11.0, 0.012
+    NOTICE = 0.25
+    # Chosen on 2026-12-27 for the two ears together: 0 false wakes in 9.7 h of meetings and 0 in 11.5 h of reading aloud. Of 2,000 calls of
+    # real strangers 90% wake Bolt (the ear before, at 2.5, 0 and -13: 40%), of the 1,800 computer voices all, of the owner's 160 115 (95)
+    YES, ASK, TOGETHER = 1.0, -1.0, -13.0
+    # In a calm room the check may find a little less: the nearest anything came there was -17.2, in a loud room -13.2. (With the ear before it
+    # was the other way round: it woke Bolt 7 times in 3 hours in a quiet room at -13, so the limit there was -10)
+    TOGETHER_CALM, CALM_ROOM = -14.0, 0.012
     SLOPE = 1.0                            # what the ear's word is worth next to the strict check's
     LOOK, SETTLE = 9, 2                    # frames to keep looking after a reaction; frames without a better score before deciding
 
@@ -84,8 +81,7 @@ class Waker:
 
     @classmethod
     def passes(cls, ear: float, check: float, room: float = 1.0) -> bool:
-        together = cls.TOGETHER_QUIET if room < cls.QUIET_ROOM else cls.TOGETHER_NORMAL if room < cls.NORMAL_ROOM else cls.TOGETHER
-        return ear >= cls.YES or check + cls.SLOPE * ear >= together
+        return ear >= cls.YES or check + cls.SLOPE * ear >= (cls.TOGETHER_CALM if room < cls.CALM_ROOM else cls.TOGETHER)
 
 
 def room_level(x: np.ndarray) -> float:

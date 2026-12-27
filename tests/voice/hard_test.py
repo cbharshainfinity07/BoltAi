@@ -66,7 +66,7 @@ class Listener:
         self.checker = WakeCheck.load(AGENT / "models", threads)
         if m := os.environ.get("MARKS"):                                     # other limits, to choose them for a new ear: "YES ASK TOGETHER NOTICE [SLOPE]"
             Waker.YES, Waker.ASK, Waker.TOGETHER, Waker.NOTICE, Waker.SLOPE = [*map(float, m.split()), Waker.SLOPE][:5]
-            Waker.TOGETHER_NORMAL, Waker.TOGETHER_QUIET = Waker.TOGETHER + 2, Waker.TOGETHER + 3
+            Waker.TOGETHER_CALM = Waker.TOGETHER - 1
         self.waker = Waker(ear.load(self.checker.w, AGENT / "models"), every=int(os.environ.get("EVERY", "1")))
 
     def feed(self, top, get):
