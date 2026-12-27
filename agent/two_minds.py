@@ -50,6 +50,20 @@ TEENS = "ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen 
 TENS = "twenty thirty forty fifty sixty seventy eighty ninety".split()
 NUMBER = re.compile(rf"\b(?:({'|'.join(SMALL + TEENS[:3])}) )?(?:({'|'.join(TENS)})(?:[ -]({'|'.join(SMALL)}))?|({'|'.join(TEENS)}))\b(?!,? (?:hundred|thousand|million|{'|'.join(SMALL)}))", re.I)
 
+NTH = "first second third fourth fifth sixth seventh eighth ninth".split()
+DATE = re.compile(rf"\b({'|'.join(TENS)})[ -]({'|'.join(NTH)})\b", re.I)
+MONTH = "(?:january|february|march|april|may|june|july|august|september|october|november|december)"
+
+
+def _nth(m) -> str:
+    """ "the twenty second of March" -> 22nd; "a twenty second timer" lasts 20 seconds."""
+    tens, unit = 20 + 10 * TENS.index(m[1].lower()), NTH.index(m[2].lower()) + 1
+    before, after = m.string[: m.start()], m.string[m.end():]
+    if unit == 2 and (re.match(r"[ -](?:timer|alarm|countdown|break|delay|clip|video|pause|rest)", after, re.I) or not (
+            re.match(rf"\W+(?:of|{MONTH})\b", after, re.I) or re.search(rf"\b(?:the|on|by|until|till|before|{MONTH})\W+$", before, re.I))):
+        return m[0]
+    return f"{tens + unit}{ {1: 'st', 2: 'nd', 3: 'rd'}.get(unit, 'th') }"
+
 
 def digits(text: str) -> str:
     """ "Set a timer for fifteen minutes" -> 15, "six forty five" -> 6:45: Parakeet likes words, Bolt's commands like digits."""
@@ -57,7 +71,7 @@ def digits(text: str) -> str:
         hour, tens, unit, teen = (x and x.lower() for x in m.groups())
         n = 10 + TEENS.index(teen) if teen else 20 + 10 * TENS.index(tens) + (SMALL.index(unit) + 1 if unit else 0)
         return str(n) if not hour else f"{(SMALL + TEENS).index(hour) + 1}:{n}" if n < 60 else m[0]
-    return re.sub(r"\bto morrow\b", "tomorrow", re.sub(r"\bper cent\b", "percent", NUMBER.sub(one, text)))
+    return re.sub(r"\bto morrow\b", "tomorrow", re.sub(r"\bper cent\b", "percent", NUMBER.sub(one, DATE.sub(_nth, text))))
 
 
 def mix(a: str, b: str) -> list[str]:
