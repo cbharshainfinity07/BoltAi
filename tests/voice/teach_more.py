@@ -39,6 +39,8 @@ def written(words: str) -> str:
 def slurp_file(name):
     """From SLURP's word lists. GitHub's server says "too many" now and then, with twenty of these at once."""
     import time
+    if (here := Path("slurp-words/dataset/slurp") / name).exists():              # the workflow took the whole word list along (git clone)
+        return here.read_text(encoding="utf-8")
     for go in range(8):
         try:
             with urllib.request.urlopen(f"https://raw.githubusercontent.com/pswietojanski/slurp/master/dataset/slurp/{name}", timeout=120) as f:

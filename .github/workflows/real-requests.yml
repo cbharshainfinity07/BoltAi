@@ -71,7 +71,10 @@ jobs:
       - if: steps.cache.outputs.cache-hit != 'true'
         run: pip install -r agent/requirements.txt soundfile
       - if: steps.cache.outputs.cache-hit != 'true'
-        run: python -I tests/voice/real_requests.py get real 480
+        shell: bash
+        run: |
+          for i in 1 2 3 4 5; do git clone --depth=1 https://github.com/pswietojanski/slurp slurp-words && break; rm -rf slurp-words; sleep 30; done
+          python -I tests/voice/real_requests.py get real 480
 
   requests:
     name: Part ${{ matrix.part }}
