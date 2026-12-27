@@ -36,7 +36,7 @@ jobs:
           JOB: ${{ matrix.job }}
           COUNT: ${{ inputs.count }}
         run: |
-          read -r kind a b <<< "$JOB"
+          read -r kind a b c d <<< "$JOB"
           HF=https://huggingface.co
           case "$kind" in
             say)
@@ -51,7 +51,7 @@ jobs:
                   python -c "from huggingface_hub import snapshot_download as d; import shutil,glob; p=d('onnx-community/Kokoro-82M-v1.0-ONNX', allow_patterns='voices/*.bin'); [shutil.copy(f,'training/kokoro') for f in glob.glob(p+'/voices/*.bin')]";;
               esac
               python -I tests/voice/teach_more.py say "$a" "$b" results "$COUNT";;
-            slurp) python -I tests/voice/teach_more.py slurp "$a" "$b" results;;
+            slurp) python -I tests/voice/teach_more.py slurp "$a" "$b" results $c $d;;
             timers) python -I tests/voice/teach_more.py timers results;;
             read)
               curl -fL --retry 4 -o talk.parquet "$HF/datasets/openslr/librispeech_asr/resolve/main/all/train.$a.parquet"

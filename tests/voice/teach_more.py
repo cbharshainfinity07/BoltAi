@@ -1,7 +1,7 @@
 r"""More speech to teach Bolt with, on GitHub's free PCs (.github/workflows/teach-more.yml). Second round, 2026-12-26.
 
     python -I tests/voice/teach_more.py say <voice> <part> <out> <how many>     computer voices: libritts, vctk or kokoro
-    python -I tests/voice/teach_more.py slurp <part> <of> <out>                 real people giving commands near and far from a microphone
+    python -I tests/voice/teach_more.py slurp <part> <of> <out> [skip most]                 real people giving commands near and far from a microphone
     python -I tests/voice/teach_more.py timers <out>                            real people: timers, alarms, sums, units
     python -I tests/voice/teach_more.py read <LibriSpeech .parquet> <out> <name>
 
@@ -198,8 +198,9 @@ def at_16k(a, sr):
     return a if sr == SR else resample_poly(a, SR, sr)
 
 
-def slurp(part, of, out, most=3600):
-    """Recordings that SLURP's own checks call correct. The near and the far microphone of one sentence go to the same part."""
+def slurp(part, of, out, skip=0, most=3600):
+    """Recordings that SLURP's own checks call correct. The near and the far microphone of one sentence go to the same part. skip: that many
+    were taken by a run before this one."""
     who = {f: m.get("usrid", "?") for x in json.loads(slurp_file("metadata.json")).values() for f, m in x["recordings"].items()}
     want = {}
     for x in slurp_lines():
@@ -208,7 +209,7 @@ def slurp(part, of, out, most=3600):
             if m.get("status") == "correct" and hash_(f.replace("-headset", "")) % of == part:
                 want[f] = (x["sentence"], who.get(f, "?"))
     print(len(want), "recordings wanted, of", len({w for _, w in want.values()}), "people", flush=True)
-    write, rows, sure = Writer(), [], 0
+    write, rows, sure, seen = Writer(), [], 0, 0
     with urllib.request.urlopen("https://zenodo.org/records/4274930/files/slurp_real.tar.gz?download=1", timeout=300) as web, tarfile.open(fileobj=web, mode="r|gz") as t:
         for m in t:
             f = m.name.rsplit("/", 1)[-1]
@@ -218,15 +219,18 @@ def slurp(part, of, out, most=3600):
             a = at_16k(a, sr)
             if not .5 < len(a) / SR < 14 or np.abs(a).max() < .003:
                 continue
+            seen += 1
+            if seen <= skip:
+                continue
             text, ok = write(a, want[f][0])
             sure += ok
-            name = f"slurp-{part}-{len(rows):05d}.flac"
+            name = f"slurp-{part}-{seen - 1:05d}.flac"
             soundfile.write(out / name, np.clip(a / np.abs(a).max() * .7, -1, 1), SR)
             rows.append({"f": name, "text": text, "said": want[f][0], "who": f"slurp{want[f][1]}", "s": len(a) / SR, "near": "headset" in f, "sure": ok})
             if len(rows) >= most:
                 break
     print("Whisper agreed with", sure, "of", len(rows))
-    keep(out, f"slurp-{part}", rows)
+    keep(out, f"slurp-{part}-{skip}" if skip else f"slurp-{part}", rows)
 
 
 def hash_(s):
@@ -308,6 +312,6 @@ if __name__ == "__main__":
     out = Path(a[{"say": 2, "slurp": 2, "timers": 0, "read": 1}[kind]])
     out.mkdir(parents=True, exist_ok=True)
     if kind == "say": say(a[0], int(a[1]), out, int(a[3]))
-    elif kind == "slurp": slurp(int(a[0]), int(a[1]), out)
+    elif kind == "slurp": slurp(int(a[0]), int(a[1]), out, *map(int, a[3:]))
     elif kind == "timers": timers(out)
     else: read(a[0], out, a[2])
