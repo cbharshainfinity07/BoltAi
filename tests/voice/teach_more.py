@@ -11,7 +11,7 @@ CC BY-NC 4.0). The hard voice test's 150 voices, its sentences and its backgroun
 How it is written: real recordings are written down by the ordinary Whisper small.en. Where that agrees with what was said, its way of
 writing is taken (capitals, "7:30", "%"), so that the taught model keeps writing the way Bolt expects; otherwise the words are used as given.
 """
-import io, json, random, re, sys, tarfile, urllib.request, zipfile
+import http.client, io, json, random, re, sys, tarfile, time, urllib.request, zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -198,6 +198,36 @@ def at_16k(a, sr):
     return a if sr == SR else resample_poly(a, SR, sr)
 
 
+class Web:
+    """A big file from the web, read from start to end. When the connection breaks, it goes on from where it was."""
+    def __init__(self, url, tries=40):
+        self.url, self.at, self.tries, self.web = url, 0, tries, None
+
+    def read(self, n=-1):
+        out = b""
+        while n < 0 or len(out) < n:
+            try:
+                if self.web is None:
+                    self.web = urllib.request.urlopen(urllib.request.Request(self.url, headers={"Range": f"bytes={self.at}-"}), timeout=120)
+                    if self.at and self.web.status != 206:
+                        raise ValueError("the site starts from the beginning again")
+                    self.end = self.at + int(self.web.headers["Content-Length"])
+                b = self.web.read(1 << 20 if n < 0 else n - len(out))
+                if not b and self.at < self.end:
+                    raise ConnectionError(f"it stopped at {self.at} of {self.end}")
+            except (OSError, ValueError, http.client.HTTPException) as e:
+                self.web, self.tries = None, self.tries - 1
+                if self.tries < 0 or getattr(e, "code", 0) == 416:
+                    raise
+                print("again from", self.at, "after:", e, flush=True)
+                time.sleep(20)
+                continue
+            if not b:
+                break
+            out, self.at = out + b, self.at + len(b)
+        return out
+
+
 def slurp(part, of, out, skip=0, most=3600):
     """Recordings that SLURP's own checks call correct. The near and the far microphone of one sentence go to the same part. skip: that many
     were taken by a run before this one."""
@@ -210,7 +240,7 @@ def slurp(part, of, out, skip=0, most=3600):
                 want[f] = (x["sentence"], who.get(f, "?"))
     print(len(want), "recordings wanted, of", len({w for _, w in want.values()}), "people", flush=True)
     write, rows, sure, seen = Writer(), [], 0, 0
-    with urllib.request.urlopen("https://zenodo.org/records/4274930/files/slurp_real.tar.gz?download=1", timeout=300) as web, tarfile.open(fileobj=web, mode="r|gz") as t:
+    with tarfile.open(fileobj=Web("https://zenodo.org/records/4274930/files/slurp_real.tar.gz?download=1"), mode="r|gz") as t:
         for m in t:
             f = m.name.rsplit("/", 1)[-1]
             if f not in want:
