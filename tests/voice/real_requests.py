@@ -51,16 +51,21 @@ def get(out: Path, count: int, rest: bool = False):
 
 def vote(ag, pcm) -> dict:
     """What each speech model makes of it alone, and what the choice between them is made from (two_minds.choose)."""
-    import two_minds as T
-    out = {"loud": bool(ag.cleaner and ag.cleaner.noisy(pcm)), "vote": {}, "whisper": "", "parakeet": []}
+    out = {"loud": bool(ag.cleaner and ag.cleaner.noisy(pcm))}
     if out["loud"]:
+        out["raw"] = opinions(ag, pcm, True)                                    # the same without taking the other voices out: does that still help?
         pcm = ag.cleaner(pcm)
-    out["whisper"] = ag.whisper_alone(pcm)
+    return out | opinions(ag, pcm, out["loud"])
+
+
+def opinions(ag, pcm, loud) -> dict:
+    import two_minds as T
+    out = {"vote": {}, "parakeet": [], "whisper": ag.whisper_alone(pcm)}
     if ag.parakeet and len(T.speech_only(pcm)):
         e = ag.parakeet.listen(pcm)
         fast = [t for t, _ in ag.parakeet.write(e, 5) if t][:1]
         out["parakeet"] = [[t, round(float(p), 2)] for t, p in zip(fast, ag.parakeet.likely(e, fast))]
-        out["now"], out["how"] = T.understand(ag.whisper, ag.parakeet, pcm, ag.prompt(), out["loud"], out["vote"])
+        out["now"], out["how"] = T.understand(ag.whisper, ag.parakeet, pcm, ag.prompt(), loud, out["vote"])
     return out
 
 
@@ -93,13 +98,11 @@ def run(src: Path, out: Path, part: int, of: int, votes: bool = False):
             if noise:
                 a = x + b / b.std() * voiced(x) / 10 ** (noise[1] / 20)
             a = (np.clip(a / max(1., np.abs(a).max()), -1, 1) * 32767).astype(np.int16).astype(np.float32) / 32768
-            t = time.perf_counter()
-            text = ag.transcribe(a)
+            t, v = time.perf_counter(), vote(ag, a) if votes else {}
+            text = v.get("now", v["whisper"]) if votes else ag.transcribe(a)
             text = ag.known_command(a, text) if text else ""
             res.append({"i": i, "who": r["who"], "near": r["near"], "room": room, "say": r["say"], "heard": text, "ms": round((time.perf_counter() - t) * 1000),
-                        "score": heard_score(clean(r["say"]), clean(without_wake(text))) if text else 0.0})
-            if votes:
-                res[-1].update(vote(ag, a))
+                        "score": heard_score(clean(r["say"]), clean(without_wake(text))) if text else 0.0} | v)
     (out / f"real-{part}.json").write_text(json.dumps(res), encoding="utf-8")
     print(len(res), "in", round(time.time() - t0), "s")
     for room in ROOMS:
