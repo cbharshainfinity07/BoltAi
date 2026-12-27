@@ -69,7 +69,7 @@ ODD_WAKE = re.compile(r"\W*(?:(?:we|he|hey|hay|they|he'll)\W+(?:won't|bolts?|bou
                       + ORDER + r"\b(?!ed|ing))", re.I)
 
 
-ONLY_WAKE = re.compile(r"\W*(?:(?:hey|hi|he|a|hay)\W+)?(?:bolts?|bot|bold|boat|bowl|both|bald|vault|volt)?\W*", re.I)       # "Hey Bolt," and nothing after it
+ONLY_WAKE = re.compile(r"\W*(?:(?:hey|hi|he|a|hay)\W+)?(?:bolt[sz]?|bot|bold|boat|bowl|both|bald|vault|volt)?\W*", re.I)       # "Hey Bolt," and nothing after it
 
 
 def without_wake(text: str) -> str:

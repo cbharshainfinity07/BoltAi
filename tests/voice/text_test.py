@@ -25,6 +25,10 @@ DIGITS = {
 SLIPS = {                                                       # the text comes back as it was, unless it's one of the usual slips
     "But I miss it.": "what time is it",
     "How did I miss it?": "what time is it",
+    "That I am is it.": "what time is it",
+    "When I'm is it?": "what time is it",
+    "So that I miss it.": "what time is it",
+    "When I am home, remind me.": "When I am home, remind me.",
     "Where'd I miss it?": "what time is it",
     "Did I miss it?": "what time is it",
     "Did I miss a call?": "Did I miss a call?",
@@ -59,6 +63,15 @@ TWO = [                                                         # Whisper's text
     (["Hey Bolt, what did I copy earlier?", "Hey Bolt,"], ["Hey Bolt, what did I coffee earlier?"], {"Hey Bolt,": -0.1, "Hey Bolt, what did I copy earlier?": -10.0, "Hey Bolt, what did I coffee earlier?": -14.0}, "Hey Bolt, what did I copy earlier?"),
 ]
 
+SURE = [                                                        # Parakeet's log chance, Whisper's, the text, a loud room? sure enough to act on it?
+    (-14.0, -4.5, "Hey Bolt, rename the report file to final report.", True, True),               # long, so -14 isn't much
+    (-14.0, -4.5, "Pause the video.", True, False),              # short, and both doubt it
+    (-99.0, -1.0, "Pause the video.", True, True),
+    (-99.0, -6.0, "Hey Bolt, how much is 18% of 4200?", True, False),
+    (-19.0, -8.0, "Hey Bolt, stop.", False, True),               # nobody else is talking
+    (-40.0, -9.0, "Hey Bolt, stop.", False, False),
+]
+
 FAIR = [                                                        # what a real person said, what Bolt wrote; is that all right? (run_voice_tests.py, real_score)
     ("what is the weather in beijing", "What's the weather in Beijing?", True),
     ("what is elvis favorite ride", "What is Elvis' favourite ride?", True),
@@ -80,8 +93,10 @@ if __name__ == "__main__":
     wrong += [(t, got, want) for t, want in SLIPS.items() if (got := second_guess(None, None, t, cities=False)) != want]
     wrong += [(w, got, want) for w, p, sure, want in TWO if (got := two(w, p, sure)) != want]
     from run_voice_tests import real_score
+    from two_minds import sure_of
+    wrong += [(t, got, want) for p, q, t, loud, want in SURE if (got := sure_of(p, q, t, loud)) != want]
     wrong += [(f"{said} / {heard}", got, want) for said, heard, want in FAIR if (got := real_score(said, heard) == 1) != want]
     for t, got, want in wrong:
         print(f"WRONG: {t!r} became {got!r}, not {want!r}")
-    print(f"{len(DIGITS) + len(SLIPS) + len(TWO) + len(FAIR) - len(wrong)} of {len(DIGITS) + len(SLIPS) + len(TWO) + len(FAIR)} right")
+    print(f"{len(DIGITS) + len(SLIPS) + len(TWO) + len(FAIR) + len(SURE) - len(wrong)} of {len(DIGITS) + len(SLIPS) + len(TWO) + len(FAIR) + len(SURE)} right")
     sys.exit(bool(wrong))

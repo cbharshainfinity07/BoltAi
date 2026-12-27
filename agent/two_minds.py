@@ -21,11 +21,11 @@ WORSE = 8.0        # this much less likely than the best one for Parakeet
 # computer voices were used (0.5, 1, 3), and real people had fewer words heard right with it than with 0.75, 0.5, 1 from the week before
 FAST, WORD, OWN = 0.5, 1.5, 1.0
 # In loud noise Whisper makes up a request it knows ("pause the video") and Parakeet heard nothing of the kind. If both doubt it (Parakeet
-# below the first, Whisper below the second), Bolt says that it didn't catch it. With -10 instead of -20, and the weights above, real people
-# in loud rooms got 526 wrong answers instead of 709, and 283 right ones instead of 289. Parakeet's doubt alone isn't enough: it loses a
-# fast or quiet "close the calculator" (25 of 1,350 in calm rooms, 2026-12-23)
-DOUBT = -10.0, -3.0
-CALM_DOUBT = -20.0, -3.0      # in a calm room -10 kept 1 of 878 real people from a wrong answer, and lost "rename the report file to final report" three times (2026-12-27)
+# below the first, Whisper below the second, per word), Bolt says that it didn't catch it. Counted for the whole sentence (-10, -3) a long
+# request looked more doubtful than a short one: in 2,139 loud ones the models disagreed about it was 758 right and 620 wrong, per word 788 and 545 (2026-12-27; with an
+# older speech model 649 and 678 against 656 and 589). Parakeet's doubt alone isn't enough: it loses a fast or quiet "close the calculator"
+DOUBT = -1.5, -0.4
+CALM_DOUBT = -20.0, -3.0      # in a calm room this much for the whole sentence will do as well: people there are nearly always understood
 MADE_UP = -20.0, -3.0   # the same for a command Bolt knows, which is right far more often (not measured with -10)
 
 
@@ -33,7 +33,7 @@ MADE_UP = -20.0, -3.0   # the same for a command Bolt knows, which is right far 
 # request itself is judged, with whichever of these fits the sound best in front of it.
 WAKE = ["Hey Bolt,", "Hey Bolt.", "Hey both,", "Habold", "Hable", "A bolt", "He bolts", "Hey bowl,"]
 HEY = re.compile(r"hey,? bolt\W+(?=\w)", re.I)
-JUST_WAKE = re.compile(r"\W*(?:hey|hi|he|a)?\W*bolts?\W*", re.I)
+JUST_WAKE = re.compile(r"\W*(?:hey|hi|he|a)?\W*bolt[sz]?\W*", re.I)
 
 
 def key(word: str) -> str:
@@ -185,13 +185,18 @@ def other_cities(text: str) -> list[str]:
     return ["Hey Bolt, " + t for t in with_places(without_wake(digits(text)).strip(" .?!,"))]
 
 
+def sure_of(p: float, q: float, text: str, loud: bool = True, doubt=None) -> bool:
+    """Is Parakeet (its log chance p) or Whisper (q) sure enough of this text?"""
+    n, low = len(text.split()) + 1, doubt or DOUBT
+    return p / n >= low[0] or q / n >= low[1] or not loud and (p >= CALM_DOUBT[0] or q >= CALM_DOUBT[1])
+
+
 def choose(asked: list, heard: list, named: int, wrote: str, loud: bool = True, weights=None, doubt=None) -> str | None:
     """The best of the versions, or None if neither model is sure of it. asked: (Parakeet's log chance, text), heard: Whisper's; the last
     `named` of them name a real city; wrote: Whisper's own first choice; loud: the room."""
     fast, word, own = weights or (FAST, WORD, OWN)
-    low = doubt or (DOUBT if loud else CALM_DOUBT)
     both = [(fast * p + q + word * len(t.split()) + STARTS * starts_well(t) + own * (t == wrote), t) for (p, t), q in zip(asked, heard)]
-    sure = {t: p >= low[0] or q >= low[1] for (p, t), q in zip(asked, heard)}
+    sure = {t: sure_of(p, q, t, loud, doubt) for (p, t), q in zip(asked, heard)}
     n = len(both) - named
     both, cities = both[:n], sorted(both[n:], reverse=True)
     if cities and (len(cities) == 1 or cities[0][0] - cities[1][0] >= CLEAR):
@@ -222,7 +227,7 @@ def understand(whisper, parakeet, pcm: np.ndarray, prompt: str, loud: bool = Tru
     if not fast:
         return slow[0], "only Whisper heard words"
     if JUST_WAKE.fullmatch(slow[0]):                              # it stopped after "Hey Bolt". Its second choice would be made up ("Hey Bolt, stop")
-        if starts_well(fast[0][0]) and parakeet.likely(e, [fast[0][0]])[0] >= DOUBT[0]:
+        if starts_well(fast[0][0]) and sure_of(parakeet.likely(e, [fast[0][0]])[0], -99, fast[0][0], doubt=(DOUBT[0], 0)):
             return digits(fast[0][0]), "only Parakeet heard a request"
         return slow[0], "only Hey Bolt"
     if is_command(slow[0]):
