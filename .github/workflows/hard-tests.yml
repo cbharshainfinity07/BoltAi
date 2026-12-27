@@ -16,7 +16,7 @@ on:
         type: boolean
         default: false
       hush:
-        description: Take other voices out in loud rooms (agent/clean.py), with the file from this "Hush model" run
+        description: The file from this "Hush model" run takes other voices out in loud rooms (agent/clean.py), or "off" to leave them in
         default: ""
       head:
         description: Test another second ear, a file in this repository or "release:tag file"
@@ -113,8 +113,12 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           HUSH: ${{ inputs.hush }}
         run: |
-          gh run download "$HUSH" -R "$GITHUB_REPOSITORY" -D hushfile -n hush
-          cp hushfile/hush.onnx agent/models/
+          if [ "$HUSH" = off ]; then
+            sed -i 's/^    MIX = \.3 /    MIX = 0 /' agent/clean.py && grep -q "^    MIX = 0 " agent/clean.py      # it still knows that a room is loud
+          else
+            gh run download "$HUSH" -R "$GITHUB_REPOSITORY" -D hushfile -n hush
+            cp hushfile/hush.onnx agent/models/
+          fi
       - id: clips                 # the same recordings in every exam; a new number makes new ones
         uses: actions/cache@v6
         with:
