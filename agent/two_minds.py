@@ -16,10 +16,10 @@ MOST = 5           # versions that Whisper is asked about (0.15 s each), none of
 STARTS = 6.0       # added for a version that starts the way requests do
 CITY, CLEAR = 20.0, 8.0   # added for a real city ("Koeya Mator" -> Coimbatore), if it beats every other city by the second number
 WORSE = 8.0        # this much less likely than the best one for Parakeet
-# How the two are weighed: Parakeet's word against Whisper's; per word, or short versions would win; Whisper's own first choice. In a loud
-# room Whisper, which was taught in crowds, counts more: Parakeet's "Yeah." out of the crowd won against "Hey Bolt, what's the weather in ..."
-# (2026-12-26, hard test: 219 instead of 210 of 300 right there, but 6 of 1,350 lost in calm rooms, where it stays as it was)
-LOUD, CALM = (0.2, 1.0, 3.0), (0.75, 0.5, 1.0)
+# How the two are weighed: Parakeet's word against Whisper's; per word, or short versions would win; Whisper's own first choice. Chosen on
+# 2026-12-27 on 947 requests they wrote differently, in voices that weren't taught: 599 right, 256 wrong, 92 times "I didn't catch that".
+# (Weights chosen on 240 requests the day before, 0.2, 1, 3, looked good there and gave nothing in the hard test: 20 better, 22 worse of 1,800)
+FAST, WORD, OWN = 0.5, 1.0, 3.0
 # In loud noise Whisper makes up a request it knows ("pause the video") and Parakeet heard nothing of the kind. If both doubt it (Parakeet
 # below the first, Whisper below the second), Bolt says that it didn't catch it: that stops 280 of 768 wrong answers and 13 of 1,426 right
 # ones. Parakeet's doubt alone isn't enough: it loses a fast or quiet "close the calculator" (25 of 1,350 in calm rooms, 2026-12-23)
@@ -169,7 +169,7 @@ def other_cities(text: str) -> list[str]:
 def choose(asked: list, heard: list, named: int, wrote: str, loud: bool = True, weights=None, doubt=None) -> str | None:
     """The best of the versions, or None if neither model is sure of it. asked: (Parakeet's log chance, text), heard: Whisper's; the last
     `named` of them name a real city; wrote: Whisper's own first choice; loud: the room."""
-    fast, word, own = weights or (LOUD if loud else CALM)
+    fast, word, own = weights or (FAST, WORD, OWN)
     low = doubt or DOUBT
     both = [(fast * p + q + word * len(t.split()) + STARTS * starts_well(t) + own * (t == wrote), t) for (p, t), q in zip(asked, heard)]
     sure = {t: p >= low[0] or q >= low[1] for (p, t), q in zip(asked, heard)}

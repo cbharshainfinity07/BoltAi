@@ -79,7 +79,12 @@ def likelihoods(whisper, pcm: np.ndarray, texts: list[str]) -> list[float]:
 
 
 ABOUT = re.compile(r"(.*\b(?:weather|temperature|forecast|rain|raining|time|hot|cold)\b.{0,20}?)\b(in|and|of|at|for|with)\s+(.+)", re.I)
-WHEN = re.compile(r"[\s,.]*\b(right now|now|today|tonight|tomorrow|this week|this weekend|next week|outside)\W*$", re.I)
+# The time at the end isn't part of the place: "in Mysore this evening" lost its evening, and "in Puna on Sunday" was taken for Nalgonda
+_TIME = (r"(?:right now|now|today|tonight|tomorrow|outside|later|at the moment|(?:(?:on|this|next|by|until) )?(?:mon|tues|wednes|thurs|fri|satur|sun)day"
+         r"|(?:(?:this|next|in the|late|early|at|by|over the) )?(?:weekend|morning|afternoon|evening|night|noon|midnight)|(?:this|next) (?:week|month)"
+         r"|(?:at|by|around|after|before) (?:\d{1,2}|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)(?:[:. ][0-5]\d)?(?: ?[ap]\.?m\b\.?| o'?clock)?"
+         r"|in (?:the next )?(?:\d{1,2}|an?|one|two|three|four|five|six|seven) (?:hours?|days?|weeks?))")
+WHEN = re.compile(rf"[\s,.]*\b({_TIME}(?:[\s,]+{_TIME})*)\W*$", re.I)
 
 
 def places() -> list[str]:
