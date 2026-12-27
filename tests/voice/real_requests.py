@@ -60,7 +60,7 @@ def vote(ag, pcm) -> dict:
 
 def opinions(ag, pcm, loud) -> dict:
     import two_minds as T
-    out = {"vote": {}, "parakeet": [], "whisper": ag.whisper_alone(pcm)}
+    out = {"vote": {}, "parakeet": [], "whisper": ag.whisper_alone(pcm), "sure": round(float(getattr(ag, "sure", 0)), 3)}
     if ag.parakeet and len(T.speech_only(pcm)):
         e = ag.parakeet.listen(pcm)
         fast = [t for t, _ in ag.parakeet.write(e, 5) if t][:1]
@@ -96,9 +96,11 @@ def run(src: Path, out: Path, part: int, of: int, votes: bool = False):
                 a = x + b / b.std() * voiced(x) / 10 ** (noise[1] / 20)
             a = (np.clip(a / max(1., np.abs(a).max()), -1, 1) * 32767).astype(np.int16).astype(np.float32) / 32768
             t, v = time.perf_counter(), vote(ag, a) if votes else {}
+            ag.unsure = False
             text = v.get("now", v["whisper"]) if votes else ag.transcribe(a)
+            guess = bool(ag.unsure) and not (votes and "now" in v)                    # Bolt says "I didn't catch that" to these (bolt_agent.py)
             text = ag.known_command(a, text) if text else ""
-            res.append({"i": i, "who": r["who"], "near": r["near"], "room": room, "say": r["say"], "heard": text, "ms": round((time.perf_counter() - t) * 1000),
+            res.append({"i": i, "who": r["who"], "near": r["near"], "room": room, "say": r["say"], "heard": text, "guess": guess, "sure": round(float(getattr(ag, "sure", 0)), 3), "ms": round((time.perf_counter() - t) * 1000),
                         "score": real_score(r["say"], without_wake(text)) if text else 0.0} | v)
     (out / f"real-{part}.json").write_text(json.dumps(res), encoding="utf-8")
     print(len(res), "in", round(time.time() - t0), "s")

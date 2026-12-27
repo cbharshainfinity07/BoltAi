@@ -485,6 +485,7 @@ class Agent:
         return self.whisper_alone(pcm)
 
     unsure = False                       # whisper_alone's words were a guess
+    sure = 0.0                           # how sure it was of them, for the exams that choose UNSURE
 
     def whisper_alone(self, pcm: np.ndarray) -> str:
         """One greedy-ish pass (no temperature retries), capped length, and Silero VAD so room noise gives "" instead
@@ -496,6 +497,7 @@ class Agent:
                 return ""
             w.listen(x, self.prompt())
             texts = w.write()
+            self.sure = w.sure
             self.unsure = bool(texts) and w.sure < UNSURE
             return texts[0] if texts else ""
         segs, _ = self.whisper.transcribe(
