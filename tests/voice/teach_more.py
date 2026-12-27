@@ -209,13 +209,13 @@ class Web:
             try:
                 if self.web is None:
                     self.web = urllib.request.urlopen(urllib.request.Request(self.url, headers={"Range": f"bytes={self.at}-"}), timeout=120)
-                    if self.at and self.web.status != 206:
-                        raise ValueError("the site starts from the beginning again")
-                    self.end = self.at + int(self.web.headers["Content-Length"])
+                    at, self.end = map(int, re.match(r"bytes (\d+)-\d+/(\d+)", self.web.headers["Content-Range"] or "").groups())
+                    if at != self.at:
+                        raise ValueError(f"the site starts at {at}")
                 b = self.web.read(1 << 20 if n < 0 else n - len(out))
                 if not b and self.at < self.end:
                     raise ConnectionError(f"it stopped at {self.at} of {self.end}")
-            except (OSError, ValueError, http.client.HTTPException) as e:
+            except (OSError, ValueError, AttributeError, http.client.HTTPException) as e:
                 self.web, self.tries = None, self.tries - 1
                 if self.tries < 0 or getattr(e, "code", 0) == 416:
                     raise
