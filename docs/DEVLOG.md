@@ -1290,3 +1290,11 @@ The same exams with Bolt's own code and the final limits: 90.4% of the strangers
 The limits were chosen on these same exams, so the numbers can be a little too good. The strangers' calls are two words cut out of different sentences, which makes them harder than real ones.
 
 Waiting costs a little more than before: 0.14 of a processor core while people talk nearby (0.11 before) and 0.06 in a quiet room (0.04), on an i5-13450HX.
+
+### Tried on 2,634 recordings of real people, with the new speech model half trained (2026-12-27)
+
+- **Is the cleaner (Hush) still worth it?** Yes, a little. As on a small laptop, 75.8% of the 450 calls in loud rooms are heard right with it and 74.0% without; with people talking 71.3% against 64.7%. On real people alone there is no difference either way (Whisper alone: 47.8% of the words with it and 48.3% without when others talk, 56.0% and 55.3% in noise). It stays.
+- **Is Whisper alone better in loud rooms than both models?** Not in noise (252 right against 299 of 878), and in calm rooms by far not (546 against 622). When others talk it would be: 191 right and 228 wrong if it only counts when it is sure, against 183 and 302. The rule can't tell a crowd from a fan, so both stay.
+- **Other weights in loud rooms** only move wrong answers to "I didn't catch that", and right ones with them (noise: 299 right and 256 wrong became 270 and 221). Not changed.
+- **Knowing how requests are worded** (three words at a time, 25,345 texts of the teaching data): in calm rooms the right sentence was among the guesses in 66 of 268 wrong answers, "Press in the lights" for "Brighten the lights". Weights chosen on half of the people got 620 of 875 right for the other half, against 609. In loud rooms nothing. To be tried again on the finished model.
+- **The exam was too strict:** "what's" for "what is", "coworker" for "co worker" and "favourite" for "favorite" counted as mistakes, for the old hearing and the new one alike. Both were scored again; the difference stayed at 7.0% of the words.
