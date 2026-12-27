@@ -1268,6 +1268,7 @@ On computer voices the new ear won easily. On the owner it was no better at all.
 - When both write the same, or Parakeet is sure, Bolt is right as often as Whisper alone, and faster. The losses were all in the 947 requests they wrote differently: 550 right with the choice, 619 with the taught Whisper alone.
 - **Most of that was a bug.** The rule for city names knew only "today", "tomorrow" and six more. "What's the weather in Mysore this evening" lost its evening, and "will it rain in Pune on Sunday" became Ponda, because "Pune on Sunday" was compared with the cities. `second_guess.WHEN` now knows days, times of day, clock times and "in 3 hours".
 - With that and the weights 0.5, 1 and 3: 599 right, 256 wrong and 92 times "I didn't catch that", replayed on the same requests. In a calm room Bolt now takes the best version that one of the models is sure of, instead of saying nothing.
+- **Wrong for real people (found the same day).** All of these requests were spoken by computer voices. On 480 recordings of nine real people, each in three rooms (`real-requests.yml`), the new weights got 3.8 points fewer words right than the released ones: 56 requests better, 182 worse. Whisper had been taught mostly with computer voices, so it looked surer than it deserved. The weights are chosen again on 878 other real recordings and the computer voices together (`training/speech/vote_both.py`), and nothing goes into a release before it has passed on real people.
 
 ## Real strangers wake Bolt: 40% became 90% (2026-12-27)
 
@@ -1283,6 +1284,8 @@ The exam with 500 real people showed how weak today's hearing was with anybody i
 | 2,000 calls in borrowed voices | 81.8% | **99.6%** |
 | 1,800 calls in computer voices | 94.4% | **100%** |
 | the owner's 160 test calls | 95 | **114** |
+
+The same exams with Bolt's own code and the final limits: 90.4% of the strangers' calls on a PC with 12 GB or more, 87.3% as on a small, slow laptop (every third frame). As on a small laptop, all 1,800 computer voices wake Bolt (93.6% before), and in the three loud rooms 72.2% are woken by and heard right (53.1%). By mistake it woke 0 times in 22.7 hours of reading aloud and 0 times in 9.1 hours of meetings that were kept back for this (once before).
 
 The limits were chosen on these same exams, so the numbers can be a little too good. The strangers' calls are two words cut out of different sentences, which makes them harder than real ones.
 
