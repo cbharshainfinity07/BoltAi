@@ -155,7 +155,7 @@ class Agent:
     _test_until = 0.0
 
     def test_mic(self, folder: Path):
-        """Dev only (Bolt sets BOLT_TEST_MIC when DevVoiceTests is on): a voice-test.wav dropped in the folder is heard
+        """Dev only (Bolt sets BOLT_TEST_MIC while its tests are on): a voice-test.wav dropped in the folder is heard
         as if it came from the microphone, in real time. The real microphone is ignored until 40 s after the last one,
         so the room can't change a test. tests/voice/run_voice_tests.py --spoken writes these files."""
         src, rng = folder / "voice-test.wav", np.random.default_rng(1)

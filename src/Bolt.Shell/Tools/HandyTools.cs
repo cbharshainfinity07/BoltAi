@@ -213,7 +213,7 @@ public static class HandyTools
             string what = info.Items == 1 ? "One item" : $"{info.Items} items";
             return (null, new Prepared("Empty the Recycle Bin?", $"{what}, {size}. This can't be undone", () => Task.Run(() =>
             {
-                if (ChangeTools.DryRunPower) { Log.Warning("DEV dry run: the Recycle Bin is not emptied"); return new ToolResult(true, "The Recycle Bin is empty", "Dev test: not really"); }
+                if (ChangeTools.DryRunPower) { Log.Warning("DEV dry run: the Recycle Bin is not emptied"); return ChangeTools.Pretended("The Recycle Bin is empty"); }
                 const uint noConfirm = 1, noProgress = 2, noSound = 4;      // Bolt asked already
                 int hr = SHEmptyRecycleBin(IntPtr.Zero, null, noConfirm | noProgress | noSound);
                 return hr == 0 ? new ToolResult(true, "The Recycle Bin is empty", $"{size} free again") : ToolResult.Fail("Windows couldn't empty it", "A file in it may be in use");

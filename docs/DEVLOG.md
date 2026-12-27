@@ -1358,3 +1358,12 @@ What Bolt already has in hand is worth more. In the 878 other recordings of real
 | others talking, 5 dB | 28.0% | 39.6% | 30.5% | 38.0% |
 
 (The small laptop's "right now" is without its "I didn't catch that".) Sound alone doesn't tell those versions apart any further, but their meaning might: the AI, or Bolt's list of commands, could choose between two or three of them when Bolt isn't sure. Not built; it would send more than one version of a sentence to the AI, which the owner has to agree to.
+
+### "Shut down" did nothing on the owner's PC (2026-12-27)
+
+Bolt heard "Shut down", asked, heard "Yes", said "Shutting down", and nothing happened. The setting `DevVoiceTests` was still on from the tests, and with it Bolt only pretends to shut down, restart, sleep, lock, switch Wi-Fi off, empty the Recycle Bin and open calls, mails and messages. Only that PC had it; it's off for everyone who installs Bolt.
+
+- The setting is gone. Tests are on for 12 hours after an empty file `voice-tests.on` is made in `%LOCALAPPDATA%\Bolt` (Bolt has to be started after that), then they switch themselves off. The old setting is ignored.
+- While they are on, Bolt says "Shutting down, but only as a test" instead of claiming it did it.
+- `voice-test.txt` is no longer read at all when the tests are off.
+- `run_voice_tests.py` doesn't start without the file.

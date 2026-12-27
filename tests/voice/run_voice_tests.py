@@ -2,7 +2,8 @@ r"""Runs voice test cases through the running Bolt and grades them from Bolt's l
 
     python -I tests\voice\run_voice_tests.py tests\voice\m2_cases.json
 
-Needs: Bolt running, and DevVoiceTests = true in %LOCALAPPDATA%\Bolt\settings.json (this PC only). Each case's text
+Needs: Bolt started after an empty file voice-tests.on was made in %LOCALAPPDATA%\Bolt (it counts for 12 hours; delete it and restart Bolt when
+done: until then Bolt only pretends to shut down, lock, call, mail...). Each case's text
 is written to voice-test.txt, which Bolt treats as if it had been spoken (no microphone, no keys pressed). Writes a
 Markdown and a JSON report to tests\voice\results\. Real actions happen: windows move, files and videos open.
 
@@ -361,6 +362,9 @@ def main() -> None:
     text = text.replace("{days to new year}", f"{left}|{dict(enumerate('zero one two three four five six seven eight nine ten eleven twelve'.split())).get(left, left)}")
     text = re.sub(r"\{year-(\d+)\}", lambda m: str(date.today().year - int(m[1])), text)
     cases = [c for c in json.loads(text) if not only or c["id"] in only]
+    on = DATA / "voice-tests.on"
+    if not on.exists() or time.time() - on.stat().st_mtime > 11 * 3600:
+        sys.exit(f"The tests are off, so Bolt would really shut down or call. Make an empty file {on}, restart Bolt, and delete it afterwards.")
     if not log_file().exists():
         sys.exit(f"No Bolt log for today at {log_file()} — is Bolt running?")
     if spoken:

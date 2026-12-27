@@ -39,7 +39,7 @@ public static class SystemTools
             if (wifi && !on && ChangeTools.DryRunPower)
             {
                 Log.Warning("Tool set_radio: DEV dry run — Wi-Fi off not done");
-                return new ToolResult(true, "Wi-Fi off", "Dev test: not really");
+                return ChangeTools.Pretended("Wi-Fi off");
             }
             return await Set(wifi ? RadioKind.WiFi : RadioKind.Bluetooth, label, on, remember: true);
         }

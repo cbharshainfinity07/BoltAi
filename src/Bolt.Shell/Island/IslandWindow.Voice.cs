@@ -32,6 +32,7 @@ public sealed partial class IslandWindow
     TaskCompletionSource<bool>? _ask;   // a risky action waiting for "yes" / "no" (M3): the amber card is up
     int _askTries;                      // unclear answers heard so far (one more listen, then it counts as no)
     bool _watchRun;                     // this session is a Bolt Watch doing what the user set up earlier
+    DispatcherTimer? _devEnd;           // the tests switch themselves off
     bool _devSession;                   // this session's words came from voice-test.txt, not the microphone
     List<AppEntry>? _apps; DateTime _appsAt;
     readonly Stopwatch _aiClock = new();
@@ -55,8 +56,21 @@ public sealed partial class IslandWindow
             }
         }
 
-        // Dev only (off unless DevVoiceTests is set): writing voice-test.txt starts a session that "hears" its text
-        if (s.DevVoiceTests && s.Voice && _devWatch is null)
+        // Dev only (SettingsStore.Testing): writing voice-test.txt starts a session that "hears" its text
+        bool testing = SettingsStore.Testing;
+        _devEnd?.Stop();
+        if (testing)
+        {
+            var end = _devEnd = new DispatcherTimer { Interval = SettingsStore.TestsEnd - DateTime.UtcNow + TimeSpan.FromSeconds(1) };
+            end.Tick += (_, _) =>
+            {
+                if (_ai) { end.Interval = TimeSpan.FromMinutes(1); return; }
+                end.Stop();
+                ApplyVoiceSettings();
+            };
+            end.Start();
+        }
+        if (testing && s.Voice && _devWatch is null)
         {
             _devWatch = new FileSystemWatcher(SettingsStore.DataDir, "voice-test.txt") { EnableRaisingEvents = true };
             void Kick() => _ui.BeginInvoke(() =>
@@ -69,7 +83,7 @@ public sealed partial class IslandWindow
             _devWatch.Renamed += (_, _) => Kick();
             Log.Warning("Voice: DEV voice tests are on (voice-test.txt)");
         }
-        else if (!(s.DevVoiceTests && s.Voice) && _devWatch is not null) { _devWatch.Dispose(); _devWatch = null; }
+        else if (!(testing && s.Voice) && _devWatch is not null) { _devWatch.Dispose(); _devWatch = null; }
 
         if (!s.Voice) { if (_ai) EndVoice(); _agent?.Stop(); return; }
         FileIndex.WarmUp();   // so the first "open my resume" isn't the slow one
@@ -78,10 +92,10 @@ public sealed partial class IslandWindow
         var dir = VoiceAgent.AgentDir();
         bool wake = s.VoiceWake && dir is not null && File.Exists(VoiceAgent.WakeModelPath(dir));
         var a = Agent();
-        if (a.WantWake != wake || a.TestMic != s.DevVoiceTests || (wake && !a.Running))
+        if (a.WantWake != wake || a.TestMic != testing || (wake && !a.Running))
         {
             a.WantWake = wake;
-            a.TestMic = s.DevVoiceTests;
+            a.TestMic = testing;
             a.Stop();
             if (wake) a.Start();
         }
@@ -233,7 +247,7 @@ public sealed partial class IslandWindow
     static string? DevTranscript()
     {
         var f = Path.Combine(SettingsStore.DataDir, "voice-test.txt");
-        if (!File.Exists(f)) return null;
+        if (!SettingsStore.Testing || !File.Exists(f)) return null;
         try { var s = File.ReadAllText(f).Trim(); File.Delete(f); return s; } catch { return null; }
     }
 
@@ -297,8 +311,7 @@ public sealed partial class IslandWindow
         _phone = null;
         _ai = true;
         _devSession = _watchRun = false;
-        Messages.Show = _settings.Current.DevVoiceTests;
-        ChangeTools.DryRunPower = _settings.Current.DevVoiceTests;   // typed tests never really sleep, lock or shut down
+        Messages.Show = ChangeTools.DryRunPower = SettingsStore.Testing;   // tests never really sleep, lock or shut down
         _session++;
         _relistens = 0;
         _talk.Clear(); _said = "";

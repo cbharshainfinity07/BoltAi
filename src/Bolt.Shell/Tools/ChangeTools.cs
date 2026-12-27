@@ -25,8 +25,10 @@ public static class ChangeTools
         new UndoLast(),
     ];
 
-    /// <summary>Typed dev tests (voice-test.txt) set this: sleep, restart, shut down and lock are logged, not done.</summary>
+    /// <summary>Dev tests (SettingsStore.Testing) set this: sleep, restart, shut down and lock are logged, not done.</summary>
     public static volatile bool DryRunPower;
+    /// <summary>What Bolt says about it: never that something was done when it wasn't.</summary>
+    public static ToolResult Pretended(string doing) => new(true, doing + ", but only as a test", "Test mode is on: not really done");
 
     static readonly ToolParam ItemParam = new("name", "Words from the file or folder name, or its full path. One item only, never \"all\" or \"everything\"", Required: true);
     static readonly ToolParam KindParam = new("kind", "Type of file, only if the user said one; leave it out otherwise", Choices: [.. FileIndex.Kinds.Keys]);
@@ -411,7 +413,7 @@ public static class ChangeTools
         public Task<ToolResult> RunAsync(ToolCall c, ToolContext ctx)
         {
             Later("lock", () => LockWorkStation());
-            return Task.FromResult(new ToolResult(true, "Locking the PC", DryRunPower ? "Dev test: not really" : ""));
+            return Task.FromResult(DryRunPower ? Pretended("Locking the PC") : new ToolResult(true, "Locking the PC", ""));
         }
     }
 
@@ -432,7 +434,7 @@ public static class ChangeTools
                     "restart_pc" => () => Process.Start(new ProcessStartInfo("shutdown.exe", "/r /t 0") { CreateNoWindow = true, UseShellExecute = false }),
                     _ => () => Process.Start(new ProcessStartInfo("shutdown.exe", "/s /t 0") { CreateNoWindow = true, UseShellExecute = false }),
                 });
-                return Task.FromResult(new ToolResult(true, doing, DryRunPower ? "Dev test: not really" : ""));
+                return Task.FromResult(DryRunPower ? Pretended(doing) : new ToolResult(true, doing, ""));
             })));
     }
 

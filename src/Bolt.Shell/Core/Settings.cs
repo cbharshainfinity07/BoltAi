@@ -37,8 +37,6 @@ public sealed class BoltSettings
     public bool AiPlanner { get; set; } = true;
     /// <summary>Groq model for the planner. gpt-oss-20b is the faster, smaller choice.</summary>
     public string AiModel { get; set; } = "openai/gpt-oss-120b";
-    /// <summary>Dev only: a voice-test.txt dropped in the data folder runs as if spoken. Off for everyone else.</summary>
-    public bool DevVoiceTests { get; set; }
 
     /// <summary>Phone control (docs/phone.md): off until switched on. The relay passes the locked messages along; empty = none set.</summary>
     public bool PhoneControl { get; set; }
@@ -86,6 +84,14 @@ public sealed class SettingsStore
 {
     public static string DataDir { get; } = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Bolt");
     static string FilePath => Path.Combine(DataDir, "settings.json");
+
+    /// <summary>
+    /// Dev only: the tests are on for 12 hours after somebody made the file voice-tests.on. Then a voice-test.txt runs as if spoken, and shutting
+    /// down, locking and the like are only pretended. It was a setting until a forgotten one kept a real PC from shutting down (2026-12-27).
+    /// </summary>
+    public static bool Testing => TestsOn(TestsEnd, DateTime.UtcNow);
+    public static bool TestsOn(DateTime end, DateTime now) => end - now is { Ticks: > 0, TotalHours: <= 12 };
+    public static DateTime TestsEnd => File.GetLastWriteTimeUtc(Path.Combine(DataDir, "voice-tests.on")).AddHours(12);   // no such file: the year 1601
 
     /// <summary>
     /// The app was called Mira until 2026-12-08. On the first start as Bolt, copies settings, notes and other files

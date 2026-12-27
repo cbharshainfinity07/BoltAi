@@ -32,7 +32,7 @@ public static class MessageSound
     {
         long now = Environment.TickCount64;
         // a test message is sent as PowerShell (tests/voice/toast.ps1)
-        if (!Wanted(s.DevVoiceTests && app == "Windows PowerShell" ? "SMS" : app, s.MessageSound, Busy?.Invoke() ?? false, now, _last)) return;
+        if (!Wanted(app == "Windows PowerShell" && SettingsStore.Testing ? "SMS" : app, s.MessageSound, Busy?.Invoke() ?? false, now, _last)) return;
         _last = now;
         Log.Information("Message sound for {App}", app);
         Play(s.MessageSoundFile);

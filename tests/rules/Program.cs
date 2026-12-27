@@ -335,6 +335,13 @@ void Enough(bool want, string tool, params string[] a) { foreach (var x in a) { 
 Enough(true, "set_brightness", "it's too bright in here", "make the screen dimmer"); Enough(true, "open_settings", "my mouse is too fast"); Enough(true, "add_watch", "remind me to drink water at 5"); Enough(true, "web_answer", "who won the cricket match last night");
 Enough(false, "set_brightness", "set the brightness to 40 and open Chrome", "brightness 40, dark mode"); Enough(false, "create_folder", "make a folder called plums then move my photos in it"); Enough(false, "open_file", "what does my resume say");
 Enough(false, "list_controls", "press save"); Enough(false, "quick_command", "type hello in Notepad"); Enough(false, "snap_window", "put Chrome and Word side by side"); Enough(false, "weather", "will it rain"); Enough(false, "web_answer", "compare the two phones"); Enough(false, "minimize_window", "minimize all windows");
+// the tests' pretending ends by itself: a forgotten test setting kept a real PC from shutting down (2026-12-27)
+var made = new DateTime(2026, 12, 27, 9, 0, 0, DateTimeKind.Utc);
+foreach (var (hours, on) in new[] { (0.0, true), (11.9, true), (12.0, false), (30.0, false), (-1.0, false) })
+    if (all++ >= 0 && SettingsStore.TestsOn(made.AddHours(12), made.AddHours(hours)) != on) { bad++; Console.WriteLine($"TESTS want {on} after {hours} h"); }
+all++; if (SettingsStore.TestsOn(new DateTime(1601, 1, 1).AddHours(12), made)) { bad++; Console.WriteLine("TESTS on without the file"); }
+var pretended = Bolt.Shell.Tools.ChangeTools.Pretended("Shutting down");
+all++; if (!pretended.Title.Contains("only as a test")) { bad++; Console.WriteLine("PRETEND doesn't say so: " + pretended.Title); }
 var (dates, wrong) = CalendarCases.Run(); all += dates; bad += wrong;
 Console.WriteLine($"{all - bad} of {all} right");
 return bad == 0 ? 0 : 1;

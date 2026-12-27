@@ -36,7 +36,7 @@ try {
     if ($Before) {                                          # a friend who has the released Bolt, and has it open
         $r = Install 'before' $Before
         New-Item -ItemType Directory -Force $data | Out-Null
-        Set-Content "$data\settings.json" '{"DevVoiceTests": true}'
+        Set-Content "$data\settings.json" '{"TimerMinutes": 7}'
         Start-Process "$app\Bolt.exe" '--welcome'
         $old = WaitLog 'Voice: agent ready.*' 180
         $was = "$((Get-Item "$app\Bolt.exe").VersionInfo.ProductVersion), $(Get-Content "$app\agent\models\whisper-small.en\bolt-speech.txt" -ErrorAction SilentlyContinue)"
@@ -62,7 +62,8 @@ try {
     Check $(if ($Roomy) { 'Fetched the better speech model' } else { 'Left the big speech model out' }) ($big -eq [bool]$Roomy)
 
     New-Item -ItemType Directory -Force $data | Out-Null
-    Set-Content "$data\settings.json" '{"DevVoiceTests": true}'
+    Set-Content "$data\settings.json" '{"TimerMinutes": 7}'
+    Set-Content "$data\voice-tests.on" ''                     # lets this script type a request (SettingsStore.Testing)
     $t = Get-Date; $at = (Log).Length
     Start-Process "$app\Bolt.exe" '--welcome'
     $ready = WaitLog 'Voice: agent ready.*' 180 $at
@@ -81,7 +82,7 @@ try {
 
     $r = Install 'update'
     Check 'Updates while Bolt is open' ($r.Code -eq 0) "$($r.Secs) s, code $($r.Code)"
-    Check 'Keeps your settings' ((Get-Content "$data\settings.json" -Raw) -match '"DevVoiceTests":\s*true')
+    Check 'Keeps your settings' ((Get-Content "$data\settings.json" -Raw) -match '"TimerMinutes":\s*7')
 
     $env:BOLT_AGENT_DIR = "$app\agent"
     & $py -I "$repo\tests\voice\cloud_setup.py"

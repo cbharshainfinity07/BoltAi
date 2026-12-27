@@ -33,7 +33,7 @@ public sealed class VoiceAgent : IDisposable
     public bool WakeWord { get; private set; }
     /// <summary>Wanted: keep listening for "Hey Bolt" (only when the model exists).</summary>
     public bool WantWake { get; set; }
-    /// <summary>Dev only (DevVoiceTests): the agent hears voice-test.wav from the data folder as if it were the microphone.</summary>
+    /// <summary>Dev only (SettingsStore.Testing): the agent hears voice-test.wav from the data folder as if it were the microphone.</summary>
     public bool TestMic { get; set; }
 
     public event Action? ReadyChanged, Wake, Spoken, Exited, NotForMe;
