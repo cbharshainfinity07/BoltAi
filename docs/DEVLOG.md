@@ -1344,3 +1344,17 @@ All on the code and models of the installer that was released (runs 52091905560,
 | false wakes in 9.1 h of meetings (kept back; measured in the morning, the wake code is the same) | 1 | 0 | | |
 
 **The one false wake:** a reader's sentence that starts with "Bull passes the season in London", a doubtful wake at -13.72 with the limit for calm rooms at -14. A limit of -13.5 would have stopped it and cost 14 of the strangers' calls. It stays where it was chosen, on other recordings: moving it for one sentence of the last exam would only make the table look better. (The first version of the README's table said 0 here. That was the small laptop's number.)
+
+### A fourth round, not used, and where the next gain is (2026-12-27)
+
+Another 90 minutes on the same recordings (from round 3 on) changed little: real people 48.2% right on a big laptop and 45.2% on a small one (round 3: 47.2 and 44.8), computer voices 95.4 and 94.3% (95.7 and 94.6). More of the same has stopped paying off, so 0.2.0 keeps round 3.
+
+What Bolt already has in hand is worth more. In the 878 other recordings of real people, how often it's right now, and how often the right text is among the versions it had weighed (the best that choosing better could ever reach):
+
+| | big: right now | among its guesses | small: right now | among its three |
+|---|---|---|---|---|
+| calm room | 75.1% | 85.5% | 69.5% | 78.4% |
+| noise, 5 dB | 40.3% | 53.0% | 38.6% | 45.9% |
+| others talking, 5 dB | 28.0% | 39.6% | 30.5% | 38.0% |
+
+(The small laptop's "right now" is without its "I didn't catch that".) Sound alone doesn't tell those versions apart any further, but their meaning might: the AI, or Bolt's list of commands, could choose between two or three of them when Bolt isn't sure. Not built; it would send more than one version of a sentence to the AI, which the owner has to agree to.
