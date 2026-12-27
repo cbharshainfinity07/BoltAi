@@ -101,8 +101,8 @@ def with_places(text: str, most=6, least=0.45) -> dict[str, float]:
     return {f"{m[1]}in {c}{rest}": room * len(_letters(c)) for r, c in near[:most] if r >= least}
 
 
-# "What time is it", said fast, is nearly the same sound as these, and nobody tells a PC them as a whole request. "Did I miss it?" stays.
-SLIP = re.compile(r"(but|would|will|then|what'?d|don't|what|when|did|if|can|could|that|with|they) (i )?(miss|dismiss) it|(but |what )?the (name|blame|time) is it|what( a)? miss it"
+# "What time is it", said fast, is nearly the same sound as these, and nobody tells a PC them as a whole request.
+SLIP = re.compile(r"(?:how|where|why)(?: did|'?d) i miss it|how time is it|(but|would|will|then|what'?d|don't|what|when|did|if|can|could|that|with|they) (i )?(miss|dismiss) it|(but |what )?the (name|blame|time) is it|what( a)? miss it"
                   r"|(when|where|should|that|watch|was) (time is it|i miss(ed)? it|i missed)", re.I)
 
 

@@ -24,6 +24,11 @@ DIGITS = {
 }
 SLIPS = {                                                       # the text comes back as it was, unless it's one of the usual slips
     "But I miss it.": "what time is it",
+    "How did I miss it?": "what time is it",
+    "Where'd I miss it?": "what time is it",
+    "Did I miss it?": "what time is it",
+    "Did I miss a call?": "Did I miss a call?",
+    "How did I miss the call?": "How did I miss the call?",
     "Who's the calculator?": "close the calculator",
     "How is the weather?": "How is the weather?",
     "Time now.": "Time now.",
