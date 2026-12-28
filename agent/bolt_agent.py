@@ -21,7 +21,7 @@ Shell -> agent                          Agent -> shell
                                           {"t":"mic","ok":bool}             there's a microphone / there's none (microphone.py)
                                           {"t":"error","msg":"..."}
 """
-import base64, collections, io, json, os, queue, re, sys, threading, time, wave
+import base64, collections, io, json, os, queue, re, sys, threading, time, traceback, wave
 from pathlib import Path
 
 import numpy as np
@@ -201,9 +201,14 @@ class Agent:
                 try: self.heard_q.put_nowait(f)
                 except queue.Full: pass
             elif self.mode == "wake" and self.oww is not None:
-                top = float(max(self.oww.predict(f).values(), default=0))
-                self._diag(f)
-                self._wake_frame(f, top)
+                try:
+                    top = float(max(self.oww.predict(f).values(), default=0))
+                    self._diag(f)
+                    self._wake_frame(f, top)
+                except Exception:  # noqa: BLE001 - without this loop Bolt is deaf until it's restarted
+                    log("listening for the wake word failed, starting it afresh:", traceback.format_exc())
+                    self.maybe = None
+                    self.recent.clear()
 
     def _wake_frame(self, f, top):
         """One frame while waiting for "Hey Bolt". A "maybe" is checked quietly while the sound since then is kept."""
@@ -243,7 +248,7 @@ class Agent:
             self.maybe = {"before": before, "recent": list(self.recent), "after": [], "answer": {}}
             threading.Thread(target=self._check, args=(self.waker.moments(sound), ear, self.maybe["answer"], room), daemon=True).start()
 
-    maybe = None
+    maybe = None                         # the wake being checked right now
 
     def _wake(self, before, after=(), doubt=False):
         self.oww.reset()
@@ -450,7 +455,7 @@ class Agent:
         ms = int((time.perf_counter() - t0) * 1000)
         log(f"heard in {ms} ms ({len(pcm) / RATE:.1f}s audio): {words(text)}")
         if not self.cancel.is_set():
-            maybe = self.maybe if text == guess and text.strip() else []      # a command Bolt knows needs no second opinion
+            maybe = self.versions if text == guess and text.strip() else []      # a command Bolt knows needs no second opinion
             send(t="heard", text=text, ms=ms, **({"maybe": maybe} if maybe else {}))
         self._rest()
 
@@ -512,7 +517,7 @@ class Agent:
     def _transcribe(self, pcm: np.ndarray) -> str:
         """What was said: by both speech models together if there are two, else by Whisper."""
         self.unsure = loud = False
-        self.maybe = []
+        self.versions = []
         if self.cleaner:
             try:
                 if loud := self.cleaner.noisy(pcm):
@@ -524,14 +529,14 @@ class Agent:
         if self.parakeet:
             try:
                 from two_minds import understand
-                text, how = understand(self.whisper, self.parakeet, pcm, self.prompt(), loud, maybe=self.maybe)
+                text, how = understand(self.whisper, self.parakeet, pcm, self.prompt(), loud, maybe=self.versions)
                 log("two models:", how)
                 return text
             except Exception as e:  # noqa: BLE001
                 log("second speech model failed:", e)
         return self.whisper_alone(pcm)
 
-    maybe: list[str] = []                # other versions of what was said, when the choice was close (two_minds.others)
+    versions: list[str] = []             # other versions of what was said, when the choice was close (two_minds.others)
     unsure = False                       # whisper_alone's words were a guess
     sure, guesses = 0.0, []              # how sure it was of them, and its other guesses, for the exams that choose the limits
 
