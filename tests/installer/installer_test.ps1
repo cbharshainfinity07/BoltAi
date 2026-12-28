@@ -36,7 +36,8 @@ try {
     if ($Before) {                                          # a friend who has the released Bolt, and has it open
         $r = Install 'before' $Before
         New-Item -ItemType Directory -Force $data | Out-Null
-        Set-Content "$data\settings.json" '{"TimerMinutes": 7}'
+        Set-Content "$data\settings.json" '{"TimerMinutes": 7, "DevVoiceTests": true}'      # up to 0.2.0 this setting gave it the pretend microphone; these PCs have no real one
+        Set-Content "$data\voice-tests.on" ''
         Start-Process "$app\Bolt.exe" '--welcome'
         $old = WaitLog 'Voice: agent ready.*' 180
         $was = "$((Get-Item "$app\Bolt.exe").VersionInfo.ProductVersion), $(Get-Content "$app\agent\models\whisper-small.en\bolt-speech.txt" -ErrorAction SilentlyContinue)"
