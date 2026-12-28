@@ -1,14 +1,11 @@
-A small update that fixes "Hey Bolt" going silent when the microphone comes and goes. If you have Bolt already, just install this over it: your settings, reminders and memory stay.
+A small update that stops Bolt from waking up when nobody called it. If you have Bolt already, just install this over it: your settings, reminders and memory stay.
 
 ## What's new
 
-- **Fixed: "Hey Bolt" stayed off until Bolt was started again** if no microphone was connected when it started, or if the one in use was unplugged. Now Bolt waits for a microphone and carries on by itself a few seconds after there is one.
-- **It tells you when there's no microphone**, and what to do about it, when you press the shortcut and in Settings.
-- **Replies play where you're listening.** If you connect headphones after Bolt started, its voice now goes there too.
-- **Better guesses when it isn't sure what it heard** (only with the second speech model, on PCs with 12 GB of memory or more, and with your own AI key): the AI gets both versions and picks the one that makes sense. In a calm room that gets about 1 or 2 more requests in 100 right. It's no extra request. You can turn it off in Settings › Bolt AI.
-- **Safer lists.** The AI can't empty a whole list unless you said so.
+- **Fixed: Bolt woke by itself in a quiet room.** On the laptop it is made on, 0.2.1 woke about 7 times an hour with nobody calling it. With this fix it woke once in the first 49 minutes, and that may have been a real call.
+- **What it costs:** a few more real calls are missed. Of 2,016 "Hey Bolt" calls by people it had never met, @BIG@ now wake it (90.2% in 0.2.1), and @SMALL@ on a small, slow laptop (87.2%). If it doesn't react, say it again.
 
-Coming from 0.1.0? The big step in hearing came with [0.2.0](https://github.com/cbharshainfinity07/BoltAi/releases/tag/v0.2.0), and it's all in here. How Bolt is measured, and what still goes wrong: [Tested](https://github.com/cbharshainfinity07/BoltAi#-tested).
+Coming from an older version? Everything from [0.2.1](https://github.com/cbharshainfinity07/BoltAi/releases/tag/v0.2.1) (microphones that come and go) and [0.2.0](https://github.com/cbharshainfinity07/BoltAi/releases/tag/v0.2.0) (much better hearing) is in here too. How Bolt is measured, and what still goes wrong: [Tested](https://github.com/cbharshainfinity07/BoltAi#-tested).
 
 ## Install
 
@@ -35,6 +32,7 @@ None of these need a key.
 - **Bolt is still young.** This version was installed, used, updated and removed again on three fresh Windows PCs at GitHub, and it runs on the laptop it is made on. It hasn't been on many different PCs yet, so please [tell me what breaks](https://github.com/cbharshainfinity07/BoltAi/issues).
 - **Plugging a microphone in and out** was tested with a virtual sound card, not with many real USB and Bluetooth headsets. If yours isn't picked up, tell me which one it is.
 - **English only.** It can translate, but you talk to it in English.
+- **Waking by mistake** was watched on one laptop in one room only. If Bolt still wakes by itself at your place, [tell me](https://github.com/cbharshainfinity07/BoltAi/issues) what was going on around it.
 - **It still mishears.** Real people get about seven in ten requests right in a calm room, and fewer in a loud one: with several people talking, or from across a noisy room, expect to repeat yourself.
 - **Notifications from other apps** can't show on the island in this version: Windows shares them only with signed packages.
 - **Messages, emails and calls** are made ready for you in WhatsApp, your mail app or Phone Link. You press Send yourself. This part is new and not yet tried in many apps.

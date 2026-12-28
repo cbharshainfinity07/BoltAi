@@ -83,7 +83,9 @@ class Listener:
         if kind == "sure" and not self.waker.surely(ear, room):
             kind = "maybe"
             self.waker.turned_down()
-        return {"person": round(person_heard(get_vad_model(), sound(25)), 3), "kind": kind, "ear": round(ear, 2), "check": round(check, 2), "room": round(room, 4), "ok": self.waker.passes(ear, check, room)}
+        person = person_heard(get_vad_model(), sound(25))
+        nobody = room < self.waker.STILL_ROOM and person < self.waker.PERSON
+        return {"person": round(person, 3), "kind": kind, "ear": round(ear, 2), "check": round(check, 2), "room": round(room, 4), "ok": self.waker.passes(ear, check, room) and not nobody}
 
 
 def wake_model(m: dict):

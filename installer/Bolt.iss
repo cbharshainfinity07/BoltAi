@@ -1,7 +1,7 @@
 ; Bolt's installer (Inno Setup 6). installer/build.ps1 fills installer\stage first; .github/workflows/installer.yml runs both.
 ; Installs for the current Windows user only, so it never asks for an administrator.
 #ifndef Version
-  #define Version "0.2.1"
+  #define Version "0.2.2"
 #endif
 
 [Setup]
