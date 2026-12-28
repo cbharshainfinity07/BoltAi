@@ -1,0 +1,43 @@
+# Does "Hey Bolt" come back when a microphone is plugged in, pulled out, and plugged in again? With a virtual sound card (VB-CABLE, only on this
+# throwaway PC; nothing of it is in Bolt). Started by hand: tests/voice/mic_real.py
+name: Microphone
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  plug:
+    name: Plugged in and out
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: agent/requirements.txt
+      - uses: actions/cache/restore@v6
+        with:
+          path: |
+            agent/models
+            training/hey_bolt/voices
+          key: models-${{ hashFiles('agent/setup_models.py', 'tests/voice/cloud_setup.py', 'agent/models/hey_bolt*.onnx') }}
+          fail-on-cache-miss: true
+      - run: pip install -r agent/requirements.txt
+      - uses: actions/checkout@v7
+        with:
+          repository: LABSN/sound-ci-helpers
+          ref: 19599c3a177e6420c061a473b5aa63d1bc73c925
+          path: sound
+      - run: python -I tests/voice/mic_test.py
+      - run: python -I tests/voice/mic_real.py sound mic-results
+      - if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: microphone
+          path: mic-results
+          retention-days: 14

@@ -40,6 +40,7 @@ def agent(loud: bool):
         return text.strip()
     a.transcribe, a.known_command = transcribe, lambda pcm, text: text
     a.vad = lambda x: np.full(len(x) // 512, .9) * (np.abs(x[: len(x) // 512 * 512].reshape(-1, 512)).max(1) > .15)
+    a.mic = types.SimpleNamespace(sound=threading.RLock())
     a.lock, a.words, a._rest, a.doubt = threading.Lock(), threading.Lock(), lambda: None, False
     a.mode, a.cancel, a.heard_q = "listen", threading.Event(), queue.Queue()
     if loud:

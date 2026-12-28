@@ -18,6 +18,7 @@ Shell -> agent                          Agent -> shell
                                           {"t":"spoken"}                    reply finished (or was cut off)
                                           {"t":"spoken","failed":true}      nothing was said: natural voice not
                                                                             available, so Bolt uses a Windows voice
+                                          {"t":"mic","ok":bool}             there's a microphone / there's none (microphone.py)
                                           {"t":"error","msg":"..."}
 """
 import base64, collections, io, json, os, queue, re, sys, threading, time, wave
@@ -142,14 +143,10 @@ class Agent:
                              embedding_model_path=str(MODELS / "oww" / "embedding_model.onnx"))
             log("wake word model loaded:", wake_path.name)
 
-        try:
-            self.stream = sd.InputStream(samplerate=RATE, channels=1, dtype="int16", blocksize=FRAME,
-                                         callback=self._on_audio)
-            self.stream.start()
-        except Exception as e:  # noqa: BLE001
-            if not os.environ.get("BOLT_TEST_MIC"):
-                raise
-            log("no microphone; using the test one only:", e)      # the cloud test PCs have no sound card
+        from microphone import Microphone
+        self.mic = Microphone(RATE, FRAME, self._on_audio, lambda there: send(t="mic", ok=there), log)
+        self.mic.open()                                # none there: it waits for one
+        threading.Thread(target=self.mic.watch, daemon=True).start()
 
     # ------------------------------------------------------------------ audio in
     _test_until = 0.0
@@ -184,9 +181,9 @@ class Agent:
                     time.sleep(max(0, nxt - time.monotonic()))
             log("TEST MIC: back to the real microphone")
 
-    def _on_audio(self, data, frames, t, status):
+    def _on_audio(self, block):
         if time.monotonic() >= self._test_until:
-            self._push(data[:, 0].copy())
+            self._push(block)
 
     def _push(self, f):
         if self.mode in ("wake", "listen"):
@@ -337,8 +334,10 @@ class Agent:
         20 of 24 such requests were lost."""
         send(t="state", s="listening")
         log("listening")
+        from microphone import speaker
         try:
-            sd.play(CHIME, RATE)
+            with self.mic.sound:
+                sd.play(CHIME, RATE, device=speaker())
         except Exception as e:  # noqa: BLE001
             log("chime failed:", e)
         dt = FRAME / RATE
@@ -351,10 +350,16 @@ class Agent:
         follow, end, same = None, 0, True                          # end: how much of `audio` the user had said when last heard
         if self.follower and has_wake and self.follower.start(np.concatenate(audio)) < NOISY_DB:
             follow, audio = self.follower, audio[-11:]      # a noisy room: keep "Hey Bolt" itself, not what others said before it
+        nothing = 0
         while not self.cancel.is_set():
             try:
                 f = self.heard_q.get(timeout=0.5)
+                nothing = 0
             except queue.Empty:
+                nothing += 1
+                if nothing >= 6:                       # 3 s without any sound at all: the microphone was unplugged
+                    log("no sound comes in any more")
+                    break
                 continue
             x = f.astype(np.float32) / 32768
             audio.append(x); heard.append(x)
@@ -661,7 +666,8 @@ class Agent:
                     send(t="error", msg=f"natural voice failed: {first}")
                 return
             send(t="state", s="speaking")
-            with sd.OutputStream(samplerate=rate, channels=1, dtype="int16") as out:
+            from microphone import speaker
+            with self.mic.sound, sd.OutputStream(samplerate=rate, channels=1, dtype="int16", device=speaker()) as out:
                 a, step = first, rate // 12
                 while a is not None and not isinstance(a, Exception):
                     for i in range(0, len(a), step):
@@ -687,8 +693,7 @@ class Agent:
     def close(self):
         self.cancel.set()
         self.frames.put(None)
-        try: self.stream.stop(); self.stream.close()
-        except Exception: pass
+        self.mic.close()
 
 
 def main():

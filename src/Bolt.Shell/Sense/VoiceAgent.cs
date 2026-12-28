@@ -41,6 +41,9 @@ public sealed class VoiceAgent : IDisposable
     public event Action<string, int>? Heard;
     /// <summary>What the last thing heard may have been instead, when it was close (agent/two_minds.py, others).</summary>
     public IReadOnlyList<string> Maybe { get; private set; } = [];
+    /// <summary>There's no microphone, or Windows doesn't let Bolt use it. The agent carries on by itself when there is one (agent/microphone.py).</summary>
+    public bool NoMicrophone { get; private set; }
+    public event Action? MicChanged;
     /// <summary>A phone's voice, by its number: the sentence is over; what was said; a piece of the spoken answer (rate, base64, last).</summary>
     public event Action<int>? PhoneStop;
     public event Action<int, string, int>? PhoneHeard;
@@ -176,6 +179,12 @@ public sealed class VoiceAgent : IDisposable
             case "level": VoiceLevel.Value = (float?)(double?)m["v"] ?? 0; break;
             case "state": StateChanged?.Invoke((string?)m["s"] ?? ""); break;
             case "wake": Wake?.Invoke(); break;
+            case "mic":
+                bool gone = (bool?)m["ok"] == false;
+                if (gone != NoMicrophone) Log.Information("Voice: {What}", gone ? "no microphone" : "a microphone is there now");
+                NoMicrophone = gone;
+                MicChanged?.Invoke();
+                break;
             case "notme": NotForMe?.Invoke(); break;
             case "heard":
                 Maybe = [.. (m["maybe"] as JsonArray ?? []).Select(x => (string?)x ?? "").Where(x => x.Length > 0).Take(2)];

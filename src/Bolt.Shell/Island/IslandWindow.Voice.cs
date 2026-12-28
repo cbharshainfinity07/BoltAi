@@ -109,6 +109,8 @@ public sealed partial class IslandWindow
         string key = _hotkey ? _hotkeyText : "the tray menu (every shortcut tried is taken)";
         string taken = _hotkey && !_hotkeyText.Equals(_settings.Current.VoiceHotkey, StringComparison.OrdinalIgnoreCase)
             ? $" ({_settings.Current.VoiceHotkey} is used by another app.)" : "";
+        if (_agent is { NoMicrophone: true })
+            return "No microphone found. Connect one and Bolt starts listening by itself. If there is one, allow it in Windows Settings › Privacy & security › Microphone.";
         return File.Exists(VoiceAgent.WakeModelPath(dir))
             ? $"Ready. Say \"Hey Bolt\" or press {key}.{taken}"
             : $"Ready. Press {key}.{taken} \"Hey Bolt\" is missing a file (hey_bolt.onnx); install Bolt again.";
@@ -189,6 +191,10 @@ public sealed partial class IslandWindow
             if (_content.Id == IslandStateId.AiSpeaking) { Done(_doneTitle, _doneDetail); return; }   // the action already happened
             Fail("Voice error", msg);
         };
+        a.MicChanged += () =>
+        {
+            if (a.NoMicrophone && _ai && !_devSession && _phone is null && _ask is null && _content.Id is IslandStateId.AiWake or IslandStateId.AiListening) NoMicrophone();
+        };
         a.Exited += () =>
         {
             if (_ai && _phone is null && _content.Id is IslandStateId.AiWake or IslandStateId.AiListening or IslandStateId.AiUnderstanding)
@@ -240,9 +246,12 @@ public sealed partial class IslandWindow
             t.Start();
             return;
         }
+        if (a.NoMicrophone && a.Ready) { NoMicrophone(); return; }
         a.Listen();
         if (a.Ready) ShowAi(IslandStateId.AiListening);
     }
+
+    void NoMicrophone() => Fail("I can't find a microphone", "Connect one, or allow it in Windows Settings › Privacy › Microphone", "I can't find a microphone. Connect one, and I'll listen again.");
 
     static string? DevTranscript()
     {
