@@ -3,7 +3,7 @@ A small update that stops Bolt from waking up when nobody called it. If you have
 ## What's new
 
 - **Fixed: Bolt woke by itself in a quiet room.** On the laptop it is made on, 0.2.1 woke about 7 times an hour with nobody calling it. With this fix it woke once in the first 49 minutes, and that may have been a real call.
-- **What it costs:** a few more real calls are missed. Of 2,016 "Hey Bolt" calls by people it had never met, @BIG@ now wake it (90.2% in 0.2.1), and @SMALL@ on a small, slow laptop (87.2%). If it doesn't react, say it again.
+- **What it costs:** a few more real calls are missed. Of 2,016 "Hey Bolt" calls by people it had never met, 87.5% now wake it (90.2% in 0.2.1), and 84.9% on a small, slow laptop (87.2%). If it doesn't react, say it again.
 - **Fixed: the second speech model gave up when the two disagreed** (0.2.1, on PCs with 12 GB of memory or more). Bolt then used only one of them, exactly when it needed both, so it could mishear more.
 
 Coming from an older version? Everything from [0.2.1](https://github.com/cbharshainfinity07/BoltAi/releases/tag/v0.2.1) (microphones that come and go) and [0.2.0](https://github.com/cbharshainfinity07/BoltAi/releases/tag/v0.2.0) (much better hearing) is in here too. How Bolt is measured, and what still goes wrong: [Tested](https://github.com/cbharshainfinity07/BoltAi#-tested).

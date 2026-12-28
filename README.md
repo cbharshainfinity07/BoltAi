@@ -221,18 +221,18 @@ These were typed into Bolt, so they test what it does, not how well it hears.
 
 **Hearing is tested on every code change.** [GitHub's free Windows PCs](https://github.com/cbharshainfinity07/BoltAi/actions/workflows/tests.yml) build Bolt, then computer voices say "Hey Bolt, …" to its real voice agent: clearly, in an Indian accent, fast, quietly, across a room, and over noise and music. Open a run to see the scores.
 
-**A harder hearing test** (2026-12-27): the same recordings played to version 0.1.0 and to this one, on GitHub's PCs. "Big" is a laptop with 12 GB of memory or more, where Bolt uses a second speech model; "small" is one with less.
+**A harder hearing test** (2026-12-27; real people's "Hey Bolt" and people reading aloud measured again on 2026-12-28 for 0.2.2): the same recordings played to version 0.1.0 and to this one, on GitHub's PCs. "Big" is a laptop with 12 GB of memory or more, where Bolt uses a second speech model; "small" is one with less.
 
 | | 0.1.0, big | **Now, big** | 0.1.0, small | **Now, small** |
 |---|---|---|---|---|
-| **Real people's "Hey Bolt"** (2,016 calls by people it never learned from): woke | 39.9% | **90.2%** | | **87.2%** |
+| **Real people's "Hey Bolt"** (2,016 calls by people it never learned from): woke | 39.9% | **87.5%** | | **84.9%** |
 | **Computer voices** (1,800 requests, 150 voices): woke **and** got the words right | 87.7% | **95.7%** | 87.2% | **94.6%** |
 | … in the 9 easier conditions (soft, fast, far away, music…) | 98.4% | **99.4%** | 98.6% | **99.3%** |
 | … with loud noise or other people talking | 55.6% | **84.4%** | 53.1% | **80.7%** |
 | **Real people's requests** (480 recordings by 9 people), calm room: right | 60.4% | **71.9%** | 35.6% | **66.7%** |
 | … with loud noise or other people talking: right | 18.2% | **34.9%** | 8.3% | **33.9%** |
 | … all rooms: wrong, instead of "I didn't catch that" | 56.5% | **28.4%** | 46.9% | **24.0%** |
-| **Woke by mistake:** 22.7 hours of people reading aloud | 0 times | **1 time** | 0 times | **0 times** |
+| **Woke by mistake:** 22.7 hours of people reading aloud | 0 times | **0 times** | 0 times | **0 times** |
 | … 9.1 hours of recorded meetings | 1 time | **0 times** | | |
 
 "Right" means at least 85% of the words, so "turn off the porch lights" instead of "light" already counts as wrong. The real people talked to a home assistant in their own words, half of the time from across the room, and they are much harder than computer voices. Expect something in between from your own voice.
