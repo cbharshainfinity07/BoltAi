@@ -5,7 +5,7 @@ namespace Bolt.Shell.Tools;
 /// <summary>M5: remembering facts about the user and voice shortcuts (Core/Memory.cs). All local and encrypted.</summary>
 public static class MemoryTools
 {
-    public static IEnumerable<ITool> All() => [new Remember(), new Forget(), new Recall(), new AddShortcut(), new RemoveShortcut()];
+    public static IEnumerable<ITool> All() => [new Remember(), new LearnName(), new Forget(), new Recall(), new AddShortcut(), new RemoveShortcut()];
 
     static ToolResult NoSecrets => ToolResult.Fail("I don't keep passwords, PINs or card details", "Nothing was saved");
 
@@ -28,6 +28,23 @@ public static class MemoryTools
         }
     }
 
+    sealed class LearnName : ITool
+    {
+        public string Name => "learn_name";
+        public string Description => "Teach Bolt's hearing a person's name it gets wrong, so it writes the name right from now on.";
+        public IReadOnlyList<ToolParam> Params => [new("name", "Just the name, spelled right, e.g. \"Sahaj\"", Required: true)];
+        public Risk RiskOf(ToolCall c) => Risk.Change;
+
+        public Task<ToolResult> RunAsync(ToolCall c, ToolContext ctx)
+        {
+            string name = c.Arg("name");
+            var (ok, why) = Memory.AddNames(name);
+            if (!ok) return Task.FromResult(why == "secret" ? NoSecrets : ToolResult.Fail("Couldn't learn that name", why));
+            UndoStack.Push($"learn the name {name}", () => Task.FromResult(Memory.RemoveName(name) is not null ? new ToolResult(true, $"Forgot the name {name}") : ToolResult.Fail("Nothing to undo")));
+            return Task.FromResult(new ToolResult(true, $"I'll listen for {name}", $"Spelled wrong? Say \"learn the name\" and spell it, or type it in Settings › Memory"));
+        }
+    }
+
     sealed class Forget : ITool
     {
         public string Name => "forget";
@@ -37,6 +54,13 @@ public static class MemoryTools
 
         public Task<ToolResult> RunAsync(ToolCall c, ToolContext ctx)
         {
+            if (c.Arg("key").StartsWith("name ", StringComparison.OrdinalIgnoreCase))
+            {
+                string name = c.Arg("key")[5..];
+                if (Memory.RemoveName(name) is not { } gone) return Task.FromResult(ToolResult.Fail($"I was never taught the name “{name}”"));
+                UndoStack.Push($"forget the name {gone}", () => Task.FromResult(Memory.AddNames(gone).Ok ? new ToolResult(true, $"I'll listen for {gone} again") : ToolResult.Fail("Couldn't undo")));
+                return Task.FromResult(new ToolResult(true, $"Forgot the name {gone}"));
+            }
             if (Memory.Forget(c.Arg("key")) is not { } f)
                 return Task.FromResult(ToolResult.Fail($"I don't have anything saved about “{c.Arg("key")}”"));
             UndoStack.Push($"forget {f.Key}", () => Task.FromResult(Memory.Remember(f.Key, f.Value).Ok

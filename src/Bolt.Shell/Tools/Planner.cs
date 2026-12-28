@@ -257,7 +257,7 @@ public sealed class Planner(string model)
         return call.Name is "set_brightness" or "set_theme" or "set_radio" or "open_settings" or "open_file" or "show_in_folder" or "recent_files"
             or "open_latest_download" or "minimize_window" or "maximize_window" or "restore_window" or "snap_window" or "show_desktop" or "restore_windows"
             or "rename_item" or "move_item" or "copy_item" or "create_folder" or "recycle_item" or "close_app" or "lock_pc" or "undo_last"
-            or "remember" or "forget" or "add_shortcut" or "remove_shortcut" or "add_watch" or "remove_watch";
+            or "remember" or "learn_name" or "forget" or "add_shortcut" or "remove_shortcut" or "add_watch" or "remove_watch";
     }
 
     /// <summary>Whether the question asked holds everything that the user said.</summary>

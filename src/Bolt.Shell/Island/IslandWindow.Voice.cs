@@ -416,7 +416,7 @@ public sealed partial class IslandWindow
         // "search rock and roll on youtube" is one search; "when I say lights down, set brightness to 30 and switch to dark
         // mode" is one shortcut (split, it saved half and ran the other half, 2026-12-09); so is "remember …"
         var parts = (whole is { Kind: VoiceIntentKind.OpenUrl, Arg: var u } && Regex.IsMatch(u, "search"))
-                    || whole.Call?.Name is "add_shortcut" or "remember" or "type_text" or "write_message" or "save_contact"
+                    || whole.Call?.Name is "add_shortcut" or "remember" or "learn_name" or "type_text" or "write_message" or "save_contact"
                     || back || VoiceCommands.NeedsThought(text)
                     || VoiceCommands.IsWatchRequest(text)   // "when X opens, restart the PC" must never run as two steps
             ? [text] : VoiceCommands.SplitChain(text);
@@ -695,6 +695,7 @@ public sealed partial class IslandWindow
             "press_button" => $"Pressing {T("name")}",
             "type_text" => $"Typing in {app}",
             "press_keys" => $"Pressing {c.Arg("keys")}",
+            "learn_name" => $"Learning {c.Arg("name")}",
             "remember" => $"Remembering your {c.Arg("key")}",
             "forget" => $"Forgetting your {c.Arg("key")}",
             "recall" => "What I remember",

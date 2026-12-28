@@ -61,6 +61,42 @@ public static class Memory
     public static IReadOnlyList<Fact> Facts() { lock (Gate) return [.. Load().Facts]; }
     /// <summary>The city the user saved, e.g. "Mysuru, Karnataka"; empty if none.</summary>
     public static string City() => Facts().FirstOrDefault(f => f.Key is "city" or "home city" or "location" or "town")?.Value ?? "";
+
+    // ---- names of people, so Bolt writes "Sahaj" and not "Saj" (agent/names.py). One fact, "names" = "Sahaj, Priya"; the AI isn't told it
+    public const string NamesKey = "names";
+    public const int MaxNames = 20;
+    static readonly Regex Relation = new(@"^((best |close )?friend|brother|sister|wife|husband|mom|mum|mother|dad|father|son|daughter|boss|manager|teacher|girlfriend|boyfriend|partner|roommate|cousin|uncle|aunt)('?s name)?$", RegexOptions.IgnoreCase);
+
+    /// <summary>The names Bolt should expect to hear: the ones it was taught, and "my brother is Naveen".</summary>
+    public static IReadOnlyList<string> Names() =>
+        [.. Taught().Concat(Facts().Where(f => Relation.IsMatch(f.Key)).SelectMany(f => SplitNames(f.Value))).Distinct(StringComparer.OrdinalIgnoreCase).Take(MaxNames)];
+
+    static IEnumerable<string> SplitNames(string s) =>
+        Regex.Split(s, @",|&| and ").Select(n => n.Trim(' ', '.')).Where(n => Regex.IsMatch(n, @"^\p{L}[\p{L}'’-]+( \p{L}[\p{L}'’.-]*){0,2}$"));
+
+    static List<string> Taught() => [.. SplitNames(Facts().FirstOrDefault(f => f.Key == NamesKey)?.Value ?? "")];
+
+    /// <summary>Adds one or more names ("Sahaj" or "Sahaj, Priya").</summary>
+    public static (bool Ok, string Why) AddNames(string names)
+    {
+        var add = SplitNames(names).Select(n => char.ToUpper(n[0]) + n[1..]).ToList();
+        if (add.Count == 0) return (false, "Say just the name, or type it in Settings › Memory");
+        var all = Taught().Where(n => !add.Contains(n, StringComparer.OrdinalIgnoreCase)).Concat(add).ToList();
+        if (all.Count > MaxNames) return (false, $"I can learn {MaxNames} names — say \"forget the name …\" to make room");
+        var (ok, _, why) = Remember(NamesKey, string.Join(", ", all));
+        return (ok, why);
+    }
+
+    /// <summary>The name as it was saved, or null if Bolt was never taught it.</summary>
+    public static string? RemoveName(string name)
+    {
+        var all = Taught();
+        if (all.FirstOrDefault(n => n.Equals(name.Trim(), StringComparison.OrdinalIgnoreCase)) is not { } gone) return null;
+        all.Remove(gone);
+        if (all.Count == 0) Forget(NamesKey); else Remember(NamesKey, string.Join(", ", all));
+        return gone;
+    }
+
     public static IReadOnlyList<Shortcut> Shortcuts() { lock (Gate) return [.. Load().Shortcuts]; }
 
     /// <summary>Saves a fact, replacing one with the same key. Returns the old value (null if new), or throws nothing.</summary>
@@ -161,7 +197,7 @@ public static class Memory
         lock (Gate)
         {
             var d = Load();
-            var facts = string.Join("; ", d.Facts.Where(f => !Messages.IsPrivate(f)).Select(f => $"{f.Key}: {f.Value}"));
+            var facts = string.Join("; ", d.Facts.Where(f => !Messages.IsPrivate(f) && f.Key != NamesKey).Select(f => $"{f.Key}: {f.Value}"));
             var shortcuts = string.Join("; ", d.Shortcuts.Select(s => $"\"{s.Phrase}\" = {s.Does}"));
             return (facts.Length > 0 ? $"What you know about the user: {facts}." : "You know nothing saved about the user yet.")
                  + (shortcuts.Length > 0 ? $" Their voice shortcuts: {shortcuts}." : "");

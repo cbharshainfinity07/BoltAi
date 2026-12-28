@@ -228,7 +228,7 @@ public partial class SettingsWindow : Window
     {
         MemoryList.Items.Clear();
         _memoryItems.Clear();
-        foreach (var f in Core.Memory.Facts()) { MemoryList.Items.Add($"My {f.Key} is {f.Value}"); _memoryItems.Add(f); }
+        foreach (var f in Core.Memory.Facts()) { MemoryList.Items.Add(f.Key == Core.Memory.NamesKey ? $"Names to listen for: {f.Value}" : $"My {f.Key} is {f.Value}"); _memoryItems.Add(f); }
         foreach (var c in Core.Memory.Shortcuts()) { MemoryList.Items.Add($"Shortcut: “{c.Phrase}” → {c.Does}"); _memoryItems.Add(c); }
         int facts = Core.Memory.Facts().Count, shortcuts = Core.Memory.Shortcuts().Count;
         MemoryStatusText.Text = note ?? (facts + shortcuts == 0 ? "Bolt doesn't remember anything yet."
@@ -239,6 +239,13 @@ public partial class SettingsWindow : Window
     {
         string key = MemoryKeyBox.Text.Trim(), value = MemoryValueBox.Text.Trim();
         if (key.Length == 0 || value.Length == 0) { ShowMemory("Fill in both boxes, e.g. My “city” is “Mysuru”."); return; }
+        if (Core.Memory.KeyOf(key) is "name of" or Core.Memory.NamesKey)      // "names" is "Sahaj, Priya": added to the ones already there
+        {
+            var (added, no) = Core.Memory.AddNames(value);
+            if (added) { MemoryKeyBox.Clear(); MemoryValueBox.Clear(); }
+            ShowMemory(added ? $"Bolt will listen for {value}." : no);
+            return;
+        }
         var (ok, old, why) = Core.Memory.Remember(key, value);
         if (!ok) { ShowMemory(why == "secret" ? "Bolt never keeps passwords, PINs, card or bank details." : why); return; }
         MemoryKeyBox.Clear(); MemoryValueBox.Clear();

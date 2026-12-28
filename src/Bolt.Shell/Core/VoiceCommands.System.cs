@@ -157,6 +157,9 @@ public static partial class VoiceCommands
 
     static VoiceIntent? MemoryAction(string s, string raw)
     {
+        if (NameToLearn(s, raw) is { } name) return Call("learn_name", ("name", name));
+        var noName = Rx(@"^(?:forget|remove|delete) the name (?<n>.+)$").Match(s);
+        if (noName.Success) return Call("forget", ("key", $"name {noName.Groups["n"].Value}"));
         var rem = Rx(@"^remember (that )?my (?<k>.+?) (is|are|is called) (?<v>.+)$").Match(s);
         if (!rem.Success) rem = Rx(@"^my (?<k>birthday) (?:is|falls)(?: on)? (?<v>(?:the )?(?:\d|jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec).{2,24})$").Match(s);       // told, not asked: worth keeping
         if (rem.Success) return Call("remember", ("key", rem.Groups["k"].Value), ("value", RawPart(raw, rem.Groups["v"].Value)));
@@ -170,6 +173,19 @@ public static partial class VoiceCommands
         var cut = Rx(@"^(when|whenever|if) i say (?<p>.+?),? (you should |please |do |then |just )?(?<d>(open|play|turn|set|show|close|start|launch|search|go to|switch|minimi[sz]e|maximi[sz]e|snap|type|press|lock|mute|unmute|pause|dim|make|put|snap)\b.*)$").Match(s);
         if (cut.Success) return Call("add_shortcut", ("phrase", cut.Groups["p"].Value), ("does", RawPart(raw, cut.Groups["d"].Value)));
         return null;
+    }
+
+    /// <summary>
+    /// "Learn the name Sahaj", "remember my friend Sahaj", and best "learn the name Sahaj, S A H A J": spelled out, it can't be misheard as "Saj".
+    /// </summary>
+    public static string? NameToLearn(string s, string raw)
+    {
+        var m = Rx(@"^(?:please )?(?:(?:learn|remember|save|add|know) (?:the |this |a |my friend's )?name(?: is| called| of)?|remember my (?:best |close )?(?:friend|brother|sister|wife|husband|cousin|boss|teacher|roommate)(?:'s name)?(?: is| called)?) (?<n>[^0-9]{2,60})$").Match(s);
+        if (!m.Success) return null;
+        var letters = Rx(@"(?:^|[\s,.:-])(?:(?:spelled|spelt|spelling|that's|it's)[\s,:]+)?(?<l>[a-z](?:[\s,.-]+[a-z]){2,20})[\s.!]*$").Match(raw.ToLowerInvariant());
+        if (letters.Success) { var l = Rx(@"[^a-z]").Replace(letters.Groups["l"].Value, ""); return char.ToUpper(l[0]) + l[1..]; }
+        string n = RawPart(raw, m.Groups["n"].Value).Trim(' ', '.', ',', '!', '?');
+        return n.Split(' ').Length > 3 || Rx(@"\b(is|are|to|that|of|for|the|when|who)\b").IsMatch(n) ? null : string.Join(' ', n.Split(' ').Select(w => char.ToUpper(w[0]) + w[1..]));
     }
 
     /// <summary>The words as heard, with their capitals and punctuation, when they can be found in the raw sentence.</summary>

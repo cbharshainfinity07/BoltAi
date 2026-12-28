@@ -160,9 +160,9 @@
             </StackPanel>
             <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
                 <TextBlock Text="My" VerticalAlignment="Center" Margin="0,0,6,0"/>
-                <TextBox x:Name="MemoryKeyBox" Width="110" ToolTip="e.g. city"/>
+                <TextBox x:Name="MemoryKeyBox" Width="110" ToolTip="e.g. city, or names for people Bolt should know"/>
                 <TextBlock Text="is" VerticalAlignment="Center" Margin="6,0,6,0"/>
-                <TextBox x:Name="MemoryValueBox" Width="200" ToolTip="e.g. Mysuru"/>
+                <TextBox x:Name="MemoryValueBox" Width="200" ToolTip="e.g. Mysuru, or Sahaj, Priya"/>
                 <Button Content="Save" Margin="8,0,0,0" Padding="10,2" Click="MemoryAdd_Click"/>
             </StackPanel>
             <TextBlock x:Name="MemoryStatusText" Opacity="0.6" TextWrapping="Wrap" Margin="0,4,0,0"/>

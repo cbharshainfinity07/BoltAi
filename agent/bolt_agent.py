@@ -12,7 +12,7 @@ Shell -> agent                          Agent -> shell
   {"t":"say","wav":"<base64>"}           {"t":"state","s":"listening"|"understanding"|"speaking"|"idle"}
   {"t":"match","id":n,"texts":[...]}     {"t":"matched","id":n,"results":[{"phrase":"..."|"","score":x}]}
   {"t":"say","text":"...","voice":"af_heart"}   natural voice (natural_voice.py, Kokoro)
-  {"t":"hints","words":[...]}             (no reply) names to expect, e.g. artists the user plays
+  {"t":"hints","words":[...],"names":[...]} (no reply) artists the user plays, people the user taught Bolt
   {"t":"quit"}                            {"t":"level","v":0.0-1.0}         mic or voice loudness, ~12 per second
                                           {"t":"heard","text":"...","ms":n} final transcript ("" = nothing heard); "maybe": ["..."] other versions, if it was close
                                           {"t":"spoken"}                    reply finished (or was cut off)
@@ -493,7 +493,23 @@ class Agent:
             except Exception as e:  # noqa: BLE001
                 log("other voices stay in:", e)
 
+    names: list[str] = []                # people the user taught Bolt (names.py)
+
     def transcribe(self, pcm: np.ndarray) -> str:
+        """What was said, with the names Bolt was taught."""
+        text = self._transcribe(pcm)
+        if text and self.names:
+            try:
+                from names import put_names
+                t0 = time.perf_counter()
+                if (better := put_names(self.whisper, pcm, text, self.names)) != text:
+                    log(f"a taught name: {words(text)} became {words(better)}, in {(time.perf_counter() - t0) * 1000:.0f} ms")
+                    return better
+            except Exception as e:  # noqa: BLE001 - only an extra: what was heard still counts
+                log("names failed:", e)
+        return text
+
+    def _transcribe(self, pcm: np.ndarray) -> str:
         """What was said: by both speech models together if there are two, else by Whisper."""
         self.unsure = loud = False
         self.maybe = []
@@ -770,6 +786,7 @@ def main():
         elif t == "hints":
             agent.hints = [str(x)[:60] for x in msg.get("words", [])][:12]
             agent.place = str(msg.get("place") or "")[:40]
+            agent.names = [str(x)[:40] for x in msg.get("names") or []][:20]
         elif t == "quit":
             break
     agent.close()
