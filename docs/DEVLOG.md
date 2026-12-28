@@ -1398,3 +1398,9 @@ Without a microphone at the start, the whole voice part ended ("Error querying d
 `tests/voice/mic_test.py` checks this with a pretend sound library in a second (9 of 9). `mic_real.py` does it on GitHub's PC with a virtual sound card (run 52235576574, 10 of 10): said none was there; noticed the new one after 1 s (5 s in the two runs before); heard "Hey Bolt, what time is it?" through it; noticed it was switched off after 8 s; noticed it was back after 2 s; heard the request again, and once more after Windows' sound service was restarted. Two runs before that failed because the test itself didn't really take the microphone away. Not tried with a real USB or Bluetooth headset.
 
 If a second microphone is plugged in while the first still works, Bolt stays with the first until it's gone or Bolt is started again.
+
+### Woken by nothing in a quiet room (2026-12-28)
+
+On the owner's laptop Bolt 0.2.1 woke 17 times in two and a half hours with nobody calling it; 14 of those were "sure" at 1.0 to 2.7 and never saw the strict check. The limits of 0.2.0 were chosen on meetings and on reading aloud; neither has a room where nobody talks and the microphone itself gives 0.002. Artificial fan noise and clicks don't do it; what sound does isn't known.
+
+Below 0.004 the ear now needs 3 to wake alone, ear and check together -13 instead of -14, and the talk detector must hear a person (0.3 or more; 199 of 200 real calls that woke Bolt had 0.46 or more). Of the 2,016 strangers' calls 87.5% wake Bolt (90.2% before), as on a small laptop 84.6% (87.2%), measured before the talk detector was added; worked out from the saved scores, that one costs less than 0.2 points. Runs 52259196969 and 52259202562. By today's log about 2 of the day's 20 or so false wakes would be left.

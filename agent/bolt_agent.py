@@ -228,11 +228,14 @@ class Agent:
             return
         from wake_check import person_heard, room_level
         sound = np.concatenate(self.recent).astype(np.float32) / 32768
-        room = room_level(sound)
+        room, person = room_level(sound), person_heard(self.vad, sound)
         if fired == "sure" and not self.waker.surely(ear, room):
             fired = "maybe"                            # a very quiet room: the strict check has to agree
             self.waker.turned_down()
-        log(f"wake word: {fired} (ear {ear:.1f}, first listener {top:.3f}, room {room:.4f}, person {person_heard(self.vad, sound):.2f})")
+        log(f"wake word: {fired} (ear {ear:.1f}, first listener {top:.3f}, room {room:.4f}, person {person:.2f})")
+        if room < self.waker.STILL_ROOM and person < self.waker.PERSON:
+            self.waker.turned_down()                   # nobody is talking
+            return
         before = list(self.recent)[-PRE_ROLL:]
         if fired == "sure":
             self._wake(before)

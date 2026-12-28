@@ -29,6 +29,7 @@ class Waker:
     # In a room where nobody talks the ear is "sure" of nothing at all now and then: 14 wakes in 2.5 hours at 1.0 to 2.7 on the owner's laptop
     # (2026-12-28), where the microphone alone gives 0.002. Below STILL_ROOM only a much surer ear skips the strict check, and that finds more
     YES_STILL, TOGETHER_STILL, STILL_ROOM = 3.0, -13.0, 0.004
+    PERSON = 0.3                           # there, the talk detector must hear somebody too: 199 of 200 real calls that woke Bolt had 0.46 or more
     SLOPE = 1.0                            # what the ear's word is worth next to the strict check's
     LOOK, SETTLE = 9, 2                    # frames to keep looking after a reaction; frames without a better score before deciding
 
