@@ -226,15 +226,19 @@ class Agent:
         fired, ear = self.waker.feed(top, lambda: np.concatenate(self.recent).astype(np.float32) / 32768)
         if not fired:
             return
-        from wake_check import room_level
-        room = room_level(np.concatenate(self.recent).astype(np.float32) / 32768)
-        log(f"wake word: {fired} (ear {ear:.1f}, first listener {top:.3f}, room {room:.4f})")
+        from wake_check import person_heard, room_level
+        sound = np.concatenate(self.recent).astype(np.float32) / 32768
+        room = room_level(sound)
+        if fired == "sure" and not self.waker.surely(ear, room):
+            fired = "maybe"                            # a very quiet room: the strict check has to agree
+            self.waker.turned_down()
+        log(f"wake word: {fired} (ear {ear:.1f}, first listener {top:.3f}, room {room:.4f}, person {person_heard(self.vad, sound):.2f})")
         before = list(self.recent)[-PRE_ROLL:]
         if fired == "sure":
             self._wake(before)
         else:
             self.maybe = {"before": before, "recent": list(self.recent), "after": [], "answer": {}}
-            threading.Thread(target=self._check, args=(self.waker.moments(np.concatenate(self.recent).astype(np.float32) / 32768), ear, self.maybe["answer"], room), daemon=True).start()
+            threading.Thread(target=self._check, args=(self.waker.moments(sound), ear, self.maybe["answer"], room), daemon=True).start()
 
     maybe = None
 

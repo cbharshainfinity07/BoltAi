@@ -77,9 +77,13 @@ class Listener:
         kind, ear = self.waker.feed(top, lambda: sound(25))
         if not kind:
             return None
-        from wake_check import room_level
+        from faster_whisper.vad import get_vad_model
+        from wake_check import person_heard, room_level
         check, room = max(map(self.checker.score, self.waker.moments(sound(25)))), room_level(sound(25))
-        return {"kind": kind, "ear": round(ear, 2), "check": round(check, 2), "room": round(room, 4), "ok": self.waker.passes(ear, check, room)}
+        if kind == "sure" and not self.waker.surely(ear, room):
+            kind = "maybe"
+            self.waker.turned_down()
+        return {"person": round(person_heard(get_vad_model(), sound(25)), 3), "kind": kind, "ear": round(ear, 2), "check": round(check, 2), "room": round(room, 4), "ok": self.waker.passes(ear, check, room)}
 
 
 def wake_model(m: dict):

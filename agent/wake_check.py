@@ -26,6 +26,9 @@ class Waker:
     # In a calm room the check may find a little less: the nearest anything came there was -17.2, in a loud room -13.2. (With the ear before it
     # was the other way round: it woke Bolt 7 times in 3 hours in a quiet room at -13, so the limit there was -10)
     TOGETHER_CALM, CALM_ROOM = -14.0, 0.012
+    # In a room where nobody talks the ear is "sure" of nothing at all now and then: 14 wakes in 2.5 hours at 1.0 to 2.7 on the owner's laptop
+    # (2026-12-28), where the microphone alone gives 0.002. Below STILL_ROOM only a much surer ear skips the strict check, and that finds more
+    YES_STILL, TOGETHER_STILL, STILL_ROOM = 3.0, -13.0, 0.004
     SLOPE = 1.0                            # what the ear's word is worth next to the strict check's
     LOOK, SETTLE = 9, 2                    # frames to keep looking after a reaction; frames without a better score before deciding
 
@@ -81,13 +84,28 @@ class Waker:
 
     @classmethod
     def passes(cls, ear: float, check: float, room: float = 1.0) -> bool:
-        return ear >= cls.YES or check + cls.SLOPE * ear >= (cls.TOGETHER_CALM if room < cls.CALM_ROOM else cls.TOGETHER)
+        return cls.surely(ear, room) or check + cls.SLOPE * ear >= (
+            cls.TOGETHER_STILL if room < cls.STILL_ROOM else cls.TOGETHER_CALM if room < cls.CALM_ROOM else cls.TOGETHER)
+
+    @classmethod
+    def surely(cls, ear: float, room: float) -> bool:
+        """Sure enough to wake without the strict check."""
+        return ear >= (cls.YES_STILL if room < cls.STILL_ROOM else cls.YES)
+
+    def turned_down(self):
+        """The strict check said no to a "sure": listen again soon, as after a "maybe"."""
+        self.rest = min(self.rest, 3)
 
 
 def room_level(x: np.ndarray) -> float:
     """How loud the room is between the words: the quieter moments of these 2 seconds (calm rooms about 0.0005, crowds 0.004 to 0.03)."""
     x = x[: len(x) // 1280 * 1280].reshape(-1, 1280)
     return float(np.quantile(np.sqrt((x ** 2).mean(1)), .15)) if len(x) else 1.0
+
+
+def person_heard(vad, x: np.ndarray) -> float:
+    """How sure the talk detector (Silero) is that somebody talks in this sound, 0 to 1."""
+    return float(vad(np.pad(x, (0, -len(x) % 512))).max())
 
 
 def just_the_phrase(x: np.ndarray) -> np.ndarray:
