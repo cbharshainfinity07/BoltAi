@@ -15,7 +15,7 @@ SAY = "what time is it"
 
 
 def ps(command: str, secs=240) -> str:
-    r = subprocess.run(["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-c", command], capture_output=True, text=True, timeout=secs)
+    r = subprocess.run(["pwsh", "-NoProfile", "-c", command], capture_output=True, text=True, timeout=secs)
     return (r.stdout + r.stderr).strip()
 
 
@@ -64,7 +64,12 @@ def main(helper: Path, out: Path) -> int:
         for wav in wavs:
             while not q.empty():
                 q.get_nowait()
-            winsound.PlaySound(str(wav), winsound.SND_FILENAME)          # out of the virtual speaker, into the virtual microphone
+            try:
+                winsound.PlaySound(str(wav), winsound.SND_FILENAME)      # out of the virtual speaker, into the virtual microphone
+            except RuntimeError as e:
+                print("Windows:", e, flush=True)
+                time.sleep(3)
+                continue
             if wait("wake", 3) and (m := wait("heard", 30)):
                 if heard_score(SAY, m["text"]) >= .85:
                     return check(what, True, repr(m["text"]))
@@ -78,6 +83,10 @@ def main(helper: Path, out: Path) -> int:
     check("No microphone at the start: Bolt says so", wait("mic", 120, ok=False))
     check("... and its voice starts all the same", (m := wait("ready", 120)) and m["wake"])
     print(ps(f"& '{helper / 'windows' / 'setup_sound.ps1'}'")[-900:], flush=True)
+    import ctypes
+    if not ctypes.windll.winmm.waveInGetNumDevs():
+        p.kill()
+        sys.exit("The virtual sound card didn't install, so this says nothing about Bolt")
     timed("Plugged in: Bolt notices", 40, ok=True)
     time.sleep(12)                                            # its reply voice loads meanwhile
     ask("It hears a request through it")
