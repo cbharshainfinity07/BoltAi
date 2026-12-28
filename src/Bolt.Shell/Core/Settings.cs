@@ -37,6 +37,8 @@ public sealed class BoltSettings
     public bool AiPlanner { get; set; } = true;
     /// <summary>Groq model for the planner. gpt-oss-20b is the faster, smaller choice.</summary>
     public string AiModel { get; set; } = "openai/gpt-oss-120b";
+    /// <summary>When Bolt isn't sure what it heard, the AI gets up to three versions of the sentence and takes the one that makes sense.</summary>
+    public bool AiChoosesWords { get; set; } = true;
 
     /// <summary>Phone control (docs/phone.md): off until switched on. The relay passes the locked messages along; empty = none set.</summary>
     public bool PhoneControl { get; set; }

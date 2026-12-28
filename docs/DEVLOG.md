@@ -1367,3 +1367,19 @@ Bolt heard "Shut down", asked, heard "Yes", said "Shutting down", and nothing ha
 - While they are on, Bolt says "Shutting down, but only as a test" instead of claiming it did it.
 - `voice-test.txt` is no longer read at all when the tests are off.
 - `run_voice_tests.py` doesn't start without the file.
+
+### The AI chooses when the sound can't (2026-12-28)
+
+When the two best versions of a request are nearly equally good by sound, the AI may still know which one people say. Tried on the 2,634 test requests of real people (878 recordings in three rooms, none from the exam), with gpt-oss-120b, before anything was built:
+
+- **Unclear requests:** in the calm room 222 of 878 have a second version less than 4 points behind the first.
+- **Choosing** among up to 3 versions, only when it's that close: calm room 183 -> 197 right of the 321 requests with any real choice, so about 1.6 points of all 878 (noise 115 -> 118 of 396, others talking 97 -> 99 of 424). Over all rooms, of the 172 it changed (without that limit), 33 became right and 16 became wrong; most were wrong before and after.
+- **Best possible:** 238 of those 321. The table of 2026-12-27 promised more, because it also counted versions far down the list.
+- **Writing the sentence itself** from the versions was no better (191) and it made things up now and then. Not used.
+
+Built that way: `two_minds.others` passes up to two more versions along with the text, and the planner puts them into the **same** call, so there's no extra request (Groq gives about 100 a day per key) and no waiting. A command Bolt knows by itself never asks. If any version is about passwords or banking, nothing is sent; versions that belong to messages, notes or the calendar are left out. Settings > Bolt AI has a switch. Only on PCs with both speech models so far: Whisper alone wasn't measured with it.
+
+Then 24 of those requests (none in the numbers' favour: 12 where the first version was wrong and another one right, 12 where the first was right) went through the planner's real instructions and tools; 20 were answered before the minute's limit. Of the 12 wrong ones, 7 were now understood ("What are my improvements for the day?" read the to-do list, "Tolerate at present" gave the dollar rate), 3 asked back or declined, 1 kept the wrong name of a singer, and 1 wanted to empty the shopping list for "take grocery buying off of the list". None of the 8 right ones was changed to another version. Because of that one:
+
+- The AI can't empty a list any more unless the user said so ("clear", "empty", "everything", "delete the list").
+- When the words were a close choice, Bolt asks before the AI empties a list, forgets a fact, or removes a shortcut or a watch. Files, apps and power ask anyway.

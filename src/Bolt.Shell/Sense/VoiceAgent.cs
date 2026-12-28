@@ -39,6 +39,8 @@ public sealed class VoiceAgent : IDisposable
     public event Action? ReadyChanged, Wake, Spoken, Exited, NotForMe;
     public event Action<string>? StateChanged, Error;
     public event Action<string, int>? Heard;
+    /// <summary>What the last thing heard may have been instead, when it was close (agent/two_minds.py, others).</summary>
+    public IReadOnlyList<string> Maybe { get; private set; } = [];
     /// <summary>A phone's voice, by its number: the sentence is over; what was said; a piece of the spoken answer (rate, base64, last).</summary>
     public event Action<int>? PhoneStop;
     public event Action<int, string, int>? PhoneHeard;
@@ -175,7 +177,9 @@ public sealed class VoiceAgent : IDisposable
             case "state": StateChanged?.Invoke((string?)m["s"] ?? ""); break;
             case "wake": Wake?.Invoke(); break;
             case "notme": NotForMe?.Invoke(); break;
-            case "heard": Heard?.Invoke((string?)m["text"] ?? "", (int?)m["ms"] ?? 0); break;
+            case "heard":
+                Maybe = [.. (m["maybe"] as JsonArray ?? []).Select(x => (string?)x ?? "").Where(x => x.Length > 0).Take(2)];
+                Heard?.Invoke((string?)m["text"] ?? "", (int?)m["ms"] ?? 0); break;
             case "spoken":
                 if ((bool?)m["failed"] == true && _lastText is { } again)
                 {

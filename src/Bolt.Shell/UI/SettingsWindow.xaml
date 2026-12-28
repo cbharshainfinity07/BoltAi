@@ -127,6 +127,9 @@
                     <ComboBoxItem Content="GPT-OSS 20B on Groq (faster)" Tag="openai/gpt-oss-20b"/>
                 </ComboBox>
             </StackPanel>
+            <CheckBox x:Name="AiWords" Click="AiWords_Click" Margin="24,8,0,0">
+                <TextBlock Text="When Bolt isn't sure what it heard, let the AI pick (sends up to 3 versions of the sentence)" TextWrapping="Wrap"/>
+            </CheckBox>
             <StackPanel Orientation="Horizontal" Margin="24,8,0,0">
                 <TextBlock Text="Add a Groq key" VerticalAlignment="Center" Margin="0,0,10,0"/>
                 <PasswordBox x:Name="GroqKeyBox" Width="260"/>
@@ -141,7 +144,7 @@
                 Bolt ships with no key: make your own free one at
                 <Hyperlink NavigateUri="https://console.groq.com/keys" RequestNavigate="Link_Navigate">console.groq.com/keys</Hyperlink>
                 and paste it here. It is stored encrypted for your Windows account and only sent to Groq.
-                Sent with each request: what you said, the date and time, and the names and titles of open windows. Never your voice or what's in your files. A picture of one window only if you say yes, each time.
+                Sent with each request: what you said (up to 3 versions of it if Bolt isn't sure), the date and time, and the names and titles of open windows. Never your voice or what's in your files. A picture of one window only if you say yes, each time.
                 Anything about passwords, cards or banking is not sent. Quick commands keep working without the AI or the internet.
             </TextBlock>
 

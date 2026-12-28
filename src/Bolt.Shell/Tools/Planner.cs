@@ -88,7 +88,7 @@ public sealed class Planner(string model)
     /// </summary>
     public async Task<PlanOutcome> RunAsync(string request, ToolContext ctx, Func<string, Task<ToolResult>> quick,
         Action<int, ToolCall> step, CancellationToken ct, IReadOnlyList<(string User, string Bolt)>? earlier = null,
-        IReadOnlyList<(string User, string Bolt)>? recent = null)
+        IReadOnlyList<(string User, string Bolt)>? recent = null, IReadOnlyList<string>? maybe = null)
     {
         if (!GroqKeys.Any) return new(false, "I need a Groq key for that", 0, "Add your own key in Settings › Bolt AI");
 
@@ -97,7 +97,7 @@ public sealed class Planner(string model)
         {
             var clock0 = Stopwatch.StartNew();
             step(1, new ToolCall("web_answer", ("question", request)));
-            var (fact, _) = await WebAnswerAsync(request, ct);
+            var (fact, _) = await WebAnswerAsync(request + Unclear(maybe), ct);
             Log.Information("Planner: web answer for {Q} → {A}", request, fact ?? "nothing");
             if (fact is not null)
             {
@@ -141,14 +141,15 @@ public sealed class Planner(string model)
             messages.Add(new JsonObject { ["role"] = "user", ["content"] = user });
             messages.Add(new JsonObject { ["role"] = "assistant", ["content"] = bolt });
         }
-        messages.Add(new JsonObject { ["role"] = "user", ["content"] = request });
+        messages.Add(new JsonObject { ["role"] = "user", ["content"] = request + Unclear(maybe) });
         if (talk)
         {
             Log.Information("Planner: small talk — no tools are offered");
             messages.Add(new JsonObject { ["role"] = "system", ["content"] = "The user only told you how they are and asked for nothing, so nothing is done now. Answer like a kind friend in one or two short sentences; you may offer one thing you could do for them." });
         }
 
-        _named = string.Join("\n", (recent ?? []).Concat(earlier ?? []).SelectMany(t => new[] { t.User, t.Bolt }).Append(request));
+        _named = string.Join("\n", (recent ?? []).Concat(earlier ?? []).SelectMany(t => new[] { t.User, t.Bolt }).Append(request).Concat(maybe ?? []));
+        _unsure = maybe is { Count: > 0 };
         var clock = Stopwatch.StartNew();
         int steps = 0;
         bool nudged = false;
@@ -268,6 +269,14 @@ public sealed class Planner(string model)
     }
 
     /// <summary>
+    /// The sound fitted several sentences nearly equally well ("Tolerate at present" / "Dollar rate at present"): the AI gets them all and takes
+    /// the one that makes sense. In the same call, so it costs no extra request (measured on real people, docs/DEVLOG.md, 2026-12-28).
+    /// </summary>
+    public static string Unclear(IReadOnlyList<string>? maybe) => maybe is not { Count: > 0 } ? "" :
+        $"\n(Speech to text wasn't sure. The user may have said instead: {string.Join(" or ", maybe.Select(m => $"\"{m.Trim().TrimEnd('.')}\""))}. " +
+        "They sound alike. Take the first sentence unless another one clearly makes more sense as a request to you, then do only that one. Don't talk about this.)";
+
+    /// <summary>
     /// A watch as the user said it. "Let me know when Priya messages me" became "Priya on WhatsApp, every time" (2026-12-26): an app nobody
     /// named would miss her on any other, and "when" is once, "whenever" is every time.
     /// </summary>
@@ -296,6 +305,17 @@ public sealed class Planner(string model)
             Log.Warning("Planner: {Name} refused — nobody mentioned {What}", call.Name, call.Arg("name") + call.Arg("phrase"));
             return JsonSerializer.Serialize(new { ok = false, result = unnamed });
         }
+        if (EmptiesUnasked(call, _named))
+        {
+            Log.Warning("Planner: my_list clear refused — nobody asked to empty a list");
+            return JsonSerializer.Serialize(new { ok = false, result = "The user didn't ask to empty the whole list. To take something off, use action remove with the items." });
+        }
+        if (_unsure && Erases(call) is { } question)        // it may have been another sentence
+        {
+            bool yes = ctx.Confirm is not null && await ctx.Confirm(question, "I wasn't sure what I heard");
+            Log.Information("Planner: unsure of the words, asked “{Question}” → {Answer}", question, yes ? "yes" : "no");
+            if (!yes) return JsonSerializer.Serialize(new { ok = false, result = ToolRegistry.Declined.Title, detail = ToolRegistry.Declined.Detail });
+        }
         switch (call.Name)
         {
             case "quick_command":
@@ -317,6 +337,21 @@ public sealed class Planner(string model)
     }
 
     /// <summary>What was said in this conversation, by the user and by Bolt, and the files found for it.</summary>
+    /// <summary>"Take grocery buying off of the list" became "clear the shopping list" (2026-12-28).</summary>
+    public static bool EmptiesUnasked(ToolCall call, string said) => call.Name == "my_list" && call.Arg("action") == "clear"
+        && !Regex.IsMatch(said, @"\b(clear|empty|erase|wipe|reset|everything|all|whole|(delete|remove|throw away|get rid of|scrap) (my|the|that) ([\w-]+ ){0,2}list)\b", RegexOptions.IgnoreCase);
+
+    /// <summary>What to ask before something is erased, or null. Files, apps and power ask anyway (IRiskyTool).</summary>
+    public static string? Erases(ToolCall call) => call.Name switch
+    {
+        "my_list" when call.Arg("action") == "clear" => $"Empty your {call.Arg("list")} list?",
+        "forget" => "Forget what I remember about that?",
+        "remove_shortcut" => "Delete that shortcut?",
+        "remove_watch" => "Remove that watch?",
+        _ => null,
+    };
+
+    bool _unsure;                // the words were a close choice (Unclear)
     string _named = "";
 
     /// <summary>

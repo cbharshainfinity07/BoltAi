@@ -63,6 +63,7 @@ public partial class SettingsWindow : Window
         ReplyVoiceBox.SelectedItem = ReplyVoiceBox.Items.Cast<ComboBoxItem>().FirstOrDefault(i => (string)i.Tag == s.ReplyVoice)
                                      ?? ReplyVoiceBox.Items[0];
         AiOn.IsChecked = s.AiPlanner;
+        AiWords.IsChecked = s.AiChoosesWords;
         AiModelBox.SelectedItem = AiModelBox.Items.Cast<ComboBoxItem>().FirstOrDefault(i => (string)i.Tag == s.AiModel) ?? AiModelBox.Items[0];
         ShowAiStatus();
         ShowMemory();
@@ -141,6 +142,8 @@ public partial class SettingsWindow : Window
     }
 
     void Ai_Click(object sender, RoutedEventArgs e) { _store.Update(s => s.AiPlanner = AiOn.IsChecked == true); ShowAiStatus(); }
+
+    void AiWords_Click(object sender, RoutedEventArgs e) => _store.Update(s => s.AiChoosesWords = AiWords.IsChecked == true);
 
     void AiModel_Changed(object sender, SelectionChangedEventArgs e)
     {

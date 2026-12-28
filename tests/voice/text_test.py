@@ -89,6 +89,14 @@ FAIR = [                                                        # what a real pe
     ("set it for seven", "Set it for eleven.", False),
 ]
 
+OTHERS = [                                                      # versions as (Parakeet's log chance, Whisper's, text), what Bolt wrote, what goes along
+    ([(-6, -5, "Hey Bolt, tolerate at present."), (-7, -5.5, "Hey Bolt, dollar rate at present.")], "Hey Bolt, tolerate at present.", ["dollar rate at present."]),
+    ([(-6, -5, "Hey Bolt, open the door."), (-30, -25, "Hey Bolt, open the drawer.")], "Hey Bolt, open the door.", []),              # it was clear
+    ([(-6, -5, "Hey Bolt, play jazz."), (-6.2, -5, "Hey, Bolt. Play jazz!")], "Hey Bolt, play jazz.", []),                           # the same words
+    ([(-6, -5, "Hey Bolt, play a."), (-6.5, -5, "Hey Bolt, play b."), (-7, -5, "Hey Bolt, play c."), (-7.2, -5, "Hey Bolt, play d.")], "Hey Bolt, play a.", ["play b.", "play c."]),
+    ([(-6, -5, "Hey Bolt, play a."), (-6.5, -5, "Hey Bolt, play b.")], "Hey Bolt, play b.", ["play a."]),                            # the second was chosen
+]
+
 if __name__ == "__main__":
     wrong = [(t, digits(t), want) for t, want in DIGITS.items() if digits(t) != want]
     wrong += [(t, got, want) for t, want in SLIPS.items() if (got := second_guess(None, None, t, cities=False)) != want]
@@ -97,7 +105,10 @@ if __name__ == "__main__":
     from two_minds import sure_of
     wrong += [(t, got, want) for p, q, t, loud, want in SURE if (got := sure_of(p, q, t, loud)) != want]
     wrong += [(f"{said} / {heard}", got, want) for said, heard, want in FAIR if (got := real_score(said, heard) == 1) != want]
+    from two_minds import others
+    wrong += [(text, got, want) for v, text, want in OTHERS if (got := others([(p, t) for p, _, t in v], [q for _, q, _ in v], v[0][2], text)) != want]
     for t, got, want in wrong:
         print(f"WRONG: {t!r} became {got!r}, not {want!r}")
-    print(f"{len(DIGITS) + len(SLIPS) + len(TWO) + len(FAIR) + len(SURE) - len(wrong)} of {len(DIGITS) + len(SLIPS) + len(TWO) + len(FAIR) + len(SURE)} right")
+    n = sum(map(len, (DIGITS, SLIPS, TWO, FAIR, SURE, OTHERS)))
+    print(f"{n - len(wrong)} of {n} right")
     sys.exit(bool(wrong))

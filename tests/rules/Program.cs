@@ -346,6 +346,14 @@ var made = new DateTime(2026, 12, 27, 9, 0, 0, DateTimeKind.Utc);
 foreach (var (hours, on) in new[] { (0.0, true), (11.9, true), (12.0, false), (30.0, false), (-1.0, false) })
     if (all++ >= 0 && SettingsStore.TestsOn(made.AddHours(12), made.AddHours(hours)) != on) { bad++; Console.WriteLine($"TESTS want {on} after {hours} h"); }
 all++; if (SettingsStore.TestsOn(new DateTime(1601, 1, 1).AddHours(12), made)) { bad++; Console.WriteLine("TESTS on without the file"); }
+var unclear = Bolt.Shell.Tools.Planner.Unclear(["Dollar rate at present."]);
+all++; if (!unclear.Contains("\"Dollar rate at present\"") || Bolt.Shell.Tools.Planner.Unclear([]) != "" || Bolt.Shell.Tools.Planner.Unclear(null) != "") { bad++; Console.WriteLine("UNCLEAR: " + unclear); }
+foreach (var (said, stops) in new[] { ("take grocery buying off of the list", true), ("delete milk from my list", true), ("clear my shopping list", false), ("take everything off my list", false),
+    ("delete the shopping list", false), ("remove my to-do list", false), ("I bought it all", false) })
+    if (all++ >= 0 && Bolt.Shell.Tools.Planner.EmptiesUnasked(new Bolt.Shell.Tools.ToolCall("my_list", ("list", "shopping"), ("action", "clear")), said) != stops) { bad++; Console.WriteLine($"EMPTIES want {stops}: {said}"); }
+all++; if (Bolt.Shell.Tools.Planner.EmptiesUnasked(new Bolt.Shell.Tools.ToolCall("my_list", ("list", "shopping"), ("action", "remove"), ("items", "milk")), "take milk off")) { bad++; Console.WriteLine("EMPTIES on remove"); }
+foreach (var (tool, asks) in new[] { ("forget", true), ("remove_watch", true), ("remove_shortcut", true), ("weather", false), ("my_list", false) })
+    if (all++ >= 0 && Bolt.Shell.Tools.Planner.Erases(new Bolt.Shell.Tools.ToolCall(tool, ("list", "x"))) is not null != asks) { bad++; Console.WriteLine($"ERASES want {asks}: {tool}"); }
 var pretended = Bolt.Shell.Tools.ChangeTools.Pretended("Shutting down");
 all++; if (!pretended.Title.Contains("only as a test")) { bad++; Console.WriteLine("PRETEND doesn't say so: " + pretended.Title); }
 var (dates, wrong) = CalendarCases.Run(); all += dates; bad += wrong;

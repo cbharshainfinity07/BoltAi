@@ -166,7 +166,7 @@ public sealed partial class IslandWindow
             if (s == "listening" && _content.Id is IslandStateId.AiWake or IslandStateId.AiListening) ShowAi(IslandStateId.AiListening);
             else if (s == "understanding" && _content.Id == IslandStateId.AiListening) ShowAi(IslandStateId.AiUnderstanding, "Understanding…");
         };
-        a.Heard += (text, ms) => { if (_phone is null) OnHeard(text, ms); };      // the microphone has no say in a phone's request
+        a.Heard += (text, ms) => { if (_phone is null) OnHeard(text, ms, a.Maybe); };      // the microphone has no say in a phone's request
         a.NotForMe += () =>      // a doubtful wake, and then words that weren't a request: go away without a word
         {
             if (!_ai || _phone is not null || _ask is not null) return;
@@ -303,6 +303,7 @@ public sealed partial class IslandWindow
     }
 
     string _heard = "";   // what was heard, for the action log
+    IReadOnlyList<string> _maybe = [];   // what it may have been instead
     int _session;     // bumped per session: an awaited step checks it so a cancelled session does nothing more
 
     void BeginSession()
@@ -324,9 +325,10 @@ public sealed partial class IslandWindow
         _ringer?.Stop();              // someone is talking: quiet. It goes on afterwards if that didn't stop it
     }
 
-    void OnHeard(string text, int ms)
+    void OnHeard(string text, int ms, IReadOnlyList<string>? maybe = null)
     {
         if (!_ai) return;
+        _maybe = maybe ?? [];
         Log.Information("Voice: heard {Text} (speech to text {Ms} ms)", _message is null || Messages.Show ? Messages.ForLog(text) : $"(a message, {text.Length} characters)", ms);
         bool locked = !_devSession && _phone is null && LockedPc.Now;       // whoever is asking may be anybody
         if (Care.For(text) is { } care)                  // before everything else, whatever was going on
@@ -515,12 +517,14 @@ public sealed partial class IslandWindow
     {
         if (!_devSession && !_watchRun && _phone is null && LockedPc.Now) { Locked(); return; }
         int session = _session;
-        if (Private.IsMatch(heard))
+        var maybe = heard == _heard && _settings.Current.AiChoosesWords ? _maybe.Where(m => !Messages.StaysHere(m)).ToList() : [];
+        if (Private.IsMatch(heard) || maybe.Any(Private.IsMatch))
         {
             Fail("I keep that on this PC", "Requests about passwords, cards or banking aren't sent to the AI",
                  "I don't send anything about passwords or banking to the AI.");
             return;
         }
+        if (maybe.Count > 0) Log.Information("Voice: not sure of that, the AI also gets {Maybe}", maybe);
         ShowAi(IslandStateId.AiUnderstanding, "Thinking…");
         _planCts?.Cancel();
         var cts = _planCts = new CancellationTokenSource();
@@ -531,7 +535,7 @@ public sealed partial class IslandWindow
         {
             r = await new Planner(_settings.Current.AiModel).RunAsync(heard, ctx, QuickAsync,
                 (n, call) => _ui.Invoke(() => { if (live()) ShowAi(IslandStateId.AiExecuting, n > 1 ? $"Step {n} · {DescribeCall(call)}" : DescribeCall(call)); }),
-                cts.Token, [.. _talk], VoiceCommands.IsFollowUp(heard) ? Recent() : null);
+                cts.Token, [.. _talk], VoiceCommands.IsFollowUp(heard) ? Recent() : null, maybe);
         }
         catch (OperationCanceledException) { return; }
         catch (Exception ex)

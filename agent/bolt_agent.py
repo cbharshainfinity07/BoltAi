@@ -14,7 +14,7 @@ Shell -> agent                          Agent -> shell
   {"t":"say","text":"...","voice":"af_heart"}   natural voice (natural_voice.py, Kokoro)
   {"t":"hints","words":[...]}             (no reply) names to expect, e.g. artists the user plays
   {"t":"quit"}                            {"t":"level","v":0.0-1.0}         mic or voice loudness, ~12 per second
-                                          {"t":"heard","text":"...","ms":n} final transcript ("" = nothing heard)
+                                          {"t":"heard","text":"...","ms":n} final transcript ("" = nothing heard); "maybe": ["..."] other versions, if it was close
                                           {"t":"spoken"}                    reply finished (or was cut off)
                                           {"t":"spoken","failed":true}      nothing was said: natural voice not
                                                                             available, so Bolt uses a Windows voice
@@ -438,7 +438,8 @@ class Agent:
         ms = int((time.perf_counter() - t0) * 1000)
         log(f"heard in {ms} ms ({len(pcm) / RATE:.1f}s audio): {words(text)}")
         if not self.cancel.is_set():
-            send(t="heard", text=text, ms=ms)
+            maybe = self.maybe if text == guess and text.strip() else []      # a command Bolt knows needs no second opinion
+            send(t="heard", text=text, ms=ms, **({"maybe": maybe} if maybe else {}))
         self._rest()
 
     hints: list[str] = []
@@ -483,6 +484,7 @@ class Agent:
     def transcribe(self, pcm: np.ndarray) -> str:
         """What was said: by both speech models together if there are two, else by Whisper."""
         self.unsure = loud = False
+        self.maybe = []
         if self.cleaner:
             try:
                 if loud := self.cleaner.noisy(pcm):
@@ -494,13 +496,14 @@ class Agent:
         if self.parakeet:
             try:
                 from two_minds import understand
-                text, how = understand(self.whisper, self.parakeet, pcm, self.prompt(), loud)
+                text, how = understand(self.whisper, self.parakeet, pcm, self.prompt(), loud, maybe=self.maybe)
                 log("two models:", how)
                 return text
             except Exception as e:  # noqa: BLE001
                 log("second speech model failed:", e)
         return self.whisper_alone(pcm)
 
+    maybe: list[str] = []                # other versions of what was said, when the choice was close (two_minds.others)
     unsure = False                       # whisper_alone's words were a guess
     sure, guesses = 0.0, []              # how sure it was of them, and its other guesses, for the exams that choose the limits
 

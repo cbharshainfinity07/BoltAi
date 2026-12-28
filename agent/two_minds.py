@@ -31,6 +31,8 @@ MADE_UP = -20.0, -3.0   # the same for a command Bolt knows, which is right far 
 
 # How Parakeet writes "Hey Bolt". In fast speech it takes it for a name and goes on with a story: "Habold paused the music". So the
 # request itself is judged, with whichever of these fits the sound best in front of it.
+CLOSE = 4.0         # when the two best versions are closer than this, the others go along, for the AI to choose by what makes sense
+FAR = 12.0          # but none that is this much worse than the best
 WAKE = ["Hey Bolt,", "Hey Bolt.", "Hey both,", "Habold", "Hable", "A bolt", "He bolts", "Hey bowl,"]
 HEY = re.compile(r"hey,? bolt\W+(?=\w)", re.I)
 JUST_WAKE = re.compile(r"\W*(?:hey|hi|he|a)?\W*bolt[sz]?\W*", re.I)
@@ -191,11 +193,32 @@ def sure_of(p: float, q: float, text: str, loud: bool = True, doubt=None) -> boo
     return p / n >= low[0] or q / n >= low[1] or not loud and (p >= CALM_DOUBT[0] or q >= CALM_DOUBT[1])
 
 
+def points(p: float, q: float, text: str, wrote: str, weights=None) -> float:
+    """How good a version is: Parakeet's log chance p, Whisper's q, and whether it starts like a request. wrote: Whisper's own first choice."""
+    fast, word, own = weights or (FAST, WORD, OWN)
+    return fast * p + q + word * len(text.split()) + STARTS * starts_well(text) + own * (text == wrote)
+
+
+def others(asked: list, heard: list, wrote: str, text: str) -> list[str]:
+    """Up to two other versions if the choice was close. By sound nothing tells them apart any more, but the AI can: "Tolerate at present" or
+    "Dollar rate at present"? Of 321 such requests by real people in a calm room it got 197 right, the sound alone 183 (2026-12-28)."""
+    from bolt_agent import without_wake
+    ranked, seen = [], set()
+    for score, t in sorted(((points(p, q, t, wrote), t) for (p, t), q in zip(asked, heard)), reverse=True):
+        t = without_wake(digits(t)).strip()
+        if same(t) and same(t) not in seen:
+            seen.add(same(t))
+            ranked.append((score, t))
+    if len(ranked) < 2 or ranked[0][0] - ranked[1][0] >= CLOSE:
+        return []
+    mine = same(without_wake(text))
+    return [t for score, t in ranked if ranked[0][0] - score < FAR and same(t) != mine][:2]
+
+
 def choose(asked: list, heard: list, named: int, wrote: str, loud: bool = True, weights=None, doubt=None) -> str | None:
     """The best of the versions, or None if neither model is sure of it. asked: (Parakeet's log chance, text), heard: Whisper's; the last
     `named` of them name a real city; wrote: Whisper's own first choice; loud: the room."""
-    fast, word, own = weights or (FAST, WORD, OWN)
-    both = [(fast * p + q + word * len(t.split()) + STARTS * starts_well(t) + own * (t == wrote), t) for (p, t), q in zip(asked, heard)]
+    both = [(points(p, q, t, wrote, weights), t) for (p, t), q in zip(asked, heard)]
     sure = {t: sure_of(p, q, t, loud, doubt) for (p, t), q in zip(asked, heard)}
     n = len(both) - named
     both, cities = both[:n], sorted(both[n:], reverse=True)
@@ -207,9 +230,9 @@ def choose(asked: list, heard: list, named: int, wrote: str, loud: bool = True, 
     return best if sure[best] else None
 
 
-def understand(whisper, parakeet, pcm: np.ndarray, prompt: str, loud: bool = True, note: dict | None = None) -> tuple[str, str]:
+def understand(whisper, parakeet, pcm: np.ndarray, prompt: str, loud: bool = True, note: dict | None = None, maybe: list | None = None) -> tuple[str, str]:
     """The request as text, and how it was decided (for the log). loud: a room with noise or other voices (clean.py); note: gets what the
-    choice was made from (tests/voice/pick_test.py)."""
+    choice was made from (tests/voice/pick_test.py); maybe: gets the other versions, if it was close (others)."""
     from second_guess import spelled_like
     x = speech_only(pcm)
     if not len(x):
@@ -259,4 +282,6 @@ def understand(whisper, parakeet, pcm: np.ndarray, prompt: str, loud: bool = Tru
     text = digits(best)
     if cities:                       # nearly a city's name: looser if the models disagree, or a real town that isn't on the list would be swapped
         text = spelled_like(text, 0.85 if where(slow[0]) == where(fast[0][0]) else 0.7)
+    if maybe is not None:
+        maybe += others(asked, heard, slow[0], text)
     return text, f"Whisper {slow[0]!r}, Parakeet {fast[0][0]!r}"
