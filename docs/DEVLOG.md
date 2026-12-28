@@ -1383,3 +1383,18 @@ Then 24 of those requests (12 where the first version was wrong and another one 
 
 - The AI can't empty a list any more unless the user said so ("clear", "empty", "everything", "delete the list").
 - When the words were a close choice, Bolt asks before the AI empties a list, forgets a fact, or removes a shortcut or a watch. Files, apps and power ask anyway.
+
+### A PC whose microphone comes and goes (2026-12-28)
+
+Without a microphone at the start, the whole voice part ended ("Error querying device -1") and "Hey Bolt" stayed dead until Bolt was started again. A microphone pulled out while Bolt ran was not noticed at all. Now `agent/microphone.py` looks after it:
+
+- **None there:** the voice starts anyway, and looks every 3 seconds whether Windows has one (0.01 ms a look; the sound library is left alone until there is one).
+- **Pulled out:** no blocks of sound for two looks means it's gone. A quiet room still gives blocks, so silence is no mistake.
+- **There, but it won't open** (blocked in Windows' settings, or taken by another app): tried less and less often, at most once a minute.
+- The sound library only knows the devices from when it started, so it is started again for a new one (20 ms), never while Bolt is speaking.
+- Replies go to the speaker Windows uses at that moment. Before, they went to the one from when Bolt started.
+- The shortcut and the settings window say "I can't find a microphone" and what to do.
+
+`tests/voice/mic_test.py` checks this with a pretend sound library in a second (9 of 9). `mic_real.py` does it on GitHub's PC with a virtual sound card (run 52235576574, 10 of 10): said none was there; noticed the new one after 1 s (5 s in the two runs before); heard "Hey Bolt, what time is it?" through it; noticed it was switched off after 8 s; noticed it was back after 2 s; heard the request again, and once more after Windows' sound service was restarted. Two runs before that failed because the test itself didn't really take the microphone away. Not tried with a real USB or Bluetooth headset.
+
+If a second microphone is plugged in while the first still works, Bolt stays with the first until it's gone or Bolt is started again.
