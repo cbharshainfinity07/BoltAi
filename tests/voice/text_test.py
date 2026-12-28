@@ -54,7 +54,10 @@ def two(whisper: list, parakeet: list, sure: dict) -> str:
         def write(self, *_): return [(t, sure.get(t, -1.0)) for t in parakeet]
         def likely(self, _, texts): return [sure.get(t, -1.0) for t in texts]
     T.Whisper, T.speech_only = W, lambda pcm: pcm
-    return T.understand(None, P(), np.zeros(16000, np.float32), "", loud=False)[0]
+    maybe = []                                                  # as Bolt itself asks: without it, 0.2.1's crash here went unseen
+    text = T.understand(None, P(), np.zeros(16000, np.float32), "", loud=False, maybe=maybe)[0]
+    assert text not in maybe
+    return text
 
 
 TWO = [                                                         # Whisper's texts, Parakeet's, how likely; what Bolt should make of it

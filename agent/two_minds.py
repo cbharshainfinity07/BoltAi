@@ -270,8 +270,8 @@ def understand(whisper, parakeet, pcm: np.ndarray, prompt: str, loud: bool = Tru
     if (mine := unique[same(slow[0])]) not in first:
         first.append(mine)
     if cities:
-        best, *others = fair(parakeet, e, cities)              # Bagalkot and Bagalkote are one place, not rivals
-        cities = [best] + [c for c in others if difflib.SequenceMatcher(None, best[1].split(" in ")[-1], c[1].split(" in ")[-1]).ratio() < 0.85][:1]
+        best, *rest = fair(parakeet, e, cities)              # Bagalkot and Bagalkote are one place, not rivals
+        cities = [best] + [c for c in rest if difflib.SequenceMatcher(None, best[1].split(" in ")[-1], c[1].split(" in ")[-1]).ratio() < 0.85][:1]
     asked = first + cities
     heard = w.likely([t for _, t in asked])
     if note is not None:
