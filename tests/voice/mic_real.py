@@ -90,14 +90,28 @@ def main(helper: Path, out: Path) -> int:
     timed("Plugged in: Bolt notices", 40, ok=True)
     time.sleep(12)                                            # its reply voice loads meanwhile
     ask("It hears a request through it")
-    card = "Get-PnpDevice -Class MEDIA | ? { $_.HardwareID -contains 'VBAudioVACWDM' }"
-    print(ps(f"{card} | Disable-PnpDevice -Confirm:$false; ({card}).Status"), flush=True)
-    timed("Pulled out while Bolt runs: it notices", 40, ok=False)
-    check("... and goes on running", p.poll() is None)
-    print(ps(f"{card} | Enable-PnpDevice -Confirm:$false; ({card}).Status"), flush=True)
-    timed("Back in: it notices", 60, ok=True)
-    time.sleep(2)
-    ask("It hears a request again")
+    # Windows won't switch the card itself off while it's in use. Its microphone can go, as when a headset is unplugged; or the whole sound service
+    there = ctypes.windll.winmm.waveInGetNumDevs
+    ends = "Get-PnpDevice -Class AudioEndpoint | ? { $_.FriendlyName -match 'CABLE' -and $_.InstanceId -match '0\\.0\\.1\\.' }"
+    ways = [("its microphone", f"{ends} | Disable-PnpDevice -Confirm:$false; ({ends}).Status", f"{ends} | Enable-PnpDevice -Confirm:$false; ({ends}).Status"),
+            ("Windows' sound", "Stop-Service AudioSrv -Force; (Get-Service AudioSrv).Status", "Start-Service AudioSrv; (Get-Service AudioSrv).Status")]
+    pulled = 0
+    for name, off, on in ways:
+        while not q.empty():
+            q.get_nowait()
+        print(name, "off:", ps(off), flush=True)
+        time.sleep(1)
+        if there():
+            print(name, "is still there for Windows, so this way says nothing about Bolt:", ps(on), flush=True)
+            continue
+        pulled += 1
+        timed(f"Pulled out while Bolt runs ({name}): it notices", 40, ok=False)
+        check("... and goes on running", p.poll() is None)
+        print(name, "on:", ps(on), flush=True)
+        timed(f"Back in ({name}): it notices", 60, ok=True)
+        time.sleep(2)
+        ask(f"It hears a request again ({name})")
+    check("The microphone could be pulled out at all", pulled)
     print(ps("Restart-Service AudioSrv -Force; (Get-Service AudioSrv).Status"), flush=True)      # what a driver update does
     time.sleep(20)
     ask("It hears a request after Windows' sound was restarted")
