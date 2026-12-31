@@ -124,7 +124,7 @@ try {
   check("held still first, it drags", d[0] === "left down" && d[1].startsWith("move") && d[2] === "left up", d);
   const w = await box("#wheel"); await touch("touchStart", w.x, w.y); await touch("touchMove", w.x, w.y - 52); await touch("touchEnd"); await nap(100);
   check("the wheel scrolls", (await hand()).at(-1) === "wheel -2.0", (await hand()).at(-1));
-  await tap("#keyboard"); await cdp("Input.insertText", { text: "Hello" }); await nap(80); await js("keysin.value=keysin.value.slice(0,-1);keysin.dispatchEvent(new Event('input'))"); await tap('[data-key="ctrl"]'); await cdp("Input.insertText", { text: "a" }); await nap(120); d = (await hand()).slice(-3);
+  await tap("#keyboard"); await cdp("Input.insertText", { text: "Hello" }); await nap(80); await js("keysin.value=keysin.value.slice(0,-1);keysin.dispatchEvent(new Event('input'))"); await tap('[data-key="ctrl"]'); await cdp("Input.insertText", { text: "a" }); await until(async () => (await hand()).at(-1).endsWith("a"), 3000); d = (await hand()).slice(-3);
   check("typing, deleting and Ctrl+A reach the PC", d.join() === "type Hello,key backspace,key ctrl+a", d);
   await look("8-control-keys"); await tap("#keyboard");
   await tap("#zoom"); await nap(400); await look("9-control-zoom"); await tap("#zoom");
