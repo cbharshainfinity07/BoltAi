@@ -85,15 +85,49 @@ public partial class IslandWindow : IPhoneHost
 
     // ---- the live screen
 
-    UI.PhoneBar? _phoneBar;
+    /// <summary>The phone that sees and controls this PC now. The notch carries a red dot then; when it's out of sight, the edge of the screen does.</summary>
+    string? _phoneHere;
+    Action? _phoneStop;
+    UI.PhoneDot? _phoneDot;
 
     public bool ScreenAllowed => _settings.Current.PhoneScreen;
     public IPcScreen ScreenForPhone() => new PcScreen();
     public void ScreenInUse(string? phone, Action stop) => _ui.BeginInvoke(() =>
     {
-        _phoneBar?.Close(); _phoneBar = null;
-        if (phone is not null) (_phoneBar = new UI.PhoneBar(phone, stop)).Show();
+        _phoneDot?.Close(); _phoneDot = null;
+        (_phoneHere, _phoneStop) = (phone, stop);
+        if (phone is not null && !_ai && _ringing is null) ShowPhone(false);
+        else if (_content.Id == IslandStateId.PhoneControl) ShowRest();
+        else Push();
     });
+
+    /// <summary>Who it is, with Stop: for a moment when it starts, and after a click on the red dot.</summary>
+    void ShowPhone(bool clicked)
+    {
+        if (_phoneHere is not { } name) return;
+        _clockTimer.Stop(); _collapseTimer.Stop(); _activityTimer.Stop();
+        _mediaExpanded = false;
+        _content = IslandContent.Card(IslandStateId.PhoneControl, name, "Sees and controls this PC");
+        _eventTs = System.Diagnostics.Stopwatch.GetTimestamp();
+        _expireOnLeave = clicked;      // stays until the pointer leaves
+        Push(); StateChanged?.Invoke(_content.Id);
+        if (!clicked) { _activityTimer.Interval = TimeSpan.FromSeconds(4); _activityTimer.Start(); }
+    }
+
+    void ClickPhone(float x, float y)
+    {
+        var (bx, by, bw, bh) = CardBox(_content.ExpandedH);
+        if (Hit(UtilRects.FileCard(bx, by, bw, bh).Chip, x, y, 6)) _phoneStop?.Invoke();
+        ShowRest();
+    }
+
+    /// <summary>The dot at the edge of the screen, only while the notch is out of sight.</summary>
+    void PlaceDot()
+    {
+        bool want = _phoneHere is not null && (_away || _fullscreenHidden);
+        if (want && _phoneDot is null) (_phoneDot = new UI.PhoneDot(_phoneHere!, () => _phoneStop?.Invoke())).Show();
+        else if (!want && _phoneDot is { } dot) { _phoneDot = null; dot.Close(); }
+    }
 
     // ---- talking to the phone: this PC writes down what was said there, and the answer is spoken there
 

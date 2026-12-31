@@ -99,8 +99,10 @@ try {
   check("the phone's Back button goes home", await until(() => shown("#home")));
 
   check("“Control my PC” is there", await until(() => shown("#control-pc")));
+  await js("window.asked=[];Element.prototype.requestFullscreen=function(o){asked.push(this===document.documentElement&&navigator.userActivation.isActive&&o.navigationUI);return Promise.resolve()}");      // a browser without a window refuses it
   await tap("#control-pc");
   check("it asks for the PIN first, every time", (await shown("#lock")) && (await js("pinwhy.textContent")).startsWith("to see and control"));
+  check("the tap asks for the whole screen, without the browser's bars", (await js("asked.join()")) === "hide", await js("asked"));
   await look("6-control-pin");
   await pin("1234");
   check("a wrong one doesn't open it", await until(async () => (await js("pinerror.textContent")).includes("4 tries")) && !(await shown("#control")));

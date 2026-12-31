@@ -41,8 +41,8 @@ Switch it on first in **Bolt Settings › Phone** (*Let my phone see this PC's s
 PC** on the phone and type your PIN. The PC checks it, every time.
 
 The PC's screen is on top, in its own colours. Below it: a touchpad (tap to click, hold and move to drag, two fingers to scroll), a wheel, and buttons for click,
-right click, Bolt, the keyboard and zoom. Turn the phone sideways for a bigger picture and drag straight on it. While it runs, a bar on the PC says so and has a
-**Stop** button. It also ends with **End**, when you leave the page, when the line breaks, and after five minutes without a touch.
+right click, Bolt, the keyboard and zoom. Turn the phone sideways for a bigger picture and drag straight on it. While it runs, there is a red dot in
+Bolt's notch (at the left edge of the screen when the notch has made room for a window); click it to see which phone it is, and for **Stop**. It also ends with **End**, when you leave the page, when the line breaks, and after five minutes without a touch.
 
 Only what changed on the screen is sent, as pictures, locked like everything else. A still screen costs almost no data; a video costs a lot and won't be smooth.
 Only the main screen is shown. A locked PC, and Windows' question for an administrator, can't be seen or used from the phone: Windows doesn't allow it.
@@ -69,7 +69,7 @@ One relay is enough for you and your friends. Each PC has its own room there, an
 | Guessing the pairing code | 12 characters (about 10¹⁸ codes), good for one phone and 5 minutes, slowed down by PBKDF2; five wrong tries cancel it |
 | Somebody picks up your phone | A PIN, checked by the PC, after 5 minutes without use; five wrong ones in a row remove the phone |
 | A lost phone | **Remove** in Settings: its key is gone from the PC at that moment |
-| Somebody with your unlocked phone wants to see the PC | The PIN again, every time, checked by the PC; off until switched on; a bar with **Stop** on the PC |
+| Somebody with your unlocked phone wants to see the PC | The PIN again, every time, checked by the PC; off until switched on; a red dot on the PC, with **Stop** |
 | A removed phone pretends to be the PC | The relay asks the PC for a secret that phones never get |
 | Something risky by accident | The same yes/no questions as by voice; no answer in a minute means no |
 

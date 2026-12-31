@@ -227,13 +227,19 @@ public sealed class IslandRenderer : IDisposable
     List<Elem> LayoutFor(RenderRequest r)
     {
         var c = r.Content;
-        if (c.Kind == ShapeKind.Idle) return [];
+        if (c.Kind == ShapeKind.Idle && !c.Live) return [];
         var d = IslandSpec.Dims(c.Kind, c.ExpandedH, r.Mode, false, c.Split);
         float cx = (float)IslandSpec.CanvasW / 2, top = (float)d.Top;
         float x = cx - (float)d.W / 2;
         var ring = RingBox(x + (float)d.W + (float)IslandSpec.BubbleGap + (float)d.Bubble / 2, top + (float)d.Bubble / 2, (float)d.Bubble / 2);
-        return _painter!.Layout(c, x, top, (float)d.W, (float)d.H, ring);
+        var list = c.Kind == ShapeKind.Idle ? [] : _painter!.Layout(c, x, top, (float)d.W, (float)d.H, ring);
+        // like a camera's light: in the middle of the notch, and small at the top of an open card
+        if (c.Live && c.Id != IslandStateId.PhoneControl)
+            list.Add(c.Kind == ShapeKind.Expanded ? LiveDot(cx, top + 8, 6) : LiveDot(cx, top + (float)d.H / 2, 9));
+        return list;
     }
+
+    static Elem LiveDot(float x, float y, float size) => new("live", ElemKind.Dot, new Box(x - size / 2, y - size / 2, size, size), 0, Enter.Bounce, Tone: Tone.Red);
 
     static Box RingBox(float cx, float cy, float r) => new(cx - r * 0.52f, cy - r * 0.52f, r * 1.04f, r * 1.04f);
 

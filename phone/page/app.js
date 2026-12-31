@@ -337,6 +337,15 @@ $("forget").onclick = async () => { if (confirm("Disconnect this phone from your
 
 // the keyboard opens: keep the newest message and the box above it (an iPhone draws its keyboard over the page)
 new ResizeObserver(() => { $("log").scrollTop = $("log").scrollHeight; }).observe($("log"));
+// the whole screen, without Chrome's bars, from the first tap on; whoever leaves it is left alone until the next "Control my PC"
+let wantsFull = true;
+addEventListener("click", (e) => {
+  if (e.target.closest("#control-pc")) wantsFull = true;
+  if (!wantsFull || !saved || document.fullscreenElement || e.target.closest("input, textarea") || !matchMedia("(pointer: coarse)").matches || matchMedia("(display-mode: fullscreen)").matches) return;
+  document.documentElement.requestFullscreen?.({ navigationUI: "hide" }).catch(() => {});
+});
+document.addEventListener("fullscreenchange", () => { if (!document.fullscreenElement && !document.hidden) wantsFull = false; });
+
 window.visualViewport?.addEventListener("resize", () => { document.body.style.height = `${visualViewport.height}px`; scrollTo(0, 0); });
 
 // ---- begin

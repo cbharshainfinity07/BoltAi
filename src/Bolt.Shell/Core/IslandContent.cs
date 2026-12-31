@@ -35,6 +35,9 @@ public enum IslandStateId
 
     // Phase 5 — file and calendar events (transient)
     FileSaved, Downloading, CalendarAlert, DropZone, Shelf,
+
+    // a phone sees and controls this PC: who, with Stop
+    PhoneControl,
 }
 
 /// <summary>
@@ -47,6 +50,9 @@ public sealed record IslandContent(IslandStateId Id, ShapeKind Kind, double Expa
 {
     /// <summary>Now-playing data for media states (and the second-activity bubble while media plays).</summary>
     public MediaInfo? Media { get; init; }
+
+    /// <summary>A phone sees and controls this PC: a red dot, whatever the island shows.</summary>
+    public bool Live { get; init; }
 
     /// <summary>Output devices for the media player's picker (MediaOutputs).</summary>
     public IReadOnlyList<AudioOutput>? Outputs { get; init; }

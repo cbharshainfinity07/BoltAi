@@ -402,11 +402,12 @@ public sealed partial class IslandWindow : IDisposable
     {
         var set = _settings.Current;
         var motion = MotionOverride ?? MotionParams.For(set.Motion);
-        _content = WithWatch(_content);
+        _content = WithWatch(_content) with { Live = _phoneHere is not null };
         bool away = set.MakeRoom && _under?.Covered == true && !_ai && _content.Id is IslandStateId.Idle or IslandStateId.MediaCompact
             or IslandStateId.TimerCompact or IslandStateId.StopwatchCompact or IslandStateId.ShelfCompact;
         if (away && !_away) _hover = _pressed = _clickArmed = false;
         _away = away;
+        PlaceDot();
         _renderer?.Submit(new RenderRequest(++_seq, _content, set.Placement, _hover, _pressed, motion, SlowMotion, !ClientAreaAnimationEnabled(), _eventTs, away));
         UpdateRegion(settled: false);
     }
@@ -505,6 +506,7 @@ public sealed partial class IslandWindow : IDisposable
     {
         if (hidden == _fullscreenHidden) return;
         _fullscreenHidden = hidden;
+        PlaceDot();
         ShowWindow(_hwnd, hidden ? SW_HIDE : SW_SHOWNOACTIVATE);
         if (!hidden) SetWindowPos(_hwnd, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOACTIVATE | 0x1 | 0x2);
         Log.Information("Full-screen app {State}; island {Vis}", hidden ? "opened" : "closed", hidden ? "hidden" : "shown");
@@ -593,6 +595,8 @@ public sealed partial class IslandWindow : IDisposable
                         float mx = (short)((long)l & 0xFFFF) / k, my = (short)(((long)l >> 16) & 0xFFFF) / k;
                         if (_content.Split && _content.Watch is not null && mx > IslandSpec.CanvasW / 2 + IslandSpec.Dims(_content.Kind, _content.ExpandedH, _settings.Current.Placement, _hover, false).W / 2)
                             ShowWatches();   // the bubble holds Bolt Watch
+                        else if (_content.Live && (_content.Id == IslandStateId.Idle || _content.Kind == ShapeKind.Compact && Math.Abs(mx - IslandSpec.CanvasW / 2) < 26))
+                            ShowPhone(true);   // the red dot
                         else switch (_content.Id)
                         {
                             case IslandStateId.MediaExpanded:
@@ -619,6 +623,9 @@ public sealed partial class IslandWindow : IDisposable
                                 break;
                             case IslandStateId.ClipHistory or IslandStateId.Notes:
                                 ClickList(mx, my);
+                                break;
+                            case IslandStateId.PhoneControl:
+                                ClickPhone(mx, my);
                                 break;
                             case IslandStateId.Watching:
                                 ClickWatches(mx, my);
@@ -712,6 +719,7 @@ public sealed partial class IslandWindow : IDisposable
             var abd = new APPBARDATA { cbSize = Marshal.SizeOf<APPBARDATA>(), hWnd = _hwnd };
             SHAppBarMessage(ABM_REMOVE, ref abd);
         }
+        _phoneDot?.Close();
         _under?.Dispose();
         DisposeVoice();
         _renderer.Dispose();

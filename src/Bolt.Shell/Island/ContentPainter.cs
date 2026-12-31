@@ -16,7 +16,7 @@ internal readonly record struct Box(float X, float Y, float W, float H)
 /// <summary>Art, Wave, Progress and Liquid are media elements; the last three are drawn live from the clock while playing.</summary>
 internal enum ElemKind { Text, Dot, Ring, ChipBg, Bar, Icon, Art, Wave, Progress, Liquid, Volume, Arc, Orb, VoiceBars, Mark }
 internal enum TextStyle { Time, Title, Body, Chip, Big, Small }
-internal enum Tone { White, Grey, Amber, AmberFill, Green, Placeholder, Red, Blue, Track, Dim, Soft, GreenFill }
+internal enum Tone { White, Grey, Amber, AmberFill, Green, Placeholder, Red, Blue, Track, Dim, Soft, GreenFill, Black }
 
 /// <summary>Where the output picker's parts sit. Shared by layout (drawing) and the window (clicks).</summary>
 internal readonly record struct OutputRects(Box Back, Box Title, Box More, Box[] Rows)
@@ -182,6 +182,7 @@ internal sealed class ContentPainter : IDisposable
         _brush[Tone.Green] = ctx.CreateSolidColorBrush(new Color4(0.204f, 0.78f, 0.349f, 1));   // #34C759
         _brush[Tone.GreenFill] = ctx.CreateSolidColorBrush(new Color4(0.204f, 0.78f, 0.349f, 0.2f));
         _brush[Tone.Placeholder] = ctx.CreateSolidColorBrush(new Color4(0.11f, 0.11f, 0.118f, 1));
+        _brush[Tone.Black] = ctx.CreateSolidColorBrush(new Color4(0, 0, 0, 1));
         _brush[Tone.Red] = ctx.CreateSolidColorBrush(new Color4(1f, 0.271f, 0.227f, 1));                 // #FF453A
         _brush[Tone.Blue] = ctx.CreateSolidColorBrush(new Color4(0.039f, 0.518f, 1f, 1));                 // #0A84FF
         _brush[Tone.Track] = ctx.CreateSolidColorBrush(new Color4(1, 1, 1, 0.16f));
@@ -281,6 +282,17 @@ internal sealed class ContentPainter : IDisposable
                 float rowY = iy + 52, bottom = y + h - pad;
                 for (int i = 0; rowY + 14 <= bottom; i++, rowY += 22)
                     list.Add(new Elem($"row{i}", ElemKind.Bar, new Box(ix, rowY, w - 2 * pad - 12, 14), 3 + i, Tone: Tone.Placeholder));
+                break;
+            }
+            case IslandStateId.PhoneControl:
+            {
+                var r = UtilRects.FileCard(x, y, w, h);
+                float tx = x + pad + 32, tw = r.Chip.X - 10 - tx;
+                list.Add(new Elem("live", ElemKind.Dot, new Box(x + pad + 8, y + h / 2 - 6, 12, 12), 0, Enter.Bounce, Tone: Tone.Red));
+                list.Add(Text("title", Fit(TextStyle.Title, c.Line1, tw), TextStyle.Title, Tone.White, tx, r.Text.Y, tw, 22, TextAlignment.Leading, 1));
+                list.Add(Text("subtitle", Fit(TextStyle.Body, c.Line2, tw), TextStyle.Body, Tone.Grey, tx, r.Text.Y + 22, tw, 20, TextAlignment.Leading, 2));
+                list.Add(new Elem("stop", ElemKind.ChipBg, r.Chip, 3, Enter.Bounce, Tone: Tone.White));
+                list.Add(Text("stopt", "Stop", TextStyle.Title, Tone.Black, r.Chip.X, r.Chip.Y, r.Chip.W, r.Chip.H, TextAlignment.Center, 3));
                 break;
             }
             case IslandStateId.MediaCompact:
