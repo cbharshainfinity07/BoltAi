@@ -358,3 +358,5 @@ Two parts are separate:
 **If Bolt made you smile, leave a ⭐**
 
 </div>
+
+<!-- The videos above were uploaded through GitHub's own README editor, so they play on the page. -->
