@@ -44,6 +44,9 @@ QUIET_S = 0.7                     # this much silence means the user has finishe
 NOISY_DB = 28.0                   # "Hey Bolt" less than this much louder than the room: follow the user's voice (follow.py)
 NOISY_QUIET_S = 0.65              # the same in a noisy room, where only the user's own voice counts
 SAME_VOICE = 0.25                 # how sure the follower must be that it's still the user (0.3 cut off 11% of sentences early, this 7%)
+NOISY_LEAD = 4                    # frames kept before the user's first word there
+GO_ON = True                      # nothing understood there: somebody else's words, so go on listening for the user's
+NOISY_LONGEST_S = 16.0            # but not longer than this in all
 KEEP_AFTER = 3                    # frames kept after the user's last word
 END_OF_BOLT = 12                  # frames of talk after waking that may be just the rest of "Bolt" (1 s, for slow voices and echo)
 # what the speech models write for a scrap of sound; nobody says "Hey Bolt" and then only this
@@ -394,9 +397,11 @@ class Agent:
                         audio, follow = heard, None    # (all talk and no pause before the wake looks like a noisy room, too)
                         break
                     if quiet >= 0.4:                   # a real pause: "Hey Bolt" is over, keep a short lead-in only
-                        talked, audio, has_wake = 0, audio[-4:], False      # 4 frames: all quiet, no "Bolt" left in it
+                        lead = 4 if follow is None else max(4, min(NOISY_LEAD, int(quiet / dt)))
+                        talked, audio, has_wake = 0, audio[-lead:], False      # all quiet, no "Bolt" left in it
             if speech and quiet >= (QUIET_S if follow is None else NOISY_QUIET_S):
-                if has_wake and talked <= END_OF_BOLT:
+                go_on = GO_ON and follow is not None and len(heard) * dt < NOISY_LONGEST_S
+                if has_wake and talked <= END_OF_BOLT or go_on:
                     # Bolt often wakes before "Bolt" is over, and people wait a moment after "Hey Bolt". Was that all so far? The microphone
                     # goes on filling heard_q meanwhile, so nothing is lost (until 2026-12-27 it ended here with "Hey Bolt,")
                     try:
@@ -404,9 +409,9 @@ class Agent:
                             ready = self.transcribe(np.concatenate(audio if follow is None else audio[: end + KEEP_AFTER]))
                     except Exception:  # noqa: BLE001 - below it is tried again, and there it is reported
                         break
-                    if ONLY_WAKE.fullmatch(ready):
-                        log("only the wake word so far")
-                        ready, speech, talked, audio, has_wake = None, False, 0, audio[-4:], False
+                    if ONLY_WAKE.fullmatch(ready) or go_on and SCRAP.fullmatch(ready.strip()):
+                        log("only the wake word so far" if has_wake else "nothing for me so far")
+                        ready, speech, talked, audio, has_wake = None, False, 0, audio[-(4 if follow is None else NOISY_LEAD):], False
                         continue
                 break
             if not speech and waited >= 6.0:

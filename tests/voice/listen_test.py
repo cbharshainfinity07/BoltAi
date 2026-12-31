@@ -19,7 +19,7 @@ for m in ("sounddevice", "soundfile"):
     sys.modules.setdefault(m, types.ModuleType(m))
 import bolt_agent as B  # noqa: E402
 
-WAKE, ASK, OTHER = .2, .3, .1                                    # how loud a frame is says what it is
+WAKE, ASK, OTHER, STRANGER = .2, .3, .1, .4                                    # how loud a frame is says what it is
 frame = lambda v: np.full(B.FRAME, int(v * 32768), np.int16)
 
 
@@ -71,6 +71,22 @@ CASES = [                                                        # rest of "Bolt
     ("woke late, only Hey Bolt", 0, 0, 0, "", 2),
 ]
 
+
+
+def stranger() -> list[str]:
+    """A noisy room: somebody else sounds like the user for a moment, before the user says anything. Bolt used to give up there (2026-12-31)."""
+    a, got, _ = agent(True)
+    for f in [WAKE] * 5 + [OTHER] * 12 + [STRANGER] * 5 + [OTHER] * 14 + [ASK] * 12 + [OTHER] * 100:
+        a.heard_q.put(frame(f))
+    a._listen([frame(OTHER)] * 12 + [frame(WAKE)] * 7)
+    heard = got.get("text", "?")
+    a, got, _ = agent(True)                                      # and when it never ends, Bolt does stop
+    for f in ([STRANGER] * 5 + [OTHER] * 12) * 60:
+        a.heard_q.put(frame(f))
+    a._listen([frame(OTHER)] * 12 + [frame(WAKE)] * 7)
+    return [heard, got.get("text", "?"), "stopped" if a.heard_q.qsize() > 500 else "went on for too long"]
+
+
 if __name__ == "__main__":
     bad = 0
     for loud in (False, True):
@@ -79,5 +95,8 @@ if __name__ == "__main__":
             ok = text == want and times <= most
             bad += not ok
             print("ok   " if ok else "WRONG", "loud" if loud else "calm", "|", name, "|", repr(text), "| wrote it down", times, "times")
-    print(f"{2 * len(CASES) - bad} of {2 * len(CASES)} right")
+    ok = (got := stranger()) == ["what time is it?", "", "stopped"]
+    bad += not ok
+    print("ok   " if ok else "WRONG", "loud | somebody else first |", got)
+    print(f"{2 * len(CASES) + 1 - bad} of {2 * len(CASES) + 1} right")
     sys.exit(bool(bad))
