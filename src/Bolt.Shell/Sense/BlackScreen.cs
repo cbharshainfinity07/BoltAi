@@ -149,21 +149,25 @@ public static class BlackScreen
         {
             Place();
             if (_always || !_dyes) return;
-            IntPtr over = IntPtr.Zero, h = _h;
-            for (int i = 0; i < 1000 && (h = GetWindow(h, 3)) != IntPtr.Zero; i++)
-                if (IsWindowVisible(h) && (GetWindowLong(h, -20) & 0x20) == 0 && GetWindowRect(h, out var r) && r.right - r.left > 4 && r.bottom - r.top > 4
-                    && !(DwmGetWindowAttribute(h, 14, out int cloaked, 4) == 0 && cloaked != 0)) { over = h; break; }
+            IntPtr over = IntPtr.Zero, h = IntPtr.Zero;
+            for (int i = 0; i < 5000 && (h = FindWindowEx(IntPtr.Zero, h, null, null)) != IntPtr.Zero; i++)      // this way Windows names its own ones too
+                if (Layered(h)) { over = h; break; }
             if (over != IntPtr.Zero)
             {
                 if (!Hiding) { Hiding = true; MagSetFullscreenColorEffect(Black); }
                 if (over == _over) return;
                 _over = over;
-                Log.Information("Black screen: kept something from showing");
-                if (GetForegroundWindow() == over) { keybd_event(0x1B, 0, 0, 0); keybd_event(0x1B, 0, 2, 0); }      // it was opened from the phone: closed again
+                var kind = new System.Text.StringBuilder(100); GetClassName(over, kind, 100); Log.Information("Black screen: kept something from showing ({Kind})", kind.ToString());
+                if (GetForegroundWindow() is var front && (front == over || Layered(front))) { keybd_event(0x1B, 0, 0, 0); keybd_event(0x1B, 0, 2, 0); }      // it was opened from the phone: closed again
                 ThreadPool.QueueUserWorkItem(_ => Kept?.Invoke());
             }
             else if (Hiding) { _over = IntPtr.Zero; MagSetFullscreenColorEffect(_colours); Settle(); Hiding = false; }
         }
+
+        /// <summary>In sight, and in one of the layers Windows keeps above all ordinary windows. (What lets clicks through is an app's overlay: nearly always empty.)</summary>
+        static bool Layered(IntPtr h) =>
+            IsWindowVisible(h) && GetWindowBand(h, out uint band) && band > 1 && (GetWindowLong(h, -20) & 0x20) == 0 && GetWindowRect(h, out var r) && r.right - r.left > 4 && r.bottom - r.top > 4
+            && !(DwmGetWindowAttribute(h, 14, out int cloaked, 4) == 0 && cloaked != 0);
 
         static bool Failed(string what) { Log.Warning("Black screen: not possible here: {What} ({Error})", what, Marshal.GetLastWin32Error()); return false; }
         static void Settle() { for (int i = 0; i < 4; i++) if (DwmFlush() != 0) Thread.Sleep(17); }
@@ -249,7 +253,9 @@ public static class BlackScreen
     [StructLayout(LayoutKind.Sequential)] struct RECT { public int left, top, right, bottom; }
     [DllImport("user32")] static extern IntPtr SetWinEventHook(uint from, uint to, IntPtr mod, EventProc proc, uint process, uint thread, uint flags);
     [DllImport("user32")] static extern bool UnhookWinEvent(IntPtr hook);
-    [DllImport("user32")] static extern IntPtr GetWindow(IntPtr h, uint which);
+    [DllImport("user32", CharSet = CharSet.Unicode, EntryPoint = "FindWindowExW")] static extern IntPtr FindWindowEx(IntPtr parent, IntPtr after, string? cls, string? title);
+    [DllImport("user32", CharSet = CharSet.Unicode, EntryPoint = "GetClassNameW")] static extern int GetClassName(IntPtr h, System.Text.StringBuilder s, int n);
+    [DllImport("user32")] static extern bool GetWindowBand(IntPtr h, out uint band);      // not in Microsoft's documents; in every Windows since 8
     [DllImport("user32")] static extern bool IsWindowVisible(IntPtr h);
     [DllImport("user32", EntryPoint = "GetWindowLongW")] static extern int GetWindowLong(IntPtr h, int i);
     [DllImport("user32")] static extern bool GetWindowRect(IntPtr h, out RECT r);
