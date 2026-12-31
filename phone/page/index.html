@@ -3,7 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
-<meta name="theme-color" content="#000000">
+<meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#eeeeec" media="(prefers-color-scheme: light)">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Bolt">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
@@ -15,15 +16,17 @@
 <script type="module" src="app.js"></script>
 </head>
 <body>
+<canvas id="wall" aria-hidden="true"></canvas>
 <header>
-  <span id="dot" class="dot"></span><b id="title">Bolt</b><span id="state" aria-live="polite"></span>
+  <button id="back" class="lg round" aria-label="Back" hidden><svg viewBox="0 0 24 24"><path d="M14 6l-6 6 6 6"/></svg></button>
+  <span id="dot" class="dot"></span><span id="state" aria-live="polite"></span>
   <button id="forget" class="quiet" hidden>Disconnect</button>
 </header>
 
 <main id="pair" hidden>
-  <h1>Connect your PC</h1>
+  <h1 data-say="Connect your PC"></h1>
   <p>On your PC, open <b>Bolt Settings › Phone</b> and click <b>Connect a phone</b>.</p>
-  <p id="homefirst" class="tip" hidden>On an iPhone, do this first: tap <b>Share</b>, then <b>Add to Home Screen</b>, and open Bolt from there. Then type the code.</p>
+  <p id="homefirst" class="card lg" hidden>On an iPhone, do this first: tap <b>Share</b>, then <b>Add to Home Screen</b>, and open Bolt from there. Then type the code.</p>
   <form id="pairform">
     <label for="code">Code on the PC</label>
     <input id="code" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABCD-EFGH-JKLM" maxlength="20">
@@ -36,13 +39,32 @@
 </main>
 
 <main id="lock" hidden>
-  <h1>Enter your PIN</h1>
-  <form id="pinform">
-    <label for="pin">PIN for this phone</label>
-    <input id="pin" type="password" inputmode="numeric" autocomplete="off" maxlength="8">
-    <p id="pinerror" class="error" role="alert"></p>
-    <button class="main">Unlock</button>
-  </form>
+  <h1 data-say="Enter your PIN"></h1>
+  <p id="pinerror" role="alert"></p>
+  <div id="pindots" role="status" aria-label="0 digits"></div>
+  <div id="keys"></div>
+</main>
+
+<main id="home" hidden>
+  <div id="title"></div>
+  <div id="battery"></div>
+  <p id="power"></p>
+  <div class="pair">
+    <button id="lockpc" class="lg pill"><svg viewBox="0 0 24 24"><path d="M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 0 1 7 0v3"/></svg><span>Lock PC</span></button>
+    <button id="mute" class="lg pill" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M4 10v4h4l5 4V6L8 10zM17 9.5l4 5M21 9.5l-4 5"/></svg><span>Mute</span></button>
+  </div>
+  <div id="volume" class="lg" role="slider" tabindex="0" aria-label="Volume of the PC" aria-valuemin="0" aria-valuemax="100">
+    <svg viewBox="0 0 24 24"><path d="M4 10v4h4l5 4V6L8 10zM17 9.5a4 4 0 0 1 0 5"/></svg><div class="lines"></div><div class="lines full"></div><span id="drop" class="lg clear"></span>
+  </div>
+  <div id="music" class="lg" hidden>
+    <div class="words"><b id="song"></b><span id="artist"></span></div>
+    <button id="play" class="round" aria-label="Pause"><svg viewBox="0 0 24 24"><path d="M9 6v12M15 6v12"/></svg></button>
+    <button id="next" class="round" aria-label="Next song"><svg viewBox="0 0 24 24"><path d="M7 6l8 6-8 6zM18 6v12"/></svg></button>
+  </div>
+  <div id="bar" class="lg">
+    <button id="open"><span class="ball"></span><span>Ask Bolt</span></button>
+    <button id="homemic" class="round" aria-label="Talk to Bolt"><svg viewBox="0 0 24 24"><path d="M12 3a3 3 0 0 1 3 3v5a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/></svg></button>
+  </div>
 </main>
 
 <main id="chat" hidden>
@@ -50,14 +72,14 @@
   <div id="tries">
     <button>What time is it?</button><button>How much battery is left?</button><button>Pause the music</button><button>What's playing?</button>
   </div>
-  <form id="askform">
+  <form id="askform" class="lg">
     <input id="ask" aria-label="Ask Bolt" placeholder="Ask Bolt" autocomplete="off" maxlength="500" enterkeyhint="send">
     <button id="send" class="main round" aria-label="Send" hidden>↑</button>
     <button id="mic" class="main round" type="button" aria-label="Talk to Bolt">
       <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>
     </button>
   </form>
-  <div id="talkbar" hidden>
+  <div id="talkbar" class="lg" hidden>
     <button id="talkstop" class="round" type="button" aria-label="Cancel">✕</button>
     <div id="talkmid"><canvas id="bars" width="480" height="64" aria-hidden="true"></canvas><span id="talkstate" aria-live="polite">Listening…</span></div>
     <button id="talkdone" class="main round" type="button" aria-label="Done talking">✓</button>

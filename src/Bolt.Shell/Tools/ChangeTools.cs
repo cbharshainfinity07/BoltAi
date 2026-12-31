@@ -439,6 +439,9 @@ public static class ChangeTools
     }
 
     /// <summary>After 2.5 s, so Bolt's reply is shown and spoken first. Dev tests only log it.</summary>
+    /// <summary>The phone's Lock button.</summary>
+    internal static void LockSoon() => Later("lock", () => LockWorkStation());
+
     static void Later(string what, Action act) => Task.Delay(2500).ContinueWith(_ =>
     {
         if (DryRunPower) { Log.Warning("DEV dry run: {What} not done", what); return; }

@@ -85,5 +85,14 @@ static class Program
             }));
         }
         public void HushFromPhone(PhoneSpeech speech) { Asked.Add("hush"); }
+
+        PcNow _now = new(64, false, 0.42, false, "Morning mix", "Test artist", true);
+        public Task<PcNow> NowForPhone() => Task.FromResult(_now);
+        public void DoFromPhone(string what, double value)
+        {
+            Asked.Add($"do {what} {value.ToString(System.Globalization.CultureInfo.InvariantCulture)}");
+            _now = what switch { "volume" => _now with { Volume = value, Muted = false }, "mute" => _now with { Muted = value > 0.5 }, "play" => _now with { Playing = !_now.Playing },
+                "next" => _now with { Title = "Next song" }, _ => _now };
+        }
     }
 }

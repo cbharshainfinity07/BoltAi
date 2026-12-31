@@ -39,6 +39,8 @@ jobs:
         run: |
           pip install aiohttp==3.13.2
           node --no-warnings tests/phone/phone_test.mjs
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          node --no-warnings tests/phone/page_test.mjs
       - if: matrix.relay == 'real relay code'
         shell: bash
         env:

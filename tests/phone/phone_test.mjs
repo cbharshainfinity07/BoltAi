@@ -89,6 +89,19 @@ for (let i = 0; i < 21; i++) await p.link.send({ t: "ask", id: 30 + i, text: "hi
 await until(() => p.got.filter((m) => m.t === "reply").length === 21);
 check("more than 20 requests in a minute are held back", p.got.some((m) => m.ok === false && m.text.includes("Wait a minute")));
 
+console.log("\nThe home screen");
+p.link.close(); p = phone(me); await p.is("open"); await p.link.send({ t: "in" }); await p.next("in"); p.got.length = 0;
+const now = async () => { await p.link.send({ t: "pc" }); return p.next("pc"); };
+r = await now();
+check("it shows how the PC is", r?.battery === 64 && r.volume === 0.42 && r.title === "Morning mix" && r.playing === true && typeof r.locked === "boolean", r);
+await p.link.send({ t: "do", what: "volume", v: 0.8 }); await p.link.send({ t: "do", what: "play" }); await p.link.send({ t: "do", what: "next" });
+r = await now();
+check("volume, pause and next work", r?.volume === 0.8 && r.playing === false && r.title === "Next song", r);
+await p.link.send({ t: "do", what: "volume", v: 99 });
+check("a volume above the top is the top", (await now())?.volume === 1);
+await p.link.send({ t: "do", what: "shutdown", v: 1 }); await now();
+check("a button that doesn't exist does nothing", !(await tell("status")).Asked.some((a) => a.includes("shutdown")));
+
 console.log("\nComing back");
 p.link.close(); host.stdin.write("quit\n"); await nap(800); await startHost();
 p = phone(me);
@@ -96,7 +109,8 @@ await p.is("open"); await p.link.send({ t: "in" });
 check("it asks for the PIN", (await p.next("pin?"))?.left === 5);
 const before = (await tell("status")).Asked.length;
 await p.link.send({ t: "ask", id: 4, text: "open my mail" }); await p.link.send({ t: "talk", id: 5, b: "AAAA" }); await p.link.send({ t: "end", id: 5 });
-check("without the PIN nothing reaches Bolt", (await p.next("pin?"))?.left === 5 && await p.next("pin?") && await p.next("pin?") && (await tell("status")).Asked.length === before);
+await p.link.send({ t: "do", what: "lock" }); await p.link.send({ t: "pc" });
+check("without the PIN nothing reaches Bolt, and nothing about the PC gets out", (await p.next("pin?"))?.left === 5 && await p.next("pin?") && await p.next("pin?") && await p.next("pin?") && await p.next("pin?") && !p.got.some((m) => m.t === "pc") && (await tell("status")).Asked.length === before);
 await p.link.send({ t: "pin", pin: "1111" });
 check("a wrong PIN is refused and counted", (await p.next("pin?"))?.left === 4);
 await p.link.send({ t: "pin", pin: "2580" });

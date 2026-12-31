@@ -3,7 +3,7 @@
 Ask Bolt on your PC from your phone, from anywhere: talk or type, get the answer in words and in Bolt's voice, and say or tap **Yes** or **No** when
 something is risky. There is no app to install: it is a web page you save to your phone's home screen.
 
-*State on 26 December 2026: works from end to end on one PC with a pretend phone and with the page in a browser (computer voices instead of a real
+*State on 31 December 2026: works from end to end on one PC with a pretend phone and with the page in a browser (computer voices instead of a real
 microphone). Not yet tried on a real phone over the internet, because the relay isn't online yet. It is off unless you switch it on.*
 
 ## How it fits together
@@ -25,6 +25,14 @@ along. They are locked on the phone and opened on the PC, and the other way roun
 
 On an iPhone, open the address in Safari first, tap **Share › Add to Home Screen**, open Bolt from there and type the code: an iPhone keeps a saved
 page's data apart from Safari's.
+
+## The home screen
+
+Black and white, dots and liquid glass, light or dark like the phone itself. It shows the PC's battery, volume and music, and has buttons for **Lock PC**,
+**Mute**, the volume, pause and the next song. They work at once, without the AI. It asks the PC for these every six seconds, only while the page is on
+the screen. The buttons need a Bolt newer than 0.2.3; with an older one, only **Ask Bolt** works.
+
+The glass bends what is behind it in Chrome on Android. Other browsers, and phones that are too slow for it, show frosted glass.
 
 ## Talking
 
@@ -51,7 +59,7 @@ One relay is enough for you and your friends. Each PC has its own room there, an
 | A removed phone pretends to be the PC | The relay asks the PC for a secret that phones never get |
 | Something risky by accident | The same yes/no questions as by voice; no answer in a minute means no |
 
-`tests/phone/phone_test.mjs` tries all of these except the lost phone's PIN pause.
+`tests/phone/phone_test.mjs` tries all of these except the lost phone's PIN pause; `tests/phone/page_test.mjs` taps through the page itself.
 
 Worth knowing: a phone with the right PIN counts as you, so it also works while the PC is locked. The relay can see *that* your phone and PC are talking,
 when, and from which internet addresses, but not what they say. Your request then goes the same way as a spoken one: to the AI if it isn't a quick command.
@@ -60,5 +68,5 @@ when, and from which internet addresses, but not what they say. Your request the
 
 - Wake a sleeping PC. Bolt can keep the PC awake while it is plugged in (a switch in Settings).
 - Hear "Hey Bolt" on the phone: a web page may not listen all the time, so it needs a tap.
-- Alerts from Bolt Watch, files and pictures of a window. Those come next.
+- Show the PC's screen, move the mouse, send files, alerts from Bolt Watch. Those come next.
 - Cards such as notes or the clipboard open on the PC's screen; the phone only says so.

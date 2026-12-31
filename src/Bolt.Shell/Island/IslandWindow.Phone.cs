@@ -2,6 +2,7 @@ using System.Windows.Threading;
 using Bolt.Shell.Core;
 using Bolt.Shell.Remote;
 using Bolt.Shell.Sense;
+using Bolt.Shell.Tools;
 using Serilog;
 
 namespace Bolt.Shell.Island;
@@ -51,6 +52,36 @@ public partial class IslandWindow : IPhoneHost
         if (yes) ShowAi(IslandStateId.AiExecuting, "Working…");
         waiting.TrySetResult(yes);
     });
+
+    // ---- the phone's home screen
+
+    public async Task<PcNow> NowForPhone()
+    {
+        var sound = await VolumeControl.GetAsync();
+        var media = await _ui.InvokeAsync(() => _media);
+        var power = System.Windows.Forms.SystemInformation.PowerStatus;
+        bool battery = !power.BatteryChargeStatus.HasFlag(System.Windows.Forms.BatteryChargeStatus.NoSystemBattery) && power.BatteryLifePercent <= 1;
+        return new(battery ? (int)Math.Round(power.BatteryLifePercent * 100) : null, power.PowerLineStatus == System.Windows.Forms.PowerLineStatus.Online,
+            sound?.Level, sound?.Muted == true, media?.Title ?? "", media?.Artist ?? "", media?.Playing == true);
+    }
+
+    public void DoFromPhone(string what, double value)
+    {
+        if (what != "volume") Log.Information("Phone: {What}", what);
+        switch (what)
+        {
+            case "volume": VolumeControl.Set((float)value, value > 0 ? false : null); break;
+            case "mute": VolumeControl.SetMute(value > 0.5); break;
+            case "lock": ChangeTools.LockSoon(); break;
+            default:
+                _ui.BeginInvoke(() =>
+                {
+                    if (_media is { } m && (what == "play" ? m.CanPlayPause : what == "next" ? m.CanNext : m.CanPrev))
+                        MediaRequested?.Invoke(what == "play" ? MediaAction.PlayPause : what == "next" ? MediaAction.Next : MediaAction.Previous, 0);
+                });
+                break;
+        }
+    }
 
     // ---- talking to the phone: this PC writes down what was said there, and the answer is spoken there
 

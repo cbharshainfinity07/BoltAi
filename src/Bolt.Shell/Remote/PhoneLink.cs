@@ -69,7 +69,14 @@ public interface IPhoneHost
     void SoundFromPhone(PhoneSpeech speech, string? sound);
     /// <summary>The phone's user wants quiet: stop listening, stop talking.</summary>
     void HushFromPhone(PhoneSpeech speech);
+    /// <summary>For the phone's home screen: battery, volume, what is playing. Never more than that screen shows.</summary>
+    Task<PcNow> NowForPhone();
+    /// <summary>A button on the phone's home screen: "volume" (0 to 1), "mute" (0 or 1), "play", "next", "back", "lock".</summary>
+    void DoFromPhone(string what, double value);
 }
+
+/// <summary>Battery and volume are null when the PC has none; without music the title is empty.</summary>
+public sealed record PcNow(int? Battery, bool Charging, double? Volume, bool Muted, string Title = "", string Artist = "", bool Playing = false);
 
 /// <summary>
 /// Phone control. Bolt calls out to the relay and waits there; nothing can connect to this PC. A phone gets in with its own key, made when
@@ -235,6 +242,25 @@ public sealed class PhoneLink : IDisposable
             if (DateTime.UtcNow - _since > TimeSpan.FromMinutes(1)) { _since = DateTime.UtcNow; _asks = 0; }
             return ++_asks > 20;
         }
+        int _taps; DateTime _tapsSince;
+        /// <summary>For the home screen's buttons; a finger on the volume sends several a second.</summary>
+        bool TooManyTaps()
+        {
+            if (DateTime.UtcNow - _tapsSince > TimeSpan.FromMinutes(1)) { _tapsSince = DateTime.UtcNow; _taps = 0; }
+            return ++_taps > 400;
+        }
+
+        async Task Now()
+        {
+            try
+            {
+                var n = await room.Link._host.NowForPhone();
+                SendNow(new { t = "pc", battery = n.Battery, charging = n.Charging, volume = n.Volume, muted = n.Muted, title = Cut(n.Title), artist = Cut(n.Artist), playing = n.Playing, locked = LockedPc.Now });
+            }
+            catch (Exception ex) { Log.Warning(ex, "Phone: couldn't say how the PC is"); }
+        }
+        static string Cut(string s) => s.Length > 200 ? s[..200] : s;
+
         const string Slowly = "That's a lot at once. Wait a minute, then ask again.";
 
         public void Gone() { lock (this) { _keys?.Dispose(); _keys = null; In = false; } }
@@ -316,9 +342,18 @@ public sealed class PhoneLink : IDisposable
                     return;
             }
             if (!In) { Send(new { t = "pin?", left = Phones.MaxWrong - phone.Wrong }); return; }
+            if (t == "pc")      // the home screen looks by itself now and then: that is no sign that the phone's owner is there, so it doesn't put off the PIN
+            {
+                if (!TooManyTaps()) _ = Now();
+                return;
+            }
             link._pinOk[phone.Id] = DateTime.UtcNow;
             switch (t)
             {
+                case "do":
+                    double value = m.TryGetProperty("v", out var dv) && dv.ValueKind == JsonValueKind.Number ? Math.Clamp(dv.GetDouble(), 0, 1) : 0;
+                    if (Text(m, "what", 10) is "volume" or "mute" or "play" or "next" or "back" or "lock" && !TooManyTaps()) link._host.DoFromPhone(Text(m, "what", 10), value);
+                    return;
                 case "ask":
                     long id = m.TryGetProperty("id", out var i) && i.TryGetInt64(out long v) ? v : 0;
                     var turn = new PhoneTurn(id, SendOrKeep);

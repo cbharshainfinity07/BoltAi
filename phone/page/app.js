@@ -1,5 +1,7 @@
 import { Link, b64, fromCode, lockKey, tidyCode, unb64 } from "./link.js";
 import * as voice from "./voice.js";
+import { dots, wall } from "./dots.js";
+import { glass, watch } from "./glass.js";
 
 const $ = (id) => document.getElementById(id);
 const relay = location.origin.replace(/^http/, "ws");
@@ -9,7 +11,18 @@ let saved = null, link = null, retry = 0, retryTimer = 0, asked = 0, doing = nul
 const db = () => new Promise((ok, no) => { const r = indexedDB.open("bolt", 1); r.onupgradeneeded = () => r.result.createObjectStore("kept"); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
 const kept = async (mode, act) => { const d = await db(); return new Promise((ok, no) => { const r = act(d.transaction("kept", mode).objectStore("kept")); r.onsuccess = () => { d.close(); ok(r.result); }; r.onerror = () => { d.close(); no(r.error); }; }); };
 
-function show(name) { for (const m of ["pair", "lock", "chat"]) $(m).hidden = m !== name; $("forget").hidden = !saved; }
+let page = "";
+function show(name) {
+  page = name;
+  for (const m of ["pair", "lock", "home", "chat"]) $(m).hidden = m !== name;
+  $("forget").hidden = !saved || name === "chat"; $("back").hidden = name !== "chat";
+  if (name === "home") look(); else clearTimeout(lookTimer);
+  if (name === "lock") { typed = ""; pinDots(); }
+}
+/** The talk page lies on top of the home page: the phone's own Back button closes it. */
+function openChat() { if (page === "chat") return; if (history.state !== "chat") history.pushState("chat", ""); show("chat"); }
+addEventListener("popstate", () => { if (page === "chat") { hush(); show("home"); } });
+$("back").onclick = () => { if (history.state === "chat") history.back(); else { hush(); show("home"); } };
 function state(text, on = false) { $("state").textContent = text; $("dot").classList.toggle("on", on); }
 
 // ---- pairing with the code on the PC's screen
@@ -53,29 +66,96 @@ function phoneName() {
 function start() {
   clearTimeout(retryTimer);
   link?.close();
-  $("title").textContent = saved.pc || "Bolt";
+  dots($("title"), saved.pc || "Bolt");
   link = new Link({ relay, room: saved.room, device: saved.device, key: saved.key, on: { state: linkState, message: got } });
   link.connect();
 }
 
 function linkState(s) {
   if (s === "connecting") state("Connecting…");
-  else if (s === "pc-off") { state("The PC is off, asleep or offline"); lostTalk(); stopDoing(); if ($("lock").hidden) show("chat"); }
+  else if (s === "pc-off") { state("The PC is off, asleep or offline"); lostTalk(); stopDoing(); away(); if (page !== "chat") show("home"); }
   else if (s === "open") { retry = 0; link.send({ t: "in" }); }
-  else if (s === "closed") { state("Not connected"); lostTalk(); stopDoing(); retryTimer = setTimeout(start, Math.min(30000, 1000 * 2 ** retry++)); }
+  else if (s === "closed") { state("Not connected"); lostTalk(); stopDoing(); away(); retryTimer = setTimeout(start, Math.min(30000, 1000 * 2 ** retry++)); }
 }
-document.addEventListener("visibilitychange", () => { if (document.hidden) hush(); else if (saved && link?.ws?.readyState !== 1) { retry = 0; start(); } });
+document.addEventListener("visibilitychange", () => { if (document.hidden) { hush(); clearTimeout(lookTimer); } else if (saved && link?.ws?.readyState !== 1) { retry = 0; start(); } else look(); });
 
-$("pinform").onsubmit = (e) => { e.preventDefault(); $("pinerror").textContent = ""; link.send({ t: "pin", pin: $("pin").value }); $("pin").value = ""; };
+// ---- the PIN: 4 to 8 digits, so the last key says that it's complete
+let typed = "";
+function pinDots() {
+  $("pindots").replaceChildren(...Array.from({ length: Math.max(4, typed.length) }, (_, i) => Object.assign(document.createElement("i"), { className: i < typed.length ? "on" : "" })));
+  $("pindots").setAttribute("aria-label", `${typed.length} digits`);
+  $("keys").lastChild.disabled = typed.length < 4;
+}
+function key(k) {
+  if (k === "ok") { if (typed.length >= 4) { $("pinerror").textContent = ""; link?.send({ t: "pin", pin: typed }); typed = ""; } }
+  else if (k === "del") typed = typed.slice(0, -1);
+  else if (typed.length < 8) typed += k;
+  pinDots();
+}
+for (const k of [1, 2, 3, 4, 5, 6, 7, 8, 9, "del", 0, "ok"]) {
+  const b = document.createElement("button");
+  b.className = "lg"; b.setAttribute("aria-label", k === "del" ? "Delete" : k === "ok" ? "Unlock" : k);
+  if (typeof k === "number") dots(b, String(k)); else b.innerHTML = `<svg viewBox="0 0 24 24"><path d="${k === "ok" ? "M5 12.5l4.5 4.5L19 7.5" : "M9 6h11v12H9l-6-6zM12 10l5 4M17 10l-5 4"}"/></svg>`;
+  b.onclick = () => { navigator.vibrate?.(8); key(k); };
+  $("keys").append(b);
+}
+addEventListener("keydown", (e) => { if (page !== "lock") return; const k = /^\d$/.test(e.key) ? e.key : { Backspace: "del", Enter: "ok" }[e.key]; if (k) { e.preventDefault(); key(k); } });
+
+// ---- the home screen: how the PC is right now, and buttons that work at once
+let pc = null, lookTimer = 0, volumeAt = 0, sentAt = 0, sendTimer = 0;
+/** Asks the PC while this page is on the screen, and only then. */
+function look(soon = 0) {
+  clearTimeout(lookTimer);
+  if (page !== "home" || document.hidden) return;
+  lookTimer = setTimeout(async () => { if (!pinWanted) await link?.send({ t: "pc" }); look(6000); }, soon);
+}
+function away() { pc = null; home(); }
+function home() {
+  const on = !!pc;
+  for (const id of ["lockpc", "mute"]) $(id).disabled = !on;
+  dots($("battery"), !on ? "" : pc.battery === null ? "" : `${pc.battery}%`);
+  $("power").textContent = !on ? "" : pc.battery === null ? "Plugged in" : pc.charging ? "Battery, charging" : "Battery";
+  $("lockpc").lastElementChild.textContent = pc?.locked ? "Locked" : "Lock PC";
+  $("lockpc").classList.toggle("on", !!pc?.locked);
+  const loud = pc?.volume ?? 0, sound = on && pc.volume !== null;
+  $("mute").disabled = !sound; $("mute").setAttribute("aria-pressed", !!pc?.muted); $("mute").classList.toggle("on", !!pc?.muted);
+  $("volume").classList.toggle("off", !sound); $("volume").style.setProperty("--v", loud); $("volume").setAttribute("aria-valuenow", Math.round(loud * 100)); $("volume").setAttribute("aria-disabled", !sound);
+  $("music").hidden = !pc?.title;
+  $("song").textContent = pc?.title ?? ""; $("artist").textContent = pc?.artist ?? "";
+  $("play").setAttribute("aria-label", pc?.playing ? "Pause" : "Play"); $("play").querySelector("path").setAttribute("d", pc?.playing ? "M9 6v12M15 6v12" : "M8 5l11 7-11 7z");
+}
+function press(what, v = 0) { link?.send({ t: "do", what, v }); look(600); }
+$("lockpc").onclick = () => { press("lock"); look(3200); };
+$("mute").onclick = () => { pc.muted = !pc.muted; home(); press("mute", pc.muted ? 1 : 0); };
+$("play").onclick = () => { pc.playing = !pc.playing; home(); press("play"); };
+$("next").onclick = () => press("next");
+function volume(v) {      // at most six a second, and always the last one
+  if (pc?.volume == null) return;
+  pc.volume = Math.min(1, Math.max(0, v)); if (pc.volume > 0) pc.muted = false;
+  volumeAt = Date.now(); home(); watch();
+  clearTimeout(sendTimer);
+  sendTimer = setTimeout(() => { sentAt = Date.now(); if (pc) link?.send({ t: "do", what: "volume", v: Math.round(pc.volume * 100) / 100 }); }, Math.max(0, sentAt + 160 - Date.now()));
+}
+{
+  const bar = $("volume"), at = (e) => { const b = bar.querySelector(".lines").getBoundingClientRect(); volume((e.clientX - b.left) / b.width); };
+  let down = false;
+  bar.onpointerdown = (e) => { down = true; bar.setPointerCapture(e.pointerId); at(e); };
+  bar.onpointermove = (e) => { if (down) at(e); };
+  bar.onpointerup = bar.onpointercancel = () => { down = false; };
+  bar.onkeydown = (e) => { const by = { ArrowLeft: -0.05, ArrowDown: -0.05, ArrowRight: 0.05, ArrowUp: 0.05 }[e.key]; if (by) { e.preventDefault(); volume((pc?.volume ?? 0) + by); } };
+}
+$("open").onclick = () => { openChat(); if (matchMedia("(pointer: fine)").matches) $("ask").focus(); };
+$("homemic").onclick = () => { openChat(); if (voice.canTalk()) listen(open_); else $("ask").focus(); };
 
 async function got(m) {
   if (m.t === "pin?") {
     pinWanted = true; hush();
-    show("lock"); state("Connected", true);
+    if (page !== "lock") show("lock"); state("Connected", true);
     $("pinerror").textContent = m.left < 5 ? `Wrong PIN. ${m.left} ${m.left === 1 ? "try" : "tries"} left.` : "";
-    $("pin").focus();
+    if (m.left < 5) { navigator.vibrate?.([40, 60, 40]); $("pindots").classList.remove("no"); void $("pindots").offsetWidth; $("pindots").classList.add("no"); }
   }
-  else if (m.t === "in") { pinWanted = false; quietTo = 0; show("chat"); state(m.locked ? "Connected · screen locked" : "Connected", true); }
+  else if (m.t === "in") { pinWanted = false; quietTo = 0; show(page === "chat" || (page === "lock" && history.state === "chat") ? "chat" : "home"); state("Connected", true); watch(); }
+  else if (m.t === "pc") { const mine = Date.now() - volumeAt < 1500 && pc ? pc.volume : null; pc = m; if (mine !== null) pc.volume = mine; home(); }
   else if (m.t === "removed") { await forget("This phone was removed on the PC. Connect again to use it."); }
   else if (m.t === "doing") { if (m.id === asked) say("doing", m.text); }
   else if (m.t === "question") { question(m); if (m.sound) next = { q: m.q }; }
@@ -94,6 +174,7 @@ function say(kind, text) {
 function stopDoing() { doing?.remove(); doing = null; }
 function bubble(kind, text) {
   const b = document.createElement("div");
+  if (page === "home") openChat();      // an answer or a question that came while the phone was away
   b.className = `b ${kind}`; b.textContent = text;
   $("log").append(b); b.scrollIntoView({ block: "end" });
   while ($("log").children.length > 200) $("log").firstChild.remove();
@@ -192,7 +273,7 @@ function sound(m) {
 const levels = new Array(40).fill(0), bars = $("bars").getContext("2d");
 function draw() {
   const { width: w, height: h } = $("bars"), step = w / levels.length;
-  bars.clearRect(0, 0, w, h); bars.fillStyle = "#0a84ff";
+  bars.clearRect(0, 0, w, h); bars.fillStyle = getComputedStyle($("bars")).color;
   levels.forEach((v, i) => { const tall = Math.max(6, Math.sqrt(v) * h); bars.fillRect(i * step + 3, (h - tall) / 2, step - 6, tall); });
 }
 for (const b of $("tries").children) b.onclick = () => ask(b.textContent);
@@ -200,7 +281,7 @@ for (const b of $("tries").children) b.onclick = () => ask(b.textContent);
 async function forget(why = "") {
   clearTimeout(retryTimer); link?.close(); link = null; saved = null;
   await kept("readwrite", (s) => s.delete("pc"));
-  $("log").replaceChildren(); $("title").textContent = "Bolt"; $("pairerror").textContent = why;
+  $("log").replaceChildren(); away(); $("pairerror").textContent = why;
   state(""); show("pair");
 }
 $("forget").onclick = async () => { if (confirm("Disconnect this phone from your PC?")) { await link?.send({ t: "bye" }); await forget(); } };
@@ -210,8 +291,11 @@ new ResizeObserver(() => { $("log").scrollTop = $("log").scrollHeight; }).observ
 window.visualViewport?.addEventListener("resize", () => { document.body.style.height = `${visualViewport.height}px`; scrollTo(0, 0); });
 
 // ---- begin
+wall($("wall"));
+for (const h of document.querySelectorAll("[data-say]")) dots(h, h.dataset.say);
+home(); glass();
 if (location.hash.length > 1) { $("code").value = decodeURIComponent(location.hash.slice(1)).slice(0, 20); history.replaceState(null, "", location.pathname); }
 const iphone = /iPhone|iPad/.test(navigator.userAgent), app = navigator.standalone || matchMedia("(display-mode: standalone)").matches;
 $("homefirst").hidden = !iphone || app;
 saved = await kept("readonly", (s) => s.get("pc")).catch(() => null) ?? null;
-if (saved) { show("chat"); start(); } else show("pair");
+if (saved) { show("home"); start(); } else show("pair");
