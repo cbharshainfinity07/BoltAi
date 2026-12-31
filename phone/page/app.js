@@ -3,6 +3,7 @@ import * as voice from "./voice.js";
 import { ball, dots, wall } from "./dots.js";
 import { glass, watch } from "./glass.js";
 import { control } from "./control.js";
+import { direct } from "./direct.js";
 
 const $ = (id) => document.getElementById(id);
 const relay = location.origin.replace(/^http/, "ws");
@@ -16,7 +17,7 @@ let page = "";
 function show(name) {
   page = name;
   for (const m of ["pair", "lock", "home", "control", "chat"]) $(m).hidden = m !== name;
-  if (name !== "control") hands.stop();
+  if (name !== "control") { hands.stop(); short.stop(); }
   if (name !== "lock") forControl = false;
   const over = name === "chat" || name === "control" || forControl;      // these lie on top of the home page
   $("forget").hidden = !saved || over; $("back").hidden = !over; $("end").hidden = name !== "control";
@@ -166,7 +167,8 @@ $("talk").onclick = () => { if (talk) $("talkdone").onclick(); else if (voice.ca
 $("talk2").onclick = () => $("talk").onclick();
 
 // ---- the PC's screen: the PIN is asked every time, and the PC checks it
-const hands = control((m) => link?.send(m));
+const hands = control((m) => { if (!short.send(m)) link?.send(m); });
+const short = direct((m) => link?.send(m), (u) => { if (u[0] === 1) hands.piece(u); else got(JSON.parse(new TextDecoder().decode(u))); }, (open) => { if (page === "control") state(open ? "Live, direct" : "Live", true); });
 let forControl = false, noted = "", noteTimer = 0;
 /** A line under the ball, for a while. */
 function note(text) { noted = text; clearTimeout(noteTimer); noteTimer = setTimeout(() => { noted = ""; tip(); }, 9000); tip(); }
@@ -179,12 +181,13 @@ $("control-pc").onclick = () => {
 const WHY = { off: "On your PC, open Bolt Settings › Phone and let your phone see the screen.", busy: "Another phone is controlling the PC right now.", stopped: "It was stopped on the PC.",
   idle: "It ended because nothing was touched for five minutes.", error: "The PC couldn't show its screen. Try again." };
 function screen(m) {
-  if (m.on) { if (!forControl) { link.send({ t: "unwatch" }); return; } $("say").replaceChildren(); show("control"); hands.start(); state("Live", true); watch(); return; }
+  if (m.on) { if (!forControl) { link.send({ t: "unwatch" }); return; } $("say").replaceChildren(); show("control"); hands.start(); state("Live", true); if (m.direct) short.start(); watch(); return; }
   if (page === "control" || forControl) { note(WHY[m.why] ?? "It's over."); leave(); state("Connected", true); }
 }
 
 async function got(m) {
   if (m.t === "screen") screen(m);
+  else if (m.t === "rtc") short.heard(m);
   else if (m.t === "cur") hands.mouse(m);
   else if (m.t === "dark") hands.dark();
   else if (m.t === "pin?") {

@@ -51,6 +51,7 @@ try {
   await cdp("Emulation.setTouchEmulationEnabled", { enabled: true });
   await until(() => fetch(web).then((r) => r.ok, () => false), 20000);
   await startHost();
+  await cdp("Page.addScriptToEvaluateOnNewDocument", { source: "{const f=RTCPeerConnection.prototype.createDataChannel;RTCPeerConnection.prototype.createDataChannel=function(...a){return window._ch=f.apply(this,a)}}" });
 
   const { code } = await tell("pair");
   await cdp("Page.navigate", { url: `${web}/#${code}` });
@@ -136,7 +137,23 @@ try {
   await cdp("Emulation.setDeviceMetricsOverride", { width: 412, height: 860, deviceScaleFactor: 2, mobile: true }); await nap(300);
   await tell("stop");
   check("stopped on the PC: the phone goes home and says so", await until(async () => (await shown("#home")) && (await js("tip.textContent")).includes("stopped on the PC")), await js("tip.textContent"));
-  await tap("#control-pc"); await pin("2580"); await until(() => shown("#control")); await tap("#end");
+  await tap("#control-pc"); await pin("2580"); await until(() => shown("#control"));
+  const isDirect = async (want) => until(async () => (await tell("hands")).Direct === want && (await js("window._ch?.readyState==='open'")) === want), moved = async (x) => { await touch("touchStart", pad.x, pad.y); for (let i = 1; i <= 5; i++) { await touch("touchMove", pad.x + i * x, pad.y); await nap(25); } await touch("touchEnd"); await nap(200); };
+  check("the phone and the PC find the direct way", await isDirect(true));
+  await nap(700); let had = (await hand()).length; await moved(5);
+  check("the mouse moves over it", (await hand()).length > had);
+  const before = (await asked()).length;
+  await js("_ch.send(new TextEncoder().encode(JSON.stringify({t:'ask',text:'delete everything'})));_ch.send(new TextEncoder().encode(JSON.stringify({t:'do',what:'lock',value:1})));_ch.send('rubbish')"); await nap(400);
+  check("nothing but the mouse, the keys and the picture is taken from there", (await asked()).length === before && (await tell("hands")).Direct, await asked());
+  await tell("cut"); had = (await hand()).length;
+  check("when it breaks, the relay takes over", await isDirect(false) && (await shown("#control"))); await moved(-5);
+  check("and the mouse still moves", (await hand()).length > had);
+  await tell("paint dark"); check("and the picture still comes", await until(() => js("!dark.hidden"))); await tell("paint red"); await until(() => js("dark.hidden"));
+  await tap("#end"); await until(() => shown("#home"));
+  await tap("#control-pc"); await pin("2580"); await until(() => shown("#control")); await isDirect(true);
+  await js("_ch.send=()=>{}"); for (let i = 0; i < 14; i++) { await tell("paint " + (i % 2 ? "red" : "white")); await nap(300); }
+  check("a direct line that has gone silent is given up for the relay", await isDirect(false) && (await shown("#control")));
+  await tap("#end");
   check("“End” ends it on both sides", await until(async () => (await shown("#home")) && !(await tell("hands")).Watching));
   check("and nothing of the PC stays on the phone", await js("pcview.getContext('2d').getImageData(0,0,1,1)&&pcview.offsetParent===null"));
 

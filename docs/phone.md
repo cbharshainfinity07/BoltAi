@@ -4,7 +4,7 @@ Ask Bolt on your PC from your phone, from anywhere: talk or type, get the answer
 something is risky. There is no app to install: it is a web page you save to your phone's home screen.
 
 *State on 31 December 2026: works from end to end on one PC with a pretend phone and with the page in a browser (computer voices instead of a real
-microphone). Not yet tried on a real phone over the internet, because the relay isn't online yet. It is off unless you switch it on.*
+microphone). Tried on a real Android phone over the internet; not yet on an iPhone. It is off unless you switch it on.*
 
 ## How it fits together
 
@@ -43,6 +43,10 @@ PC** on the phone and type your PIN. The PC checks it, every time.
 The PC's screen is on top, in its own colours. Below it: a touchpad (tap to click, hold and move to drag, two fingers to scroll), a wheel, and buttons for click,
 right click, Bolt, the keyboard and zoom. Turn the phone sideways for a bigger picture and drag straight on it. While it runs, there is a red dot in
 Bolt's notch (at the left edge of the screen when the notch has made room for a window); click it to see which phone it is, and for **Stop**. It also ends with **End**, when you leave the page, when the line breaks, and after five minutes without a touch.
+
+While you control the PC, the phone and the PC look for a **direct way** to each other (WebRTC, as in video calls), so a click doesn't have to travel to the relay
+and back. The page then says *Live, direct*. They tell each other where they are over the locked connection, after the PIN, so nobody else can join. To learn
+their own addresses they ask Cloudflare's public STUN server, which sees those addresses and nothing else. Some mobile networks don't allow a direct way; then everything goes on through the relay.
 
 Only what changed on the screen is sent, as pictures, locked like everything else. A still screen costs almost no data; a video costs a lot and won't be smooth.
 Only the main screen is shown. A locked PC, and Windows' question for an administrator, can't be seen or used from the phone: Windows doesn't allow it.

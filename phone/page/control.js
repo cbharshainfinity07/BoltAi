@@ -5,7 +5,7 @@ const clamp = (v) => Math.min(1, Math.max(0, v));
 /** send(message) goes to the PC. */
 export function control(send) {
   const view = $("pcview"), c = view.getContext("2d"), box = $("screenbox"), pic = document.createElement("canvas"), p = pic.getContext("2d", { alpha: false });
-  let on = false, at = { x: 0.5, y: 0.5 }, zoom = 1, seen = false, moved = 0, work = Promise.resolve(), wanted = false, events = [], timer = 0, sent = 0, awake = null, held = [];
+  let on = false, at = { x: 0.5, y: 0.5 }, zoom = 1, seen = false, moved = 0, way = 0, work = Promise.resolve(), wanted = false, events = [], timer = 0, sent = 0, awake = null, held = [];
 
   // ---- the picture
   function size() {
@@ -34,6 +34,9 @@ export function control(send) {
   /** One piece: 1, whether it's the last, then the picture's number, its size and the piece's place (two bytes each), then a JPEG. */
   function piece(u) {
     if (!on || u[0] !== 1) return;
+    const newer = (u[1] >> 1) - way & 127;      // it changed between the direct connection and the relay: what is late on the old way is out of date
+    if (newer > 63) return;
+    way = u[1] >> 1;
     const d = new DataView(u.buffer, u.byteOffset), [n, w, h, x, y] = [2, 4, 6, 8, 10].map((i) => d.getUint16(i));
     const image = createImageBitmap(new Blob([u.subarray(12)], { type: "image/jpeg" })).catch(() => null);
     work = work.then(async () => {
@@ -43,7 +46,7 @@ export function control(send) {
         if (pic.width !== w || pic.height !== h) { pic.width = w; pic.height = h; size(); }
         p.drawImage(b, x, y); b.close();
       }
-      if (u[1] !== 1) return;
+      if (!(u[1] & 1)) return;
       seen = true; $("dark").hidden = true; paint(); send({ t: "got", n });
     });
   }
@@ -138,7 +141,7 @@ export function control(send) {
   new ResizeObserver(size).observe(box);
   return {
     get on() { return on; },
-    start() { on = true; seen = false; zoom = 1; events = []; $("zoom").classList.remove("on"); $("dark").hidden = false; $("dark").textContent = "Getting the picture…"; navigator.wakeLock?.request("screen").then((l) => { if (on) awake = l; else l.release(); }, () => {}); size(); },
+    start() { on = true; seen = false; way = 0; zoom = 1; events = []; $("zoom").classList.remove("on"); $("dark").hidden = false; $("dark").textContent = "Getting the picture…"; navigator.wakeLock?.request("screen").then((l) => { if (on) awake = l; else l.release(); }, () => {}); size(); },
     stop() { if (!on) return; on = false; clearTimeout(timer); timer = 0; events = []; $("typebar").hidden = true; $("keyboard").classList.remove("on"); release(); input.blur(); awake?.release(); awake = null; pic.width = pic.height = 1; seen = false; },      // nothing of the PC stays on the phone
     piece,
     mouse(m) { if (Date.now() - moved > 350) { at = { x: m.x, y: m.y }; paint(); } },      // while a finger moves it, the phone knows best

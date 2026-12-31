@@ -108,6 +108,10 @@ const hands = () => tell("hands"), over = async (why) => { const m = await p.nex
 await p.link.send({ t: "watch" }); await p.link.send({ t: "watch", pin: "9999" }); await p.link.send({ t: "hand", e: [["c", 0], ["t", "x"]] });
 r = await p.next("pin?");
 check("being connected isn't enough: without the PIN no picture and no mouse", r?.watch === true && (await p.next("pin?"))?.left === 3 && p.pieces.length === 0 && (await hands()).Did.length === 0 && !(await hands()).Watching, r);
+const offer = ["v=0", "o=- 1 2 IN IP4 127.0.0.1", "s=-", "t=0 0", "a=group:BUNDLE 0", "m=application 9 UDP/DTLS/SCTP webrtc-datachannel", "c=IN IP4 0.0.0.0", "a=ice-ufrag:abcd", "a=ice-pwd:abcdefghijklmnopqrstuvwx",
+  "a=fingerprint:sha-256 " + Array(32).fill("AB").join(":"), "a=setup:actpass", "a=mid:0", "a=sctp-port:5000", "a=max-message-size:262144", ""].join("\r\n");
+await p.link.send({ t: "rtc", offer });
+check("and no direct connection either", !(await p.next("rtc", 1200)));
 await p.link.send({ t: "watch", pin: "2580" });
 check("with the PIN it starts, and the PC says who is looking", (await p.next("screen"))?.on === true && (await hands()).Watching === "Test phone");
 await until(() => p.drawn >= 1);
@@ -127,7 +131,7 @@ await until(async () => { const n = p.drawn; await nap(300); return n === p.draw
 p.answer = false; const drawn = p.drawn;
 for (let i = 0; i < 8; i++) { await tell("paint " + (i % 2 ? "red" : "white")); await nap(150); }
 check("a phone that stops answering gets a few pictures and no more", p.drawn - drawn >= 2 && p.drawn - drawn <= 6, p.drawn - drawn);
-p.answer = true; await p.link.send({ t: "watch", pin: "2580" }); await p.next("screen"); p.got.length = 0;
+p.answer = true; await p.link.send({ t: "watch", pin: "2580" }); await p.next("screen"); await p.link.send({ t: "rtc", offer }); check("with the PIN the PC answers with where it is", (await p.next("rtc"))?.answer?.includes("a=fingerprint")); await nap(300); p.got.length = 0;
 p.far = 250; await p.link.send({ t: "hand", e: [["m", 0.5, 0.5]] });
 {
   let on = true; const paint = (async () => { for (let i = 0; on; i++) { await tell("paint " + (i % 2 ? "red" : "white")); await nap(25); } })();

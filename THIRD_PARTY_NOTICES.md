@@ -58,6 +58,7 @@ and GSAP, with music and sound effects generated in `docs/marketing/bolt-teaser-
 | Vortice.Direct2D1 / Direct3D11 / DirectComposition / DXGI | MIT |
 | Serilog, Serilog.Sinks.File | Apache-2.0 |
 | System.Management | MIT |
+| libdatachannel 0.25.1 (`src/Bolt.Shell/Native/datachannel.dll`, unmodified): the direct connection to a phone | MPL-2.0, source: github.com/paullouisageneau/libdatachannel. Inside it: libjuice (MPL-2.0), usrsctp and libsrtp (BSD-3-Clause), OpenSSL (Apache-2.0). Texts in `datachannel-licenses.txt` |
 
 ## Windows features
 

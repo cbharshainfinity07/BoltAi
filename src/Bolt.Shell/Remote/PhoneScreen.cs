@@ -57,6 +57,14 @@ public sealed class PhoneScreen : IDisposable
         new Thread(Run) { IsBackground = true, Name = "Phone screen" }.Start();
     }
 
+    volatile int _way;      // counts the changes between the direct connection and the relay
+    /// <summary>The pictures go another way from now on: a whole one first. Its number lets the phone drop older ones that come in late.</summary>
+    public void OtherWay() { Interlocked.Increment(ref _way); _wake.Set(); }
+    /// <summary>Asked when nothing came back for a while. True: they go another way now.</summary>
+    public Func<bool>? Stuck { get; set; }
+    int _pictures; long _bytes;
+    public string Summary { get { lock (_sentAt) return $"{_pictures} pictures, {_bytes / 1024} KB, {_took:0} ms there and back"; } }
+
     /// <summary>The phone has drawn this picture.</summary>
     public void Got(int n)
     {
@@ -66,8 +74,9 @@ public sealed class PhoneScreen : IDisposable
             _got = (ushort)n; _heard = Environment.TickCount64;
             double took = _heard - at;
             _took = _took * 0.7 + took * 0.3;
-            _best = Math.Min(took, _best + 3);
-            _ahead = took < _best * 1.5 + 60 ? Math.Min(MostAhead, _ahead + 1 / _ahead) : Math.Max(2, _ahead * 0.8);
+            // with only two on their way, waiting is hardly ever a queue: then the way itself has become longer (from Wi-Fi to mobile data)
+            _best = Math.Min(took, _best + (_ahead <= 2 ? Math.Max(3, (took - _best) * 0.2) : 3));
+            _ahead = took < _best * 1.25 + 60 ? Math.Min(MostAhead, _ahead + 1 / _ahead) : Math.Max(2, _ahead * 0.8);
         }
         _wake.Set();
     }
@@ -118,7 +127,7 @@ public sealed class PhoneScreen : IDisposable
         (double X, double Y) cursor = (-1, -1);
         bool dark = false, rough = false;
         long changed = 0;
-        int pause = 60;      // a slow PC rests longer between two looks, so this never takes more than about half of one core
+        int way = 0; int pause = 60;      // a slow PC rests longer between two looks, so this never takes more than about half of one core
         try
         {
             while (!_stop)
@@ -128,9 +137,16 @@ public sealed class PhoneScreen : IDisposable
                 if (_stop) return;
                 now = Environment.TickCount64;
                 if (now - _hand > Idle.TotalMilliseconds) { _over("idle"); return; }
+                if (way != _way)
+                {
+                    way = _way; before = null; cursor = (-1, -1);
+                    lock (_sentAt) { _sentAt.Clear(); _took = _best = 150; _ahead = 2; _heard = now; }
+                }
                 int ahead;
                 lock (_sentAt) ahead = _sentAt.Count;
                 if (ahead > 0 && now - _heard > 20000 && now - Oldest() > 20000) { _over("gone"); return; }
+
+                if (ahead > 0 && now - _heard > 3000 && now - Oldest() > 3000 && Stuck?.Invoke() == true) continue;
 
                 var at = _pc.Cursor();
                 if (Math.Abs(at.X - cursor.X) + Math.Abs(at.Y - cursor.Y) > 0.0004) { cursor = at; _send(new { t = "cur", x = Math.Round(at.X, 4), y = Math.Round(at.Y, 4) }); }
@@ -153,7 +169,7 @@ public sealed class PhoneScreen : IDisposable
                 else if (rough && now - changed > 1000) { parts = Changed(null, picture); quality = 75; rough = false; }      // it's quiet now: once more, properly
                 else continue;
                 before = picture;
-                Send(picture, parts, quality);
+                Send(picture, parts, quality, way);
             }
         }
         catch (Exception ex) { Log.Error(ex, "Phone: the live screen stopped"); if (!_stop) _over("error"); }
@@ -212,11 +228,11 @@ public sealed class PhoneScreen : IDisposable
         return parts;
     }
 
-    /// <summary>Each piece: 1, whether it's the last, the picture's number, its whole size, where the piece goes (two bytes each), then the JPEG.</summary>
-    void Send(Picture p, List<(int X, int Y, int W, int H)> parts, int quality)
+    /// <summary>Each piece: 1, whether it's the last (and above that bit, which way it goes: OtherWay), the picture's number, its whole size, where the piece goes (two bytes each), then the JPEG.</summary>
+    void Send(Picture p, List<(int X, int Y, int W, int H)> parts, int quality, int way)
     {
         ushort n = ++_sent;
-        lock (_sentAt) _sentAt[n] = Environment.TickCount64;
+        lock (_sentAt) { _sentAt[n] = Environment.TickCount64; _pictures++; }
         var pin = GCHandle.Alloc(p.Px, GCHandleType.Pinned);
         try
         {
@@ -228,9 +244,10 @@ public sealed class PhoneScreen : IDisposable
                 to.Write(stackalloc byte[12]);
                 using (var how = new EncoderParameters(1)) { how.Param[0] = new EncoderParameter(Encoder.Quality, (long)quality); part.Save(to, Jpeg, how); }
                 byte[] all = to.ToArray();
-                all[0] = 1; all[1] = (byte)(i == parts.Count - 1 ? 1 : 0);
+                all[0] = 1; all[1] = (byte)((i == parts.Count - 1 ? 1 : 0) | way << 1);
                 int at = 2;
                 foreach (int v in (ReadOnlySpan<int>)[n, p.W, p.H, r.X, r.Y]) { BinaryPrimitives.WriteUInt16BigEndian(all.AsSpan(at), (ushort)v); at += 2; }
+                lock (_sentAt) _bytes += all.Length;
                 _picture(all);
             }
         }

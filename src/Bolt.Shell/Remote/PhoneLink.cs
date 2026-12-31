@@ -131,8 +131,11 @@ public sealed class PhoneLink : IDisposable
             EndScreen(_watcher, "");
             string name = talk.Phone!.Name;
             _watcher = talk;
-            talk.Send(new { t = "screen", on = true });
-            _screen = new PhoneScreen(_host.ScreenForPhone(), talk.SendNow, talk.SendPicture, why => EndScreen(talk, why));
+            talk.Send(new { t = "screen", on = true, direct = DirectLink.Works });
+            _screen = new PhoneScreen(_host.ScreenForPhone(),
+                m => { if (_short?.Send(JsonSerializer.SerializeToUtf8Bytes(m)) != true) talk.SendNow(m); },
+                piece => { if (_short?.Send(piece) != true) talk.SendPicture(piece); },
+                why => EndScreen(talk, why)) { Stuck = DropDirect };
             Log.Information("Phone: {Name} sees and controls the screen", name);
             _host.ScreenInUse(name, () => EndScreen(talk, "stopped"));
         }
@@ -143,12 +146,52 @@ public sealed class PhoneLink : IDisposable
         lock (_screens)
         {
             if (_screen is null || talk is null || _watcher != talk) return;
+            Log.Information("Phone: the live screen is over {Why} ({Summary}, {Way})", why, _screen.Summary, _short is null ? "through the relay" : "direct");
             _screen.Dispose(); _screen = null; _watcher = null;
-            Log.Information("Phone: the live screen is over {Why}", why);
+            _direct?.Dispose(); _direct = null; _short = null;
             _host.ScreenInUse(null, () => { });
         }
         if (why.Length > 0) talk.SendNow(new { t = "screen", on = false, why });
     }
+
+    // the short way (DirectLink). It exists only while a phone controls the screen, so only after its PIN, and only the screen's messages go there.
+    DirectLink? _direct;
+    volatile DirectLink? _short;      // the same one, once it's open
+    public bool Direct => _short is not null;
+
+    void HeardAddress(Talk talk, JsonElement m)
+    {
+        if (!DirectLink.Works) return;
+        DirectLink? d;
+        lock (_screens)
+        {
+            if (_watcher != talk || _screen is null) return;
+            if (m.TryGetProperty("offer", out _))
+            {
+                bool was = _short is not null;
+                _direct?.Dispose(); _short = null;
+                DirectLink? me = null;
+                me = _direct = new DirectLink(talk.SendNow, x => { if (_direct == me) talk.Short(x); }, open => DirectChanged(me!, open));
+                if (was) _screen.OtherWay();
+            }
+            d = _direct;
+        }
+        d?.Heard(m);
+    }
+
+    void DirectChanged(DirectLink link, bool open)
+    {
+        lock (_screens)
+        {
+            if (_direct != link || _screen is null) return;
+            if (open) _short = link;
+            else { bool was = _short is not null; _direct = null; _short = null; link.Dispose(); if (!was) return; Log.Information("Phone: the direct connection ended, on through the relay"); }
+            _screen.OtherWay();
+        }
+    }
+
+    /// <summary>Back to the relay; false when it goes there already.</summary>
+    public bool DropDirect() { if (_short is not { } d) return false; DirectChanged(d, false); return true; }
 
     /// <summary>Ends it from this side: Stop, or switched off in Settings.</summary>
     public void StopScreen() { Talk? t; lock (_screens) t = _watcher; EndScreen(t, "stopped"); }
@@ -385,6 +428,22 @@ public sealed class PhoneLink : IDisposable
             room.Used = true;
         }
 
+        /// <summary>What came the short way: nothing but the screen's own messages is taken from there.</summary>
+        public void Short(JsonElement m) { if (In && Phone is { } phone) Screen(Text(m, "t", 10), m, phone); }
+
+        /// <summary>The touchpad, the keyboard, and which pictures arrived. True: it was one of these.</summary>
+        bool Screen(string t, JsonElement m, Phone phone)
+        {
+            if (t is not ("got" or "hand" or "view")) return false;
+            var link = room.Link;
+            if (link._watcher != this || link._screen is not { } screen) return true;
+            if (t == "got") { if (m.TryGetProperty("n", out var gn) && gn.TryGetInt32(out int drawn)) screen.Got(drawn); return true; }      // the page says this by itself, so it's no sign of the owner
+            link._pinOk[phone.Id] = DateTime.UtcNow;
+            if (t == "view") screen.View(m.TryGetProperty("sharp", out var sharp) && sharp.ValueKind == JsonValueKind.True);
+            else if (!TooManyHands() && m.TryGetProperty("e", out var events)) screen.Hand(events);
+            return true;
+        }
+
         void Message(JsonElement m)
         {
             var link = room.Link;
@@ -423,19 +482,14 @@ public sealed class PhoneLink : IDisposable
                 case "unwatch":
                     link.EndScreen(this, "");
                     return;
-                case "got":      // the page says this by itself, so it's no sign of the owner either
-                    if (link._watcher == this && m.TryGetProperty("n", out var gn) && gn.TryGetInt32(out int drawn)) link._screen?.Got(drawn);
+                case "rtc":
+                    link.HeardAddress(this, m);
                     return;
             }
+            if (Screen(t, m, phone)) return;
             link._pinOk[phone.Id] = DateTime.UtcNow;
             switch (t)
             {
-                case "hand":
-                    if (link._watcher == this && !TooManyHands() && m.TryGetProperty("e", out var events)) link._screen?.Hand(events);
-                    return;
-                case "view":
-                    if (link._watcher == this) link._screen?.View(m.TryGetProperty("sharp", out var sharp) && sharp.ValueKind == JsonValueKind.True);
-                    return;
                 case "do":
                     double value = m.TryGetProperty("v", out var dv) && dv.ValueKind == JsonValueKind.Number ? Math.Clamp(dv.GetDouble(), 0, 1) : 0;
                     if (Text(m, "what", 10) is "volume" or "mute" or "play" or "next" or "back" or "lock" && !TooManyTaps()) link._host.DoFromPhone(Text(m, "what", 10), value);
