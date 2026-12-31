@@ -28,7 +28,7 @@ ARPAbet → misaki symbol table is Bolt's own.
 `training/hey_bolt/scripts/train_local.py` is openWakeWord's training script (Apache-2.0, David Scripka), changed to run locally
 on Windows.
 
-The README artwork and the teaser video use the **Inter** font (SIL Open Font License 1.1). The teaser is made with HyperFrames
+The teaser video uses the **Inter** font (SIL Open Font License 1.1). The teaser is made with HyperFrames
 and GSAP, with music and sound effects generated in `docs/marketing/bolt-teaser-video/tools/`.
 
 ## Python packages (`agent/requirements.txt`)

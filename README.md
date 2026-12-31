@@ -1,36 +1,63 @@
 <div align="center">
 
-<img src="docs/assets/hero.png" alt="Bolt. The Dynamic Island for Windows that listens, acts and keeps watch." width="100%">
+<img src="docs/assets/hero.svg" alt="Bolt. Say it, and your PC does it. A small island for Windows that listens, acts and keeps watch." width="100%">
 
 <br><br>
 
-![Windows 11](https://img.shields.io/badge/Windows-10%20%7C%2011-0D0D0F?style=for-the-badge&labelColor=FFD60A)
-![.NET 10](https://img.shields.io/badge/.NET-10-0D0D0F?style=for-the-badge&labelColor=E9E3FF)
-![Python 3.12](https://img.shields.io/badge/Python-3.12-0D0D0F?style=for-the-badge&labelColor=D6EAFF)
-![No GPU needed](https://img.shields.io/badge/GPU-not%20needed-0D0D0F?style=for-the-badge&labelColor=B8ECC9)
-[![Tests](https://img.shields.io/github/actions/workflow/status/cbharshainfinity07/BoltAi/tests.yml?branch=main&style=for-the-badge&label=Tests&labelColor=D6EAFF)](https://github.com/cbharshainfinity07/BoltAi/actions/workflows/tests.yml)
-![Licence: GPL-3.0](https://img.shields.io/badge/Licence-GPL--3.0-0D0D0F?style=for-the-badge&labelColor=FFE4CF)
-![Telemetry: none](https://img.shields.io/badge/Telemetry-none-0D0D0F?style=for-the-badge&labelColor=FFD9DF)
+[![Download Bolt for Windows](https://img.shields.io/badge/Download_for_Windows-FFFFFF?style=for-the-badge&logo=github&logoColor=000000)](https://github.com/cbharshainfinity07/BoltAi/releases/latest)
+[![Latest version](https://img.shields.io/github/v/release/cbharshainfinity07/BoltAi?style=for-the-badge&label=Latest&labelColor=0D0D0F&color=5A9BFF)](https://github.com/cbharshainfinity07/BoltAi/releases/latest)
+[![Tests](https://img.shields.io/github/actions/workflow/status/cbharshainfinity07/BoltAi/tests.yml?branch=main&style=for-the-badge&label=Tests&labelColor=0D0D0F)](https://github.com/cbharshainfinity07/BoltAi/actions/workflows/tests.yml)
 
-**[Watch the teaser](#-see-it)** · **[What you can say](#-what-you-can-say)** · **[Bolt Watch](#-bolt-watch)** · **[Install](#-install)** · **[Privacy](#-privacy)**
+![Windows 10 and 11](https://img.shields.io/badge/Windows-10%20%7C%2011-0D0D0F?style=for-the-badge&labelColor=FFA662)
+![No graphics card needed](https://img.shields.io/badge/GPU-not%20needed-0D0D0F?style=for-the-badge&labelColor=FFD8B4)
+![Telemetry: none](https://img.shields.io/badge/Telemetry-none-0D0D0F?style=for-the-badge&labelColor=B4D8FF)
+![Licence: GPL-3.0](https://img.shields.io/badge/Licence-GPL--3.0-0D0D0F?style=for-the-badge&labelColor=5A9BFF)
+
+**[Watch](#-see-it)** · **[Features](#-what-it-does)** · **[On your phone](#-your-pc-in-your-pocket)** · **[What you can say](#-what-you-can-say)** · **[Install](#-install)** · **[Privacy](#-privacy)** · **[Tested](#-tested)**
 
 </div>
 
 <br>
 
-Bolt puts a small black island at the top of your Windows screen. It shows your music, messages and timers, and when you say **"Hey Bolt"** it does things on your PC: opens files, arranges windows, changes settings, works inside apps, and waits for things to happen so you don't have to.
+Bolt puts a small black island at the top of your Windows screen. It shows your music, messages and timers. Say **"Hey Bolt"** and it does things on your PC: it opens files, arranges windows, changes settings, works inside apps, and waits for things to happen so you don't have to. And when you're out, your phone does the same from anywhere.
 
 <br>
 
 ## 🎬 See it
 
+<table>
+<tr>
+<td width="50%" align="center">
+
+<video src="https://github.com/user-attachments/assets/f35cd5f4-a883-4853-a449-cca14a9fd98a" width="100%" controls></video>
+
+**Your PC, in your pocket**<br><sub>Bolt on your phone · 38 seconds · turn the sound on</sub>
+
+</td>
+<td width="50%" align="center">
+
+<video src="https://github.com/user-attachments/assets/4ce9438d-7a07-4264-9229-f528f6193a6b" width="100%" controls></video>
+
+**Bolt got better ears**<br><sub>The 0.2 update · 30 seconds · turn the sound on</sub>
+
+</td>
+</tr>
+</table>
+
+<div align="center"><sub>Animations, not screen recordings; the phone's screens are Bolt's real page with made-up content. "9 of 10" was version 0.2. Today's version wakes for about 8 in 10 strangers, because it is stricter about waking by mistake (<a href="#-tested">numbers</a>).</sub></div>
+
+<details>
+<summary><b>The first teaser</b> (15 seconds)</summary>
+
+<br>
+
 <div align="center">
 
-<a href="docs/assets/bolt-teaser.mp4?raw=true"><img src="docs/assets/bolt-teaser.gif" alt="Bolt teaser: the island wakes up, then shows music, a focus timer, Hey Bolt and a message" width="400"></a>
-
-**[⬇ Get the video with sound](docs/assets/bolt-teaser.mp4?raw=true)** (MP4, 15 seconds, 1 MB)
+<video src="https://github.com/user-attachments/assets/4f0b4796-536a-4ef0-9207-e00e2c6fbcf2" width="400" controls></video>
 
 </div>
+
+</details>
 
 <br>
 
@@ -38,20 +65,40 @@ Bolt puts a small black island at the top of your Windows screen. It shows your 
 
 <table>
 <tr>
-<td width="50%"><img src="docs/assets/voice.png" alt="Just say it: apps, files, windows, settings and the web, by voice"></td>
-<td width="50%"><img src="docs/assets/watch.png" alt="Bolt Watch: when a PDF finishes downloading, move it to Documents"></td>
+<td width="50%"><img src="docs/assets/voice.webp" alt="Just say it: apps, files, windows, settings and the web, by voice" width="100%"></td>
+<td width="50%"><img src="docs/assets/phone.webp" alt="In your pocket: talk to your PC, see its screen and use it, from anywhere" width="100%"></td>
 </tr>
 <tr>
-<td><img src="docs/assets/media.png" alt="Now playing: Spotify, YouTube and VLC with a live waveform"></td>
-<td><img src="docs/assets/safe.png" alt="Asks before it acts: risky actions wait for your yes"></td>
+<td width="50%"><img src="docs/assets/watch.webp" alt="Bolt Watch: when a PDF finishes downloading, move it to Documents" width="100%"></td>
+<td width="50%"><img src="docs/assets/black.webp" alt="Screen off: the PC looks switched off, your phone still sees everything" width="100%"></td>
 </tr>
 <tr>
-<td><img src="docs/assets/alerts.png" alt="Alerts: messages, battery, Wi-Fi, Bluetooth, downloads, calendar"></td>
-<td><img src="docs/assets/focus.png" alt="Everyday tools: timers, notes, clipboard history, file shelf, system monitor"></td>
+<td width="50%"><img src="docs/assets/media.webp" alt="Now playing: Spotify, YouTube and VLC with a live waveform" width="100%"></td>
+<td width="50%"><img src="docs/assets/safe.webp" alt="Asks first: risky things wait for your yes" width="100%"></td>
+</tr>
+<tr>
+<td width="50%"><img src="docs/assets/alerts.webp" alt="Never miss it: messages, battery, Wi-Fi, Bluetooth, downloads, calendar" width="100%"></td>
+<td width="50%"><img src="docs/assets/focus.webp" alt="Everyday tools: timers, notes, clipboard history, file shelf, system monitor" width="100%"></td>
 </tr>
 </table>
 
 <div align="center"><sub>Illustrations in the app's style, not screenshots.</sub></div>
+
+<br>
+
+## 📱 Your PC, in your pocket
+
+There is no app to install: it's a web page you save to your phone's home screen, on Android or iPhone.
+
+| | |
+|---|---|
+| 🎙 **Talk or type** | Tap the ball and say it. Your PC does it and answers on the phone |
+| 🖥 **See and control the screen** | Your finger is the mouse, your phone is the keyboard |
+| 🌍 **From anywhere** | At home on Wi-Fi, or out on mobile data |
+| 🌑 **Screen off** | The PC looks switched off to whoever is near it, while you keep using it |
+| 🔐 **Your PIN, every time** | The PC checks it before anyone can see or control the screen |
+
+**Set it up in a minute:** in **Bolt Settings › Phone**, tick *Let my phone ask Bolt*, click **Connect a phone**, scan the code and choose a PIN. It's off until you do that. The relay between your phone and PC can't read what they send. [How it works and what protects it](docs/phone.md)
 
 <br>
 
@@ -66,6 +113,14 @@ Bolt puts a small black island at the top of your Windows screen. It shows your 
 | 🧮 **Inside apps** | "open Calculator, work out 125 divided by 5 and tell me the answer" |
 | ⏰ **Reminders** | "wake me up at 7" (it rings until you say stop or snooze) · "set a pasta timer for 8 minutes" · "remind me every Monday at 9 to send the report" · "remind me to drink water every hour" · "remind me when I'm back to call the bank" |
 | 📅 **Your day** | "good morning" (weather, calendar, reminders) · "what's on my calendar tomorrow" · "add a meeting with Ravi on Friday from 3 to 4" (you press Save) · "add milk and eggs to my shopping list" · "read my messages" |
+
+<details>
+<summary><b>More things to try</b></summary>
+
+<br>
+
+| | Try |
+|---|---|
 | 💬 **People** | "tell mom I'm on my way" · "email Priya about the trip saying we leave at 6" · "call Ravi": Bolt gets it ready, you press Send |
 | ⏳ **Later** | "shut down in 30 minutes" · "mute at 10 pm" · "open Spotify at 6" |
 | 🗺️ **Out and about** | "directions to the railway station" · "petrol pumps near me" · "will it rain tomorrow" · "do I need a jacket" · "weather this week" |
@@ -73,6 +128,8 @@ Bolt puts a small black island at the top of your Windows screen. It shows your 
 | 🌐 **The web** | "who won the last cricket world cup" · "what's the weather near me" |
 | 🧠 **Memory** | "remember my city is Hyderabad" · "when I say work mode, open VS Code and Chrome" |
 | 👀 **Your screen** | "look at this window and tell me what it says" (asks before sending a picture) |
+
+</details>
 
 <br>
 
@@ -139,9 +196,12 @@ Keys, memory and watches are encrypted for your Windows account. There is no tel
 
 **[Download BoltSetup.exe](https://github.com/cbharshainfinity07/BoltAi/releases/latest)** (about 800 MB), open it, and say "Hey Bolt, what time is it". No Python, .NET or administrator password needed. Windows 10 (2004) or 11, 64-bit, about 1.4 GB of disk space.
 
-Windows will probably say "Windows protected your PC", because the installer isn't signed yet: **More info › Run anyway**, if you trust it. The release page has the file's SHA-256 to check it first. This is a first version, tried on two fresh Windows PCs at GitHub and the laptop it is made on, so please [report what breaks](https://github.com/cbharshainfinity07/BoltAi/issues). Notifications from other apps can't show on the island in the installed version; they do when you build it yourself.
+Windows will probably say "Windows protected your PC", because the installer isn't signed yet: **More info › Run anyway**, if you trust it. The release page has the file's SHA-256 to check it first. It's tested on fresh Windows PCs at GitHub and on the laptop it is made on, so please [report what breaks](https://github.com/cbharshainfinity07/BoltAi/issues). Notifications from other apps can't show on the island in the installed version; they do when you build it yourself.
 
-### Or build it yourself
+<details>
+<summary><b>Or build it yourself</b></summary>
+
+<br>
 
 **You need:** Windows 10 (2004) or 11, the [.NET 10 SDK](https://dotnet.microsoft.com/download), [Python 3.12](https://www.python.org/downloads/), and about 700 MB for the speech models.
 
@@ -171,10 +231,7 @@ src\Bolt.Shell\bin\Debug\net10.0-windows10.0.22621.0\Bolt.exe
 
 **4. Add the AI (optional).** Make a free key at [console.groq.com/keys](https://console.groq.com/keys) and paste it in **Settings › Bolt AI**.
 
-<details>
-<summary><b>Show notifications on the island too</b></summary>
-
-<br>
+**Show notifications on the island too.**
 
 Windows only shares notifications with packaged apps. Turn on **Developer Mode** in Windows settings, then register the build and start **Bolt (dev)** from the Start menu:
 
@@ -211,7 +268,21 @@ flowchart TB
 
 <br>
 
-## 🧪 Tested, with the misses shown
+## 🧪 Tested
+
+Every number here comes from a real test, with the misses shown.
+
+| | |
+|---|---|
+| **0** wakes by mistake | in 22.7 hours of people reading aloud |
+| **83 in 100** strangers' "Hey Bolt" heard | 2,016 calls by people it never learned from, on a big laptop (80 on a small one) |
+| **95.7%** woke and got the words right | 1,800 requests by 150 computer voices. Real people are much harder: 71.9% of their requests right in a calm room |
+| **31 / 31** Bolt Watch checks | real notifications, downloads, files, apps and a shutdown countdown (dry run) |
+
+<details>
+<summary><b>All the tests and numbers</b></summary>
+
+<br>
 
 | Test | Result |
 |---|---|
@@ -239,9 +310,12 @@ These were typed into Bolt, so they test what it does, not how well it hears.
 
 "Right" means at least 85% of the words, so "turn off the porch lights" instead of "light" already counts as wrong. The real people talked to a home assistant in their own words, half of the time from across the room, and they are much harder than computer voices. Expect something in between from your own voice.
 
+</details>
+
 **Known limits**
 
 - "Hey Bolt" doesn't always wake: about one call in five by strangers is missed, and more from across the room. You can also press `Ctrl+Alt+Space` (if another app uses it, the tray menu shows the shortcut Bolt picked instead).
+- Talk in the room can still wake it by mistake. Version 0.2.4 did so four times in 50 minutes in a quiet room; 0.2.5 would refuse all four, but it hasn't been used for long yet.
 - Loud rooms are still hard. With a loud fan or somebody else talking just as near, expect to repeat yourself.
 - The voice agent uses about 0.7 to 1.2 GB of memory while it's running, and about 0.4 of a processor core while it waits for "Hey Bolt" (i5-13450HX). On laptops with less than 12 GB it unloads what it isn't using.
 - Groq's free tier covers roughly 40 AI requests a day. Quick commands have no limit.
