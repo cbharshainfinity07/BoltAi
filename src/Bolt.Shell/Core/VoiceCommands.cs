@@ -209,6 +209,7 @@ public static partial class VoiceCommands
         if (NamedSite(raw) is { } named) return Site(named) ?? Url("https://" + named, named);
         // the user presses the button themself: a voice alone never takes a picture with the camera
         if (Rx(@"^(?:take|click|shoot) (?:a |my |me a )?(?:selfie|photo|picture|pic)(?: of (?:me|us|myself))?(?: with (?:my |the )?(?:camera|webcam))?$").IsMatch(s)) return new(VoiceIntentKind.OpenApp, Arg: "camera");
+        if (Mail(s) is { } mail) return mail;
         if (Everyday(s) is { } plain) return plain;
         if (SeveralApps(s)) return new(VoiceIntentKind.Unknown, Arg: raw.Trim());   // "open word and excel": two steps, not one file
 
@@ -335,6 +336,36 @@ public static partial class VoiceCommands
         foreach (var p in new[] { " please", " for me", " bolt", " now" })
             if (s.EndsWith(p)) s = s[..^p.Length];
         return s.Trim();
+    }
+
+    /// <summary>
+    /// "search for the mail of major league hacking in gmail and show me the latest": Gmail's own search, newest first. That was a Google web search
+    /// once (2026-12-31), and the AI clicking its way through Gmail ran into its limits.
+    /// </summary>
+    static VoiceIntent? Mail(string s)
+    {
+        const string mails = @"(?:e-?mails?|e mails?|mails?)", box = @"(?:gmail|g mail|google mail|inbox|mailbox|e-?mails?|mails?)", newest = @"(?:latest|newest|last|recent|most recent|new|unread)";
+        s = Rx(@"^(?:ok|okay|okk|so|now|like|and) ").Replace(s, "");
+        int before = s.Length;
+        s = Rx(@"^(?:open|go to|go in|check)(?: up)?(?: (?:google )?chrome(?: and)?(?: then)?(?: open| go to)?)? (?:my )?(?:gmail|g mail|google mail)(?: com)?(?: and then| and| then)? ").Replace(s, "");
+        bool gmail = s.Length < before || Rx(@"g ?mail").IsMatch(s);
+        // "... and show me the latest email of that": the newest is on top anyway
+        s = Rx($@" (?:and then|and|then) (?:show|shoe|open|get|give|read|tell)(?: me)?(?: the| its| his| her| their)? ?{newest}(?: one| {mails})?(?: (?:of|from|by) (?:that|it|them|this))?$").Replace(s, "");
+        const string verb = @"(?:search|find|look|look up|check|show|shoe|get|open|give|read|bring|see)(?: me)?(?: up)?(?: for)?";
+        var m = Rx($@"^{verb}(?: (?:my|the|all|any|a|an|if there (?:is|are)))*(?<n>(?: {newest})*) {mails} (?<p>of|from|by|about|like|regarding|on) (?<q>.+)$").Match(s);
+        // "show me the email of john" may well mean his address
+        if (m.Success && m.Groups["p"].Value == "of" && !gmail && m.Groups["n"].Length == 0 && !Rx(@"^(?:search|look)|mails").IsMatch(s)) return null;
+        if (!m.Success) m = Rx($@"^(?:search|look|find|check)(?: in| through)?(?: my)? {box} (?<p>for|from|about) (?<q>.+)$").Match(s);
+        if (!m.Success) m = Rx($@"^(?:search|find|look up|look for|look)(?: for)? (?<q>.+?) (?:in|on|inside)(?: my| the)? {box}$").Match(s);
+        if (!m.Success) m = Rx($@"^{verb}(?: my| the)? (?<q>.+?)(?:'s)?(?: the)? {newest} {mails}(?: (?:in|on|from)(?: my)? {box})?$").Match(s);
+        if (!m.Success) m = Rx($@"^(?:is there|are there|do i have|have i got|did i get)(?: any| a| an)?(?: new| unread| recent)? {mails} (?<p>from|of|about|like|by) (?<q>.+)$").Match(s);
+        if (!m.Success) return null;
+        string q = Rx(@"(?: (?:in|on|from|at)(?: my| the)? (?:gmail|g mail|google mail|inbox|mailbox)(?: com)?| com)$").Replace(m.Groups["q"].Value.Trim(), "").Trim();
+        q = Rx(@"^(?:the|my|a|an) |'s$").Replace(q, "");
+        if (q.Length < 2 || q.Split(' ').Length > 7 || Rx(@"\b(?:and|then|address|reply|delete|send|forward|it|that|them|him|her|me|today|yesterday|week|month|year|gmail)\b").IsMatch(q)) return null;
+        if (Rx($@"^(?:{newest}|my|any|all)$").IsMatch(q)) return null;
+        string ask = m.Groups["p"].Value is "from" or "by" ? $"from:({q})" : q;
+        return Url("https://mail.google.com/mail/u/0/#search/" + Uri.EscapeDataString(ask), $"Gmail · {q}, newest first");
     }
 
     static VoiceIntent Google(string q) => Url("https://www.google.com/search?q=" + Uri.EscapeDataString(q), $"Google · {q}");
@@ -512,6 +543,7 @@ public static partial class VoiceCommands
         if (new Regex(@"^\W*(?:(?:hey|ok|okay) )?(?:bolt\W+)?(?:please )?(?:put|snap|move|place|keep) (?<a>.+?)(?: window)? (?:on|to|at) (?:the |my )?(?<x>left|right)(?:[ -](?:hand )?side)?,? (?:and |then )+(?:put |snap |move |place )?(?<b>.+?)(?: window)? (?:on|to|at) (?:the |my )?(?<y>left|right)(?:[ -](?:hand )?side)?(?: of the screen)?\W*$",
                 RegexOptions.IgnoreCase).Match(raw) is { Success: true } two && !two.Groups["x"].Value.Equals(two.Groups["y"].Value, StringComparison.OrdinalIgnoreCase))
             return [$"put {two.Groups["a"].Value} on the {two.Groups["x"].Value.ToLowerInvariant()}", $"put {two.Groups["b"].Value} on the {two.Groups["y"].Value.ToLowerInvariant()}"];
+        if (Mail(Normalise(raw)) is not null) return [raw];      // "... in gmail and show me the latest" is one thing
         var parts = Rx(@"\s*(?:,\s*)?\b(?:and then|and after that|after that|then|and also|and)\b\s*")
             .Split(raw.Trim().TrimEnd('.', '!', '?'))
             .Select(p => p.Trim(' ', ',', '.')).Where(p => p.Length > 0).ToList();

@@ -4,6 +4,7 @@ Bolt comes to your phone. Install this over an older version: your settings, rem
 
 - **New: Bolt on your phone.** Talk or type to Bolt on your PC from anywhere, see the battery, change the volume and the music, lock the PC. There is no app to install, it's a web page. Switch it on in **Settings › Phone**, scan the code, choose a PIN.
 - **New: see and use your PC's screen from your phone.** Switched on separately. It asks for your PIN every time, five wrong ones remove the phone, and a red dot on the PC shows that a phone is in control; click it to stop. The two connect directly where the networks allow it, otherwise through the relay, which is slower.
+- **New: find emails in Gmail.** "Search my mail for the electricity bill", "show me the latest email from Priya": Bolt opens Gmail's own search, newest first.
 - **Better in noisy rooms.** In a test of 750 requests with noise, music or people talking, 635 were understood (610 before), and 628 on a small laptop (598 before).
 
 Everything between phone and PC is encrypted, so the relay in between can't read it. It does see that they talk, and their internet addresses. [How it works and what protects it](https://github.com/cbharshainfinity07/BoltAi/blob/main/docs/phone.md).

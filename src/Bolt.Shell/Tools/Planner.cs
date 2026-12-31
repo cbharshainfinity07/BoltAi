@@ -57,7 +57,7 @@ public sealed class Planner(string model)
     static readonly JsonObject QuickTool = Function("quick_command",
         "Run one of Bolt's built-in commands, written as a short plain phrase. It opens apps and websites, searches sites, " +
         "controls music, volume, browser tabs and Do Not Disturb. Examples: \"open spotify\", \"open youtube.com\", " +
-        "\"search lofi beats on youtube\" (shows results), \"play arijit singh songs on youtube\" (plays the top video), \"play shape of you on spotify\", \"pause\", \"next song\", \"volume 40\", " +
+        "\"search lofi beats on youtube\" (shows results), \"search gmail for amazon\" (the way to find any email), \"play arijit singh songs on youtube\" (plays the top video), \"play shape of you on spotify\", \"pause\", \"next song\", \"volume 40\", " +
         "\"volume up\", \"mute\", \"new tab\", \"close tab\", \"reload\", \"do not disturb on\".",
         ("phrase", "The command, e.g. \"open spotify\""));
 
@@ -65,6 +65,15 @@ public sealed class Planner(string model)
         "Search the web and get a short answer: facts, news, weather, scores, prices, anything that may have changed " +
         "or that you are not sure of.",
         ("question", "The question to look up, complete on its own, e.g. \"weather in Hyderabad today\""));
+
+    /// <summary>Cuts what the tools gave to this many letters each. False when there was nothing to cut.</summary>
+    public static bool Shorten(JsonArray messages, int most)
+    {
+        bool cut = false;
+        foreach (var m in messages.OfType<JsonObject>())
+            if (m["role"]?.GetValue<string>() == "tool" && m["content"]?.GetValue<string>() is { } c && c.Length > most) { m["content"] = c[..most] + "… (shortened)"; cut = true; }
+        return cut;
+    }
 
     static JsonObject Function(string name, string description, params (string Name, string Description)[] ps) => new()
     {
@@ -184,6 +193,13 @@ public sealed class Planner(string model)
                     });
                     if (round < MaxSteps) body["tool_choice"] = "required";
                 }
+                (reply, problem) = await PostAsync(body, ct);
+            }
+            // a long list of buttons (Gmail's) and a few steps are more than a free key takes at once (2026-12-31)
+            if (reply is null && problem.Detail.StartsWith("Groq: 413") && Shorten(messages, 700))
+            {
+                Log.Information("Planner: too much at once — asking again with shorter results");
+                body["messages"] = messages.DeepClone();
                 (reply, problem) = await PostAsync(body, ct);
             }
             if (reply is null) return new(false, problem.Title, steps, Plain(problem.Detail));

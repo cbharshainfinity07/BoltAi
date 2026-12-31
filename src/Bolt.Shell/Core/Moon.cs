@@ -66,6 +66,6 @@ public static class Moon
         }
         if (!Asks.IsMatch(s) || s.Trim().Equals("moon", StringComparison.OrdinalIgnoreCase)) return null;
         string phase = Phase(now);
-        return Array.IndexOf(Names, phase) >= 0 ? $"It's a {phase} today" : $"It's a {phase}. The next full moon is {On(2, now)}";
+        return Array.IndexOf(Names, phase) >= 0 ? $"It's a {(phase.EndsWith("moon") ? phase : phase + " moon")} today" : $"It's a {phase}. The next full moon is {On(2, now)}";
     }
 }

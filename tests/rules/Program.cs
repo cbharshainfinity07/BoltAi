@@ -359,6 +359,17 @@ foreach (var (said, stops) in new[] { ("take grocery buying off of the list", tr
 all++; if (Bolt.Shell.Tools.Planner.EmptiesUnasked(new Bolt.Shell.Tools.ToolCall("my_list", ("list", "shopping"), ("action", "remove"), ("items", "milk")), "take milk off")) { bad++; Console.WriteLine("EMPTIES on remove"); }
 foreach (var (tool, asks) in new[] { ("forget", true), ("remove_watch", true), ("remove_shortcut", true), ("weather", false), ("my_list", false) })
     if (all++ >= 0 && Bolt.Shell.Tools.Planner.Erases(new Bolt.Shell.Tools.ToolCall(tool, ("list", "x"))) is not null != asks) { bad++; Console.WriteLine($"ERASES want {asks}: {tool}"); }
+void Mails(string q, string? want) { all++; var i = V.Parse(q); string got = i.Kind == VoiceIntentKind.OpenUrl && i.Arg.StartsWith("https://mail.google.com/mail/u/0/#search/") ? Uri.UnescapeDataString(i.Arg[41..]) : ""; if (got != (want ?? "") || want is not null && V.SplitChain(q).Count != 1) { bad++; Console.WriteLine($"MAIL want {want ?? "nothing"}: {q} -> {got} ({i.Kind} {i.Arg})"); } }
+foreach (var (q, a) in new (string, string?)[] {
+    ("search for the mail of major league hacking in gmail and shoe me latest email of that", "major league hacking"), ("Like search for the mail of major leagues hacking", "major leagues hacking"),
+    ("go to gmail and get me major league hacking latest email", "major league hacking"), ("Is there any new mail like major leagues", "major leagues"), ("search gmail for amazon", "amazon"),
+    ("show me the latest email from Priya", "from:(priya)"), ("find emails from my boss", "from:(boss)"), ("search flight tickets in my gmail", "flight tickets"), ("do I have any new emails from HDFC bank?", "from:(hdfc bank)"),
+    ("open chrome and go to gmail and find the email about the invoice", "invoice"), ("Hey Bolt, search my inbox for the electricity bill", "electricity bill"), ("open the latest mail from github in gmail", "from:(github)"),
+    ("okk open chrome go to gmail com and check new mails", null), ("open gmail", null), ("check my email", null), ("show me the email of john", null), ("what's mom's email", null), ("send an email to Priya", null),
+    ("search for shoes", null), ("find the mail merge document", null), ("delete the latest email from Priya", null), ("show me emails from today", null), ("read my latest email", null), ("get me the latest news", null),
+    ("search lofi on youtube", null), ("find my resume", null), ("show the latest email from Priya and reply to it", null), ("tell me when I get an email from Priya", null) }) Mails(q, a);
+var talkSoFar = new System.Text.Json.Nodes.JsonArray(new System.Text.Json.Nodes.JsonObject { ["role"] = "user", ["content"] = new string('a', 900) }, new System.Text.Json.Nodes.JsonObject { ["role"] = "tool", ["content"] = new string('b', 5000) });
+all++; if (!Bolt.Shell.Tools.Planner.Shorten(talkSoFar, 700) || talkSoFar[0]!["content"]!.GetValue<string>().Length != 900 || talkSoFar[1]!["content"]!.GetValue<string>().Length > 720 || Bolt.Shell.Tools.Planner.Shorten(talkSoFar, 720)) { bad++; Console.WriteLine("SHORTEN"); }
 var pretended = Bolt.Shell.Tools.ChangeTools.Pretended("Shutting down");
 all++; if (!pretended.Title.Contains("only as a test")) { bad++; Console.WriteLine("PRETEND doesn't say so: " + pretended.Title); }
 var (dates, wrong) = CalendarCases.Run(); all += dates; bad += wrong;
