@@ -100,7 +100,7 @@ There is no app to install: it's a web page you save to your phone's home screen
 | 🌑 **Screen off** | The PC looks switched off to whoever is near it, while you keep using it |
 | 🔐 **Your PIN, every time** | The PC checks it before anyone can see or control the screen |
 
-**Set it up in a minute:** in **Bolt Settings › Phone**, tick *Let my phone ask Bolt*, click **Connect a phone**, scan the code and choose a PIN. It's off until you do that. The relay between your phone and PC can't read what they send. [How it works and what protects it](docs/phone.md)
+**Set it up in a minute:** in **Bolt Settings › Phone**, tick *Let my phone ask Bolt*, click **Connect a phone**, scan the code and choose a PIN. To see and control the screen too, tick the box for that on the same page. Both are off until you switch them on. The relay between your phone and PC can't read what they send. [How it works and what protects it](docs/phone.md)
 
 <br>
 
