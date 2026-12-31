@@ -5,8 +5,8 @@ namespace Bolt.Shell.Sense;
 
 /// <summary>
 /// This PC's own screen goes black while its owner uses it from the phone. A black window lies over everything; Windows leaves it out of every
-/// picture of the screen, and mouse and keys sent by the phone go through it. Windows also blackens what it shows last of all (as its Magnifier
-/// changes colours), because the Start menu and notifications come above any window. A key or a click on the PC itself never reaches what is
+/// picture of the screen, and mouse and keys sent by the phone go through it. The Start menu, Alt+Tab and notifications come above any window: while
+/// one is there, Windows blackens all it shows (as its Magnifier changes colours). Pictures are black then too, so the phone keeps its last one. A key or a click on the PC itself never reaches what is
 /// under it: the PC locks. It stays black after the phone is gone, until the phone switches it off or somebody signs in here.
 /// </summary>
 public static class BlackScreen
@@ -17,11 +17,24 @@ public static class BlackScreen
     public static bool On => _cover is not null;
     /// <summary>It went black, or it's over. Comes from any thread.</summary>
     public static event Action? Changed;
+    /// <summary>Something Windows shows above everything was just kept from showing.</summary>
+    public static event Action? Kept;
+    /// <summary>Pictures of the screen are black at this moment.</summary>
+    public static bool Hiding { get; private set; }
+
+    /// <summary>Would these keys ("win", "alt+tab") open something above the black?</summary>
+    public static bool Shows(string keys)
+    {
+        var k = keys.Split('+');
+        bool shows = On && (k.Contains("win") || k.Contains("alt") && k.Contains("tab") || k.Contains("ctrl") && k.Contains("esc"));
+        if (shows) Kept?.Invoke();
+        return shows;
+    }
 
     // tests put their own in place: a test PC can't be locked and has no real fingers
     internal static Func<bool> LockNow = () => LockWorkStation();
     internal static Func<bool> IsLocked = () => LockedPc.Now;
-    internal static bool Pictured, SentCounts, Plain;      // the cover shows in pictures too; sent keys and clicks count as somebody's hand; the window alone
+    internal static bool Pictured, SentCounts;      // the cover shows in pictures too; sent keys and clicks count as somebody's hand
 
     /// <summary>null when done, else why not: "locked", "nolock" (locking is switched off on this PC) or "cant".</summary>
     public static string? Turn(bool on)
@@ -49,9 +62,10 @@ public static class BlackScreen
     sealed class Cover
     {
         readonly ManualResetEventSlim _ready = new(), _gone = new();
-        WndProc? _proc; HookProc? _keys, _mouse;
-        IntPtr _h, _keyHook, _mouseHook;
-        bool _ok, _magnifier, _dyed;
+        WndProc? _proc; HookProc? _keys, _mouse; EventProc? _news;
+        IntPtr _h, _keyHook, _mouseHook, _over;
+        readonly IntPtr[] _newsHooks = new IntPtr[3];
+        bool _ok, _magnifier, _dyes, _always;
         float[] _colours = new float[25];
         long _asked, _hooked;
 
@@ -69,7 +83,7 @@ public static class BlackScreen
             try
             {
                 _ok = Make();
-                if (_ok) { _cover = this; Log.Information("Black screen: on (colours {Dyed})", _dyed ? "too" : "not possible here"); }
+                if (_ok) { _cover = this; Log.Information("Black screen: on ({How})", _always ? "everything" : _dyes ? "the window, and everything when it must" : "only the window"); }
                 _ready.Set();
                 if (_ok) while (GetMessage(out var m, IntPtr.Zero, 0, 0) > 0) DispatchMessage(ref m);
             }
@@ -77,7 +91,9 @@ public static class BlackScreen
             finally
             {
                 Unhook();
-                if (_dyed) MagSetFullscreenColorEffect(_colours);
+                foreach (var n in _newsHooks) if (n != IntPtr.Zero) UnhookWinEvent(n);
+                if (_dyes) MagSetFullscreenColorEffect(_colours);
+                Hiding = false;
                 if (_magnifier) { MagShowSystemCursor(true); MagUninitialize(); }
                 if (_h != IntPtr.Zero) DestroyWindow(_h);
                 bool was = _cover == this;
@@ -107,18 +123,46 @@ public static class BlackScreen
             if (_magnifier)
             {
                 MagShowSystemCursor(false);
-                var black = new float[25]; black[18] = black[24] = 1;      // every colour becomes none
-                _dyed = !Plain && MagGetFullscreenColorEffect(_colours) && MagSetFullscreenColorEffect(black);
+                _dyes = MagGetFullscreenColorEffect(_colours);
             }
-            if (Pictured) { SetTimer(_h, 1, 200, IntPtr.Zero); return true; }
-            Settle();
-            if (_dyed && before > 40 && Brightest() < 12)      // here Windows blackens its pictures as well: the window alone, then
+            if (!Pictured)
             {
-                MagSetFullscreenColorEffect(_colours); _dyed = false; Settle();
+                Settle();
+                if (before > 40 && Brightest() < 12) return Failed("a picture of the screen under it");
+                if (_dyes && before > 40)      // where pictures stay as they are, everything can be black all the time
+                {
+                    Hiding = true; MagSetFullscreenColorEffect(Black); Settle();
+                    if (!(_always = Brightest() >= 12)) { MagSetFullscreenColorEffect(_colours); Settle(); }
+                    Hiding = false;
+                }
             }
-            if (before > 40 && Brightest() < 12) return Failed("a picture of the screen under it");
-            SetTimer(_h, 1, 200, IntPtr.Zero);
+            _news = (_, _, h, what, _, _, _) => { if (what == 0) Above(); };      // at once when a window comes up, not only when the timer comes round
+            foreach (var (i, e) in new[] { 0x3u, 0x8002u, 0x8018u }.Index()) _newsHooks[i] = SetWinEventHook(e, e, IntPtr.Zero, _news, 0, 0, 0);
+            SetTimer(_h, 1, 100, IntPtr.Zero);
             return true;
+        }
+
+        static readonly float[] Black = [.. Enumerable.Range(0, 25).Select(i => i is 18 or 24 ? 1f : 0f)];      // every colour becomes none
+
+        /// <summary>Back on top of all ordinary windows. If something is still above (Start, Alt+Tab, a notification), all is blackened until it's gone.</summary>
+        void Above()
+        {
+            Place();
+            if (_always || !_dyes) return;
+            IntPtr over = IntPtr.Zero, h = _h;
+            for (int i = 0; i < 1000 && (h = GetWindow(h, 3)) != IntPtr.Zero; i++)
+                if (IsWindowVisible(h) && (GetWindowLong(h, -20) & 0x20) == 0 && GetWindowRect(h, out var r) && r.right - r.left > 4 && r.bottom - r.top > 4
+                    && !(DwmGetWindowAttribute(h, 14, out int cloaked, 4) == 0 && cloaked != 0)) { over = h; break; }
+            if (over != IntPtr.Zero)
+            {
+                if (!Hiding) { Hiding = true; MagSetFullscreenColorEffect(Black); }
+                if (over == _over) return;
+                _over = over;
+                Log.Information("Black screen: kept something from showing");
+                if (GetForegroundWindow() == over) { keybd_event(0x1B, 0, 0, 0); keybd_event(0x1B, 0, 2, 0); }      // it was opened from the phone: closed again
+                ThreadPool.QueueUserWorkItem(_ => Kept?.Invoke());
+            }
+            else if (Hiding) { _over = IntPtr.Zero; MagSetFullscreenColorEffect(_colours); Settle(); Hiding = false; }
         }
 
         static bool Failed(string what) { Log.Warning("Black screen: not possible here: {What} ({Error})", what, Marshal.GetLastWin32Error()); return false; }
@@ -175,7 +219,7 @@ public static class BlackScreen
                 case WM_CLOSE: PostQuitMessage(0); return 0;
                 case 0x113:
                     if (IsLocked()) { PostQuitMessage(0); return 0; }      // the lock screen is in the way now, and has to be seen
-                    Place();
+                    Above();
                     if (Environment.TickCount64 - _hooked > 20000) Hook();      // Windows drops a hook that was once too slow, without a word
                     return 0;
             }
@@ -201,6 +245,17 @@ public static class BlackScreen
     const uint WM_CLOSE = 0x10, WM_APP = 0x8000;
     delegate IntPtr WndProc(IntPtr h, uint m, IntPtr w, IntPtr l);
     delegate IntPtr HookProc(int code, IntPtr w, IntPtr l);
+    delegate void EventProc(IntPtr hook, uint e, IntPtr h, int what, int child, uint thread, uint time);
+    [StructLayout(LayoutKind.Sequential)] struct RECT { public int left, top, right, bottom; }
+    [DllImport("user32")] static extern IntPtr SetWinEventHook(uint from, uint to, IntPtr mod, EventProc proc, uint process, uint thread, uint flags);
+    [DllImport("user32")] static extern bool UnhookWinEvent(IntPtr hook);
+    [DllImport("user32")] static extern IntPtr GetWindow(IntPtr h, uint which);
+    [DllImport("user32")] static extern bool IsWindowVisible(IntPtr h);
+    [DllImport("user32", EntryPoint = "GetWindowLongW")] static extern int GetWindowLong(IntPtr h, int i);
+    [DllImport("user32")] static extern bool GetWindowRect(IntPtr h, out RECT r);
+    [DllImport("user32")] static extern IntPtr GetForegroundWindow();
+    [DllImport("user32")] static extern void keybd_event(byte vk, byte scan, uint flags, IntPtr extra);
+    [DllImport("dwmapi")] static extern int DwmGetWindowAttribute(IntPtr h, int a, out int v, int size);
     [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)] struct WNDCLASS { public uint style; public IntPtr proc; public int extra, extraWindow; public IntPtr instance, icon, cursor, background; public string? menu; public string name; }
     [StructLayout(LayoutKind.Sequential)] struct MSG { public IntPtr h; public uint m; public IntPtr w, l; public uint time; public int x, y; public uint more; }
     [StructLayout(LayoutKind.Sequential)] struct RAWINPUTDEVICE { public ushort page, usage; public uint flags; public IntPtr window; }

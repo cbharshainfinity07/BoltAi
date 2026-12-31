@@ -60,6 +60,7 @@ public partial class App : Application
         void PhoneSwitches(BoltSettings s) { _phones.KeepAwake = s.PhoneKeepAwake; if (!s.PhoneScreen) _phones.StopScreen(); _phones.Use(s.PhoneControl ? Remote.PhoneLink.Relay(s.PhoneRelay) : null); }
         PhoneSwitches(_settings.Current);
         BlackScreen.Changed += () => { _island?.BlackChanged(); _phones?.BlackChanged(); };
+        BlackScreen.Kept += () => _phones?.BlackChanged("above");
         _settings.Changed += PhoneSwitches;
         _island.SettingsRequested += OpenSettings;   // Phase 5: start only the utilities that are on
         _island.ListOutputs = AudioOutputs.List;

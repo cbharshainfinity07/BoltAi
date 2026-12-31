@@ -67,22 +67,27 @@ static class Program
         Check("not where locking is switched off", BlackScreen.Turn(true) == "nolock");
         Microsoft.Win32.Registry.SetValue(key, "DisableLockWorkstation", old ?? 0);
 
-        BlackScreen.Pictured = BlackScreen.Plain = true;      // what somebody at the PC sees: now the cover is in pictures too
+        BlackScreen.Pictured = true;      // what somebody at the PC sees: now the cover is in pictures too
         BlackScreen.Turn(true); Thread.Sleep(500);
         Check("whoever is there sees nothing at all", BlackScreen.Brightest() == 0, BlackScreen.Brightest());
         f!.Invoke(() => { f.TopMost = false; f.TopMost = true; f.Activate(); }); Thread.Sleep(500);
         Check("nor when a window comes to the front", BlackScreen.Brightest() == 0, BlackScreen.Brightest());
+        int kept = 0; BlackScreen.Kept += () => kept++;
         void Seen(string what, Action open, Action close)
         {
-            open(); int most = 0; for (int i = 0; i < 25; i++) { most = Math.Max(most, BlackScreen.Brightest()); Thread.Sleep(100); }
-            int then = BlackScreen.Brightest(); Shot(what); close(); Thread.Sleep(700);
-            Console.WriteLine($"     {what}: brightest point {most}, after 2.5 s {then} (0 = black)");
+            int had = kept; double bright = 0; int looks = 0; var all = System.Diagnostics.Stopwatch.StartNew(); double last = 0;
+            open();
+            while (all.ElapsedMilliseconds < 2500) { double now = all.Elapsed.TotalMilliseconds; if (BlackScreen.Brightest() > 0) bright += all.Elapsed.TotalMilliseconds - last; last = all.Elapsed.TotalMilliseconds; looks++; }
+            Shot(what); close(); Thread.Sleep(900);
+            Console.WriteLine($"     {what}: seen for {bright:0} ms ({looks} looks), kept {kept - had} times, pictures are back: {!BlackScreen.Hiding}");
+            Check($"{what} is hidden", bright < 150 && !BlackScreen.Hiding, bright);
         }
         Seen("Start menu", () => Type((char)0x5B), () => Type((char)0x5B));
         Seen("quick settings", () => Win('A'), () => Type((char)0x1B));
         Seen("Alt+Tab", () => { Key(0x12, 0); Type((char)9); }, () => Key(0x12, 2));
         using (var tray = new NotifyIcon { Icon = SystemIcons.Information, Visible = true }) Seen("a notification", () => tray.ShowBalloonTip(5000, "Hello", "A message", ToolTipIcon.Info), () => { });
-        BlackScreen.Turn(false);
+        BlackScreen.Turn(false); BlackScreen.Pictured = false; Thread.Sleep(500);
+        Check("and afterwards the screen is as it was", Until(() => Look() == same));
         Console.WriteLine(_bad == 0 ? "All good" : $"{_bad} FAILED");
         return _bad;
     }

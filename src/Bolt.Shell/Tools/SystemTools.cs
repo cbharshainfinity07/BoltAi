@@ -76,7 +76,7 @@ public static class SystemTools
 
     // ------------------------------------------------------------------ brightness
 
-    sealed class SetBrightness : ITool
+    internal sealed class SetBrightness : ITool
     {
         public string Name => "set_brightness";
         public string Description => "Set the laptop screen's brightness: a level 0–100, or \"up\" / \"down\" by a step. External monitors usually can't be changed.";
@@ -108,7 +108,7 @@ public static class SystemTools
             return new ToolResult(true, $"Brightness {to}%", remember ? $"Was {from}%" : "");
         }
 
-        static int? Current()
+        internal static int? Current()
         {
             try
             {
@@ -119,7 +119,7 @@ public static class SystemTools
             return null;
         }
 
-        static bool Write(int level)
+        internal static bool Write(int level)
         {
             try
             {

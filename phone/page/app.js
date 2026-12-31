@@ -188,11 +188,11 @@ function screen(m) {
 /** The PC's own screen: black for whoever is there, while this phone still sees it. An older Bolt doesn't know it, then there is no button. */
 function black(on) { const b = $("black"); b.disabled = false; b.classList.toggle("on", !!on); b.setAttribute("aria-pressed", !!on); }
 $("black").onclick = () => { $("black").disabled = true; setTimeout(() => { $("black").disabled = false; }, 6000); navigator.vibrate?.(8); link?.send({ t: "black", on: !$("black").classList.contains("on") }); };
-const NOT = { locked: "The PC is locked, so its screen stays as it is.", nolock: "Locking is switched off on this PC, so Bolt won't hide the screen: anyone could use it.", cant: "This PC can't turn its screen off for others." };
+const NOT = { above: "The Start menu, Alt+Tab and notifications would show on the PC, so they stay hidden while its screen is off. Tell Bolt what to open instead.", locked: "The PC is locked, so its screen stays as it is.", nolock: "Locking is switched off on this PC, so Bolt won't hide the screen: anyone could use it.", cant: "This PC can't turn its screen off for others." };
 function blackSaid(m) {
   const was = $("black").classList.contains("on"); black(m.on);
   if (page !== "control") return;
-  if (m.why) say("bolt bad", NOT[m.why] ?? NOT.cant);
+  if (m.why) say(m.why === "above" ? "bolt" : "bolt bad", NOT[m.why] ?? NOT.cant);
   else if (m.on && !was) say("bolt", "The PC's screen is off now, and its sound too. It stays off after you end this. A key or a click there locks the PC.");
   else if (!m.on && was) say("bolt", "The PC's screen is on again.");
 }

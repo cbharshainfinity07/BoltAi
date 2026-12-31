@@ -198,7 +198,7 @@ public sealed class PhoneLink : IDisposable
     }
 
     /// <summary>The PC's own screen went black, or can be seen again: the phone's button shows it.</summary>
-    public void BlackChanged() { Talk? t; lock (_screens) t = _watcher; t?.SendNow(new { t = "black", on = _host.Black }); }
+    public void BlackChanged(string? why = null) { Talk? t; lock (_screens) t = _watcher; t?.SendNow(new { t = "black", on = _host.Black, why }); }
 
     async Task Black(Talk talk, bool on)
     {

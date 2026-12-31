@@ -9,12 +9,14 @@ public sealed class PcScreen : IPcScreen
 {
     IntPtr _dc, _bitmap, _old, _bits;
     int _w, _h;
+    Picture? _last;
 
     static (int W, int H) Size => (Math.Max(1, GetSystemMetrics(0)), Math.Max(1, GetSystemMetrics(1)));
 
     public Picture? Look(int width)
     {
         if (LockedPc.Now) return null;
+        if (BlackScreen.Hiding && _last is { } kept) return kept;
         SetThreadExecutionState(3);      // the screen stays on while somebody looks at it from afar
         var (sw, sh) = Size;
         int w = Math.Min(width, sw), h = Math.Max(1, (int)Math.Round((double)sh * w / sw));
@@ -28,9 +30,10 @@ public sealed class PcScreen : IPcScreen
             GdiFlush();
         }
         finally { ReleaseDC(IntPtr.Zero, screen); }
+        if (BlackScreen.Hiding && _last is { } before) return before;      // it began while this one was taken
         var px = new byte[w * h * 4];
         Marshal.Copy(_bits, px, 0, px.Length);
-        return new(w, h, px);
+        return _last = new(w, h, px);
     }
 
     void Make(int w, int h)
@@ -76,6 +79,7 @@ public sealed class PcScreen : IPcScreen
 
     public void Key(string keys)
     {
+        if (BlackScreen.Shows(keys)) return;
         var list = new List<ushort>();
         foreach (var k in keys.Split('+'))
             if (Keys.TryGetValue(k, out var vk)) list.Add(vk);
