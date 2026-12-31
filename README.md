@@ -4,7 +4,7 @@
 
 <br><br>
 
-[![Download Bolt for Windows](https://img.shields.io/badge/Download_for_Windows-FFFFFF?style=for-the-badge&logo=github&logoColor=000000)](https://github.com/cbharshainfinity07/BoltAi/releases/latest)
+[![Download Bolt for Windows](https://img.shields.io/badge/Download_for_Windows-FFA662?style=for-the-badge&logo=github&logoColor=0D0D0F)](https://github.com/cbharshainfinity07/BoltAi/releases/latest)
 [![Latest version](https://img.shields.io/github/v/release/cbharshainfinity07/BoltAi?style=for-the-badge&label=Latest&labelColor=0D0D0F&color=5A9BFF)](https://github.com/cbharshainfinity07/BoltAi/releases/latest)
 [![Tests](https://img.shields.io/github/actions/workflow/status/cbharshainfinity07/BoltAi/tests.yml?branch=main&style=for-the-badge&label=Tests&labelColor=0D0D0F)](https://github.com/cbharshainfinity07/BoltAi/actions/workflows/tests.yml)
 
@@ -45,6 +45,8 @@ Bolt puts a small black island at the top of your Windows screen. It shows your 
 </table>
 
 <div align="center"><sub>Animations, not screen recordings; the phone's screens are Bolt's real page with made-up content. "9 of 10" was version 0.2. Today's version wakes for about 8 in 10 strangers, because it is stricter about waking by mistake (<a href="#-tested">numbers</a>).</sub></div>
+
+<br>
 
 <details>
 <summary><b>The first teaser</b> (15 seconds)</summary>
