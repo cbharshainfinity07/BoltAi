@@ -129,6 +129,8 @@ try {
   check("the wheel scrolls", (await hand()).at(-1) === "wheel -2.0", (await hand()).at(-1));
   await tap("#keyboard"); await cdp("Input.insertText", { text: "Hello" }); await nap(80); await js("keysin.value=keysin.value.slice(0,-1);keysin.dispatchEvent(new Event('input'))"); await tap('[data-key="ctrl"]'); await cdp("Input.insertText", { text: "a" }); await until(async () => (await hand()).at(-1).endsWith("a"), 3000); d = (await hand()).slice(-3);
   check("typing, deleting and Ctrl+A reach the PC", d.join() === "type Hello,key backspace,key ctrl+a", d);
+  await cdp("Input.insertText", { text: "\u201cit\u2019s\u201d \u2014" }); await until(async () => (await hand()).at(-1).endsWith("--"), 3000);
+  check("an iPhone's curly quotes and long dashes arrive as plain ones", (await hand()).at(-1) === "type \"it's\" --", (await hand()).at(-1));
   await look("8-control-keys"); await tap("#keyboard");
   await tap("#zoom"); await nap(400); await look("9-control-zoom"); await tap("#zoom");
   await cdp("Emulation.setDeviceMetricsOverride", { width: 860, height: 412, deviceScaleFactor: 2, mobile: true, screenOrientation: { type: "landscapePrimary", angle: 90 } }); await nap(400);

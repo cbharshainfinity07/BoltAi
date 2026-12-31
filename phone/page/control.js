@@ -115,6 +115,8 @@ export function control(send) {
   // ---- typing: what changed in the box is typed on the PC, so the phone's own corrections work too
   const input = $("keysin"); let was = START;
   const clear = () => { input.value = was = START; };
+  // an iPhone writes “curly” quotes and long dashes by itself; a PC's password box or command line needs the plain ones
+  const plain = (s) => s.replace(/[\u2018\u2019]/g, "'").replace(/[\u201c\u201d]/g, '"').replace(/\u2014/g, "--").replace(/\u2026/g, "...");
   function typed() {
     const a = [...was], b = [...input.value]; let same = 0;
     while (same < a.length && same < b.length && a[same] === b[same]) same++;
@@ -122,7 +124,7 @@ export function control(send) {
     was = input.value;
     if (held.length && added) { for (const l of added.toLowerCase()) if (/[a-z0-9]/.test(l)) hand("k", [...held, l].join("+")); release(); clear(); return; }
     for (let i = same; i < a.length; i++) hand("k", "backspace");
-    if (added) hand("t", added);
+    if (added) hand("t", plain(added));
     if (!input.value) clear();
   }
   const release = () => { held = []; for (const b of document.querySelectorAll("#keyrow .on")) b.classList.remove("on"); };
