@@ -72,6 +72,8 @@ they are not shipped with Bolt.
 | Open-Meteo (open-meteo.com) | weather, sunrise and sunset, air quality (`Tools/WeatherTools.cs`) | free for non-commercial use, no key; data CC BY 4.0, credit: "Weather data by Open-Meteo.com" | only the place name and its coordinates are sent |
 | Frankfurter (frankfurter.dev) | exchange rates (`Tools/EverydayTools.cs`) | free, no key, also for commercial use; rates of central banks | only the two currency codes are sent, not the amount |
 | The user's own calendar link (Google, Outlook, iCloud) | reading their calendar (`Sense/CalendarLink.cs`) | the user's own account | only if the user pastes the link; read only, straight to this PC |
+| Bolt's relay (go.mybolt.workers.dev, on Cloudflare; its code is `phone/worker.js`) or the user's own | connecting the user's phone with this PC | run by Bolt's author on Cloudflare's free plan, as it is | only with phone control switched on; passes on messages it can't read, keeps none; sees internet addresses, times and sizes |
+| Cloudflare's STUN server (stun.cloudflare.com) | the direct connection to a phone (`Remote/DirectLink.cs`) | free, no account | only while a phone controls the screen; sees the internet addresses of both |
 | Groq (the user's own key) | the AI planner, web answers, vision | the user's own Groq account | see docs/architecture-pc-control.md for what is sent |
 
 ## Data used only to train the "Hey Bolt" wake word (not shipped)

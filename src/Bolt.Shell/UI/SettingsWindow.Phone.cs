@@ -15,7 +15,7 @@ public partial class SettingsWindow
         _phones = link;
         _loading = true;
         var s = _store.Current;
-        PhoneOn.IsChecked = s.PhoneControl; PhoneRelayBox.Text = s.PhoneRelay; PhoneAwake.IsChecked = s.PhoneKeepAwake; PhoneSees.IsChecked = s.PhoneScreen;
+        PhoneOn.IsChecked = s.PhoneControl; PhoneRelayBox.Text = s.PhoneRelay == PhoneLink.Ours ? "" : s.PhoneRelay; PhoneAwake.IsChecked = s.PhoneKeepAwake; PhoneSees.IsChecked = s.PhoneScreen;
         _loading = false;
         void Again() => Dispatcher.BeginInvoke(() => ShowPhones());
         link.Changed += Again; Phones.Changed += Again;
@@ -33,7 +33,7 @@ public partial class SettingsWindow
         foreach (var p in Phones.All()) PhoneList.Items.Add($"{p.Name} · since {p.Added:d MMM}");
         if (picked < PhoneList.Items.Count) PhoneList.SelectedIndex = picked;
         PhoneConnect.IsEnabled = relay && Phones.All().Count < Phones.Max;
-        PhoneStatus.Text = note ?? (!relay ? "First put in your relay's address." : _phones.Status + ".");
+        PhoneStatus.Text = note ?? (!relay ? "The address of your own relay isn't right. Leave it empty for Bolt's own." : _phones.Status + ".");
 
         bool pairing = _phones.PairCode is not null;
         PhonePair.Visibility = pairing ? Visibility.Visible : Visibility.Collapsed;
@@ -55,6 +55,7 @@ public partial class SettingsWindow
         string text = PhoneRelayBox.Text.Trim().TrimEnd('/');
         if (text.Length > 0 && !text.Contains("://")) text = "https://" + text;
         if (text.Length > 0 && PhoneLink.Relay(text) is null) { ShowPhones("That isn't a relay address. It looks like https://bolt-phone.yourname.workers.dev"); return; }
+        if (text == PhoneLink.Ours) text = "";
         PhoneRelayBox.Text = text;
         _store.Update(s => s.PhoneRelay = text);
         ShowPhones();

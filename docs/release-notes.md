@@ -1,12 +1,16 @@
-Fixes a bad mistake in 0.2.2: Bolt could stop hearing you. **If you have 0.2.2, please update.** Install this over it: your settings, reminders and memory stay.
+Bolt comes to your phone. Install this over an older version: your settings, reminders and memory stay.
 
 ## What's new
 
-- **Fixed: Bolt could go deaf.** On PCs with 12 GB of memory or more, 0.2.2 stopped listening for "Hey Bolt" after a request it wasn't quite sure of, until Bolt was started again. There is now a test for exactly this, and one error can't stop the listening any more.
-- **New: teach Bolt names.** Say "learn the name Priya, P R I Y A", or type names in Settings › Memory. In a test with computer voices, 78 of 90 taught names were written right, and 42 without teaching. Two names that sound almost the same can be mixed up: teach both. Not tried much with real voices yet.
-- **From 0.2.2:** Bolt wakes by itself much less in a quiet room. Of 2,016 "Hey Bolt" calls by people it had never met, 87.5% wake it, and 84.9% on a small, slow laptop. If it doesn't react, say it again.
+- **New: Bolt on your phone.** Talk or type to Bolt on your PC from anywhere, see the battery, change the volume and the music, lock the PC. There is no app to install, it's a web page. Switch it on in **Settings › Phone**, scan the code, choose a PIN.
+- **New: see and use your PC's screen from your phone.** Switched on separately. It asks for your PIN every time, five wrong ones remove the phone, and a red dot on the PC shows that a phone is in control; click it to stop. The two connect directly where the networks allow it, otherwise through the relay, which is slower.
+- **Better in noisy rooms.** In a test of 750 requests with noise, music or people talking, 635 were understood (610 before), and 628 on a small laptop (598 before).
 
-Coming from an older version? Everything from [0.2.1](https://github.com/cbharshainfinity07/BoltAi/releases/tag/v0.2.1) (microphones that come and go) and [0.2.0](https://github.com/cbharshainfinity07/BoltAi/releases/tag/v0.2.0) (much better hearing) is in here too. How Bolt is measured, and what still goes wrong: [Tested](https://github.com/cbharshainfinity07/BoltAi#-tested).
+Everything between phone and PC is encrypted, so the relay in between can't read it. It does see that they talk, and their internet addresses. [How it works and what protects it](https://github.com/cbharshainfinity07/BoltAi/blob/main/docs/phone.md).
+
+**New and little tried:** the phone part has been used on one Android phone and one PC so far, and not on an iPhone. The PC must be on, awake and signed in, and a locked screen can't be shown. The relay is one small free one for everybody: if it's ever full, the phone can't reach the PC until the next day.
+
+Coming from an older version? Everything from [0.2.3](https://github.com/cbharshainfinity07/BoltAi/releases/tag/v0.2.3) (a fix for Bolt going deaf, and names you can teach it) is in here too. How Bolt is measured, and what still goes wrong: [Tested](https://github.com/cbharshainfinity07/BoltAi#-tested).
 
 ## Install
 

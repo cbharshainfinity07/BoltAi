@@ -121,6 +121,8 @@ It can watch notifications, downloads, new files, apps opening and closing, batt
 | Logs, notes and clipboard history | Results of the steps it takes, such as file names, or the text in an app it's working in |
 | | A picture of one window, only after you say yes each time |
 
+**Phone control** is off until you switch it on. Then your phone and PC meet at a small relay online, which can't read what they send but sees that they talk, and their internet addresses. [More](docs/phone.md).
+
 Keys, memory and watches are encrypted for your Windows account. There is no telemetry and no account. While your PC is locked, Bolt only does harmless things (timers, music, volume, the time). Weather requests send only the place to [Open-Meteo](https://open-meteo.com) (places looked up are kept encrypted on your PC, so they are asked once), and money questions only the two currencies to [Frankfurter](https://frankfurter.dev).
 
 **Your calendar and messages** never go to the AI: Bolt reads them out itself. The calendar comes straight from Google, Outlook or iCloud through your own private link (Settings › Utilities), which is stored encrypted.
@@ -255,7 +257,7 @@ These were typed into Bolt, so they test what it does, not how well it hears.
 - [x] AI planner, PC control, memory and screen vision
 - [x] Bolt Watch
 - [x] One-click installer (not signed yet)
-- [ ] Control your PC from your phone, anywhere ([steps 1 and 2 are built](docs/phone.md): talk or type, hear the answer, say yes or no)
+- [x] Control your PC from your phone, anywhere ([how it works](docs/phone.md)): talk or type, see the screen, use the mouse and keyboard. Tried on one Android phone; the iPhone comes later
 
 <br>
 

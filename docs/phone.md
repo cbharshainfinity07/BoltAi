@@ -17,11 +17,16 @@ along. They are locked on the phone and opened on the PC, and the other way roun
 
 ## Setting it up
 
-1. **Put the relay online (once).** Make a free account at [cloudflare.com](https://dash.cloudflare.com/sign-up), then open
-   [this link](https://deploy.workers.cloudflare.com/?url=https://github.com/cbharshainfinity07/BoltAi/tree/main/phone) and follow it (it puts a copy of
-   the `phone` folder in your GitHub account). At the end you get an address like `https://bolt-phone.yourname.workers.dev`. Or, with Node.js: `cd phone`, `npx wrangler login`, `npx wrangler deploy`.
-2. In **Bolt Settings › Phone**, tick *Let my phone ask Bolt*, paste the address, click **Save**.
-3. Click **Connect a phone** and scan the QR code. Choose a PIN on the phone. Done.
+1. In **Bolt Settings › Phone**, tick *Let my phone ask Bolt*.
+2. Click **Connect a phone** and scan the QR code. Choose a PIN on the phone. Done.
+
+This uses Bolt's own relay, `go.mybolt.workers.dev`. It's one small free one for everybody, so it may be full some day; then the phone can't reach the PC
+until the next day. It can't read anything, but it does see that a phone and a PC talk, when, how much, and their internet addresses.
+
+**Your own relay instead (optional).** Make a free account at [cloudflare.com](https://dash.cloudflare.com/sign-up), then open
+[this link](https://deploy.workers.cloudflare.com/?url=https://github.com/cbharshainfinity07/BoltAi/tree/main/phone) and follow it (it puts a copy of
+the `phone` folder in your GitHub account). At the end you get an address like `https://bolt-phone.yourname.workers.dev`. Or, with Node.js: `cd phone`,
+`npx wrangler login`, `npx wrangler deploy`. Put the address into **Own relay** in Bolt's settings, click **Save**, and connect your phone again.
 
 On an iPhone, open the address in Safari first, tap **Share › Add to Home Screen**, open Bolt from there and type the code: an iPhone keeps a saved
 page's data apart from Safari's.
@@ -62,7 +67,7 @@ A minute of talking is about 0.9 MB of data, a minute of Bolt's voice about 1.8 
 
 ## Good to know
 
-One relay is enough for you and your friends. Each PC has its own room there, and the free plan allows 100,000 requests a day.
+Each PC has its own room at the relay, so many people can share one. Cloudflare's free plan allows 100,000 requests a day for all of them together.
 
 ## What protects it
 

@@ -103,9 +103,12 @@ public sealed class PhoneLink : IDisposable
     public event Action? Changed;
     void Say(string status) { if (Status == status) return; Status = status; Log.Information("Phone: {Status}", status); Changed?.Invoke(); }
 
-    /// <summary>https (or http on this PC, for tests) → the relay's address, or null if it isn't one.</summary>
+    /// <summary>Bolt's own relay, for everyone who doesn't put in another one. Can only pass on what the phone and the PC have locked.</summary>
+    public const string Ours = "https://go.mybolt.workers.dev";
+
+    /// <summary>https (or http on this PC, for tests) → the relay's address, or null if it isn't one. Nothing: Bolt's own.</summary>
     public static Uri? Relay(string text) =>
-        Uri.TryCreate(text.Trim(), UriKind.Absolute, out var u) && (u.Scheme == "https" || (u.Scheme == "http" && u.IsLoopback)) && u.AbsolutePath == "/" ? u : null;
+        Uri.TryCreate(string.IsNullOrWhiteSpace(text) ? Ours : text.Trim(), UriKind.Absolute, out var u) && (u.Scheme == "https" || (u.Scheme == "http" && u.IsLoopback)) && u.AbsolutePath == "/" ? u : null;
 
     /// <summary>On, with this relay; or off (null).</summary>
     public void Use(Uri? relay)

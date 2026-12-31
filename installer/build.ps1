@@ -38,6 +38,7 @@ Get-ChildItem $sp -Recurse -Directory | Where-Object Name -in 'tests', '__pycach
 $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -property installationPath
 $crt = Get-ChildItem "$vs\VC\Redist\MSVC\*\x64\Microsoft.VC*.CRT" -Directory | Sort-Object FullName | Select-Object -Last 1
 Copy-Item "$($crt.FullName)\*.dll" $py -Force
+'msvcp140', 'vcruntime140', 'vcruntime140_1' | ForEach-Object { Copy-Item "$($crt.FullName)\$_.dll" $stage -Force }      # for datachannel.dll, the direct connection to a phone
 
 "== Sizes"
 Get-ChildItem $stage, "$stage\agent", "$stage\agent\models" -Directory | ForEach-Object {

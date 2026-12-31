@@ -63,7 +63,7 @@ try {
     Check $(if ($Roomy) { 'Fetched the better speech model' } else { 'Left the big speech model out' }) ($big -eq [bool]$Roomy)
 
     New-Item -ItemType Directory -Force $data | Out-Null
-    Set-Content "$data\settings.json" '{"TimerMinutes": 7}'
+    Set-Content "$data\settings.json" '{"TimerMinutes": 7, "PhoneControl": true}'
     Set-Content "$data\voice-tests.on" ''                     # lets this script type a request (SettingsStore.Testing)
     $t = Get-Date; $at = (Log).Length
     Start-Process "$app\Bolt.exe" '--welcome'
@@ -74,6 +74,11 @@ try {
     $dlls = Get-Process python -ErrorAction SilentlyContinue | Where-Object Path -eq $py | ForEach-Object { $_.Modules } | Where-Object ModuleName -match '^(msvcp140|vcruntime140|concrt140)'
     $far = $dlls | Where-Object FileName -notlike "$app*"
     Check 'Uses its own C++ files, so a new PC needs nothing else' ($dlls -and -not $far) (($dlls.FileName | Sort-Object -Unique | ForEach-Object { $_.Replace($app, '') }) -join ', ')
+    Check 'Phone control needs no address' ((Log) -match 'Phone: No phone is connected yet')
+    $load = 'try { $null = [Runtime.InteropServices.NativeLibrary]::Load("' + $app + '\datachannel.dll"); "loaded" } catch { "$_" }'
+    $loaded = "$(pwsh -NoProfile -Command $load)"
+    $own = @('msvcp140', 'vcruntime140', 'vcruntime140_1' | Where-Object { Test-Path "$app\$_.dll" }).Count
+    Check 'The direct connection to a phone can run, with its own C++ files' ($loaded -eq 'loaded' -and $own -eq 3) "$loaded, $own of 3"
     $at = (Log).Length
     Set-Content "$data\voice-test.tmp" 'what time is it' -NoNewline; Move-Item "$data\voice-test.tmp" "$data\voice-test.txt" -Force
     Start-Sleep 12

@@ -45,6 +45,8 @@ async function pair(pin = "2580") {
 
 await until(() => fetch(web).then((r) => r.ok, () => false), 20000);
 await startHost();
+const to = async (a) => (await tell("relay " + a)).to;
+check("without an address it's Bolt's own, another one is taken, a wrong one isn't", (await to("")) === "go.mybolt.workers.dev" && (await to("https://my.example.org")) === "my.example.org" && (await to("http://example.org")) == null && (await to("hello")) == null);
 console.log("\nUsing it");
 const me = await pair();
 check("a phone connects with the code on the screen", me?.room?.length === 32 && me.pc.length > 0, me);
