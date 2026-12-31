@@ -1,6 +1,6 @@
 import { Link, b64, fromCode, lockKey, tidyCode, unb64 } from "./link.js";
 import * as voice from "./voice.js";
-import { dots, wall } from "./dots.js";
+import { ball, dots, wall } from "./dots.js";
 import { glass, watch } from "./glass.js";
 
 const $ = (id) => document.getElementById(id);
@@ -109,20 +109,27 @@ function look(soon = 0) {
   if (page !== "home" || document.hidden) return;
   lookTimer = setTimeout(async () => { if (!pinWanted) await link?.send({ t: "pc" }); look(6000); }, soon);
 }
-function away() { pc = null; home(); }
+let ready = false;      // connected and past the PIN; an older Bolt on the PC sends no "pc", but can still be talked to
+function away() { pc = null; ready = false; home(); }
+const move = ball($("ball"));
+function tip() { $("tip").textContent = talk ? $("talkstate").textContent : ready ? "Tap the ball to talk" : ""; $("talk").disabled = !ready; $("talk").setAttribute("aria-label", talk ? "Done talking" : "Talk to Bolt"); }
+/** The ball and the light around the screen move while Bolt listens. */
+function listening(on) { document.body.classList.toggle("listening", on); if (on) { move(() => (talk ? Math.sqrt(levels.at(-1)) : null)); watch(); } tip(); }
 function home() {
   const on = !!pc;
   for (const id of ["lockpc", "mute"]) $(id).disabled = !on;
   dots($("battery"), !on ? "" : pc.battery === null ? "" : `${pc.battery}%`);
-  $("power").textContent = !on ? "" : pc.battery === null ? "Plugged in" : pc.charging ? "Battery, charging" : "Battery";
-  $("lockpc").lastElementChild.textContent = pc?.locked ? "Locked" : "Lock PC";
+  $("battery").setAttribute("aria-label", "Battery"); $("charging").toggleAttribute("hidden", !pc?.charging || pc.battery === null);
+  $("edge").style.setProperty("--b", !on ? 0 : pc.battery === null ? 1 : pc.battery / 100);
+  $("lockpc").setAttribute("aria-label", pc?.locked ? "Locked" : "Lock PC");
   $("lockpc").classList.toggle("on", !!pc?.locked);
   const loud = pc?.volume ?? 0, sound = on && pc.volume !== null;
   $("mute").disabled = !sound; $("mute").setAttribute("aria-pressed", !!pc?.muted); $("mute").classList.toggle("on", !!pc?.muted);
   $("volume").classList.toggle("off", !sound); $("volume").style.setProperty("--v", loud); $("volume").setAttribute("aria-valuenow", Math.round(loud * 100)); $("volume").setAttribute("aria-disabled", !sound);
-  $("music").hidden = !pc?.title;
+  $("music").hidden = $("play").disabled = $("next").disabled = !pc?.title;
   $("song").textContent = pc?.title ?? ""; $("artist").textContent = pc?.artist ?? "";
   $("play").setAttribute("aria-label", pc?.playing ? "Pause" : "Play"); $("play").querySelector("path").setAttribute("d", pc?.playing ? "M9 6v12M15 6v12" : "M8 5l11 7-11 7z");
+  tip();
 }
 function press(what, v = 0) { link?.send({ t: "do", what, v }); look(600); }
 $("lockpc").onclick = () => { press("lock"); look(3200); };
@@ -145,16 +152,16 @@ function volume(v) {      // at most six a second, and always the last one
   bar.onkeydown = (e) => { const by = { ArrowLeft: -0.05, ArrowDown: -0.05, ArrowRight: 0.05, ArrowUp: 0.05 }[e.key]; if (by) { e.preventDefault(); volume((pc?.volume ?? 0) + by); } };
 }
 $("open").onclick = () => { openChat(); if (matchMedia("(pointer: fine)").matches) $("ask").focus(); };
-$("homemic").onclick = () => { openChat(); if (voice.canTalk()) listen(open_); else $("ask").focus(); };
+$("talk").onclick = () => { if (talk) $("talkdone").onclick(); else if (voice.canTalk()) listen(open_); else { openChat(); $("ask").focus(); } };      // what was heard opens the talk page by itself
 
 async function got(m) {
   if (m.t === "pin?") {
-    pinWanted = true; hush();
+    pinWanted = true; ready = false; hush();
     if (page !== "lock") show("lock"); state("Connected", true);
     $("pinerror").textContent = m.left < 5 ? `Wrong PIN. ${m.left} ${m.left === 1 ? "try" : "tries"} left.` : "";
     if (m.left < 5) { navigator.vibrate?.([40, 60, 40]); $("pindots").classList.remove("no"); void $("pindots").offsetWidth; $("pindots").classList.add("no"); }
   }
-  else if (m.t === "in") { pinWanted = false; quietTo = 0; show(page === "chat" || (page === "lock" && history.state === "chat") ? "chat" : "home"); state("Connected", true); watch(); }
+  else if (m.t === "in") { pinWanted = false; ready = true; quietTo = 0; tip(); show(page === "chat" || (page === "lock" && history.state === "chat") ? "chat" : "home"); state("Connected", true); watch(); }
   else if (m.t === "pc") { const mine = Date.now() - volumeAt < 1500 && pc ? pc.volume : null; pc = m; if (mine !== null) pc.volume = mine; home(); }
   else if (m.t === "removed") { await forget("This phone was removed on the PC. Connect again to use it."); }
   else if (m.t === "doing") { if (m.id === asked) say("doing", m.text); }
@@ -224,13 +231,13 @@ async function listen(q = 0, again = false) {
   last = mine.id; lastQ = q;
   if (!q) asked = 0;                 // whatever was asked before may still finish, but quietly
   $("askform").hidden = true; $("talkbar").hidden = false; $("talkstate").textContent = "Starting…"; $("tries").hidden = true;
-  levels.fill(0); draw();
+  levels.fill(0); draw(); listening(true);
   $("ask").blur();
   try {
     if (again) voice.blip();
     const on = await voice.open({
       piece: (b) => { if (talk === mine) link.send({ t: "talk", id: mine.id, q, b: b64(b) }); },
-      level: (v) => { if (talk !== mine) return; if (!mine.on) { mine.on = true; $("talkstate").textContent = q ? "Say yes or no" : "Listening…"; } levels.shift(); levels.push(v); draw(); },
+      level: (v) => { if (talk !== mine) return; if (!mine.on) { mine.on = true; $("talkstate").textContent = q ? "Say yes or no" : "Listening…"; tip(); } levels.shift(); levels.push(v); draw(); },
     });
     if (on && !again) navigator.vibrate?.(15);
   } catch (e) {
@@ -240,7 +247,7 @@ async function listen(q = 0, again = false) {
       : e?.name === "NotFoundError" ? "This device has no microphone." : "The microphone didn't start. Close other apps that use it and try again.");
   }
 }
-function endTalk() { if (!talk) return; talk = null; voice.close(); $("talkbar").hidden = true; $("askform").hidden = false; }
+function endTalk() { if (!talk) return; talk = null; voice.close(); $("talkbar").hidden = true; $("askform").hidden = false; listening(false); }
 /** Quiet: stops listening and stops Bolt's voice. */
 function hush() {
   clearTimeout(waitTimer); next = null;
@@ -291,7 +298,8 @@ new ResizeObserver(() => { $("log").scrollTop = $("log").scrollHeight; }).observ
 window.visualViewport?.addEventListener("resize", () => { document.body.style.height = `${visualViewport.height}px`; scrollTo(0, 0); });
 
 // ---- begin
-wall($("wall"));
+const lines = wall($("wall"));
+new ResizeObserver(() => { const b = $("talk").getBoundingClientRect(); if (b.height && !visualViewport?.offsetTop) lines(b.top + b.height / 2, $("open").getBoundingClientRect().top - 10); }).observe($("talk"));
 for (const h of document.querySelectorAll("[data-say]")) dots(h, h.dataset.say);
 home(); glass();
 if (location.hash.length > 1) { $("code").value = decodeURIComponent(location.hash.slice(1)).slice(0, 20); history.replaceState(null, "", location.pathname); }

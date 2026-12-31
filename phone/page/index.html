@@ -3,8 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
-<meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
-<meta name="theme-color" content="#eeeeec" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#060607">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Bolt">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
@@ -46,24 +45,19 @@
 </main>
 
 <main id="home" hidden>
-  <div id="title"></div>
-  <div id="battery"></div>
-  <p id="power"></p>
-  <div class="pair">
-    <button id="lockpc" class="lg pill"><svg viewBox="0 0 24 24"><path d="M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 0 1 7 0v3"/></svg><span>Lock PC</span></button>
-    <button id="mute" class="lg pill" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M4 10v4h4l5 4V6L8 10zM17 9.5l4 5M21 9.5l-4 5"/></svg><span>Mute</span></button>
+  <div class="top"><div id="title"></div><svg id="charging" viewBox="0 0 12 20" role="img" aria-label="Charging" hidden><path d="M7.500 0L0 11.500h5L4 20l8-12H7z"/></svg><div id="battery"></div></div>
+  <button id="talk" aria-label="Talk to Bolt"><canvas id="ball" aria-hidden="true"></canvas></button>
+  <p id="tip" role="status"></p>
+  <p id="music" hidden><b id="song"></b> <span id="artist"></span></p>
+  <button id="open" class="lg pill"><svg viewBox="0 0 24 24"><path d="M3 7h18v11H3zM7 11h.01M10.300 11h.01M13.700 11h.01M17 11h.01M8 14.500h8"/></svg><span>Type to Bolt</span></button>
+  <div class="four">
+    <button id="lockpc" class="lg round" aria-label="Lock PC"><svg viewBox="0 0 24 24"><path d="M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 0 1 7 0v3"/></svg></button>
+    <button id="mute" class="lg round" aria-label="Mute" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M4 10v4h4l5 4V6L8 10zM17 9.5l4 5M21 9.5l-4 5"/></svg></button>
+    <button id="play" class="lg round" aria-label="Play"><svg viewBox="0 0 24 24"><path d="M9 6v12M15 6v12"/></svg></button>
+    <button id="next" class="lg round" aria-label="Next song"><svg viewBox="0 0 24 24"><path d="M7 6l8 6-8 6zM18 6v12"/></svg></button>
   </div>
   <div id="volume" class="lg" role="slider" tabindex="0" aria-label="Volume of the PC" aria-valuemin="0" aria-valuemax="100">
     <svg viewBox="0 0 24 24"><path d="M4 10v4h4l5 4V6L8 10zM17 9.5a4 4 0 0 1 0 5"/></svg><div class="lines"></div><div class="lines full"></div><span id="drop" class="lg clear"></span>
-  </div>
-  <div id="music" class="lg" hidden>
-    <div class="words"><b id="song"></b><span id="artist"></span></div>
-    <button id="play" class="round" aria-label="Pause"><svg viewBox="0 0 24 24"><path d="M9 6v12M15 6v12"/></svg></button>
-    <button id="next" class="round" aria-label="Next song"><svg viewBox="0 0 24 24"><path d="M7 6l8 6-8 6zM18 6v12"/></svg></button>
-  </div>
-  <div id="bar" class="lg">
-    <button id="open"><span class="ball"></span><span>Ask Bolt</span></button>
-    <button id="homemic" class="round" aria-label="Talk to Bolt"><svg viewBox="0 0 24 24"><path d="M12 3a3 3 0 0 1 3 3v5a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/></svg></button>
   </div>
 </main>
 
@@ -85,6 +79,7 @@
     <button id="talkdone" class="main round" type="button" aria-label="Done talking">✓</button>
   </div>
 </main>
+<div id="edge" aria-hidden="true"><span><i></i></span><i></i></div>
 <noscript>Bolt needs JavaScript.</noscript>
 </body>
 </html>

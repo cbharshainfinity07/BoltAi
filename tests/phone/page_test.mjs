@@ -24,7 +24,7 @@ const tell = (command) => new Promise((r) => { waiting.push(r); host.stdin.write
 const asked = async () => (await tell("status")).Asked;
 
 const exe = [process.env.CHROME, "C:/Program Files/Google/Chrome/Application/chrome.exe", "C:/Program Files (x86)/Google/Chrome/Application/chrome.exe"].find((f) => f && existsSync(f));
-const chrome = spawn(exe, ["--headless=new", "--remote-debugging-port=9402", `--user-data-dir=${join(data, "chrome")}`, "--no-first-run", "about:blank"], { stdio: "ignore" });
+const chrome = spawn(exe, ["--headless=new", "--remote-debugging-port=9402", `--user-data-dir=${join(data, "chrome")}`, "--no-first-run", "--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream", "about:blank"], { stdio: "ignore" });
 const tab = await until(() => fetch("http://127.0.0.1:9402/json").then((r) => r.json()).then((l) => l.find((t) => t.type === "page"), () => null), 20000);
 const ws = new WebSocket(tab.webSocketDebuggerUrl), calls = new Map(), errors = [];
 await new Promise((r) => { ws.onopen = r; });
@@ -59,9 +59,15 @@ try {
   check("after connecting: the home screen", await until(() => shown("#home")));
   check("it shows the PC's battery, music and volume", await until(async () => (await js("battery.dataset.dots")) === "64%" && (await js("song.textContent")) === "Morning mix" && (await js("volume.getAttribute('aria-valuenow')")) === "42"));
   await look("2-home");
+  check("the light around the screen goes as far as the battery", (await js("edge.style.getPropertyValue('--b')")) === "0.64");
   check("the glass really bends (an SVG lens on every piece)", await js("[...document.querySelectorAll('.lg')].filter(e=>e.offsetParent).every(e=>e.style.backdropFilter.includes('lens-'))"));
   check("nothing sticks out sideways, and it fits without scrolling", await js("document.documentElement.scrollWidth<=innerWidth&&home.scrollHeight<=home.clientHeight"), await js("[home.scrollHeight,home.clientHeight]"));
   check("every button is big enough for a finger", await js("[...document.querySelectorAll('button')].filter(e=>e.offsetParent).every(e=>e.offsetHeight>=44)"));
+
+  await cdp("Emulation.setDeviceMetricsOverride", { width: 360, height: 600, deviceScaleFactor: 2, mobile: true }); await nap(300);
+  check("it fits on a small phone too", await js("document.documentElement.scrollWidth<=innerWidth&&home.scrollHeight<=home.clientHeight&&ball.offsetHeight>=110"), await js("[home.scrollHeight,home.clientHeight,ball.offsetHeight]"));
+  await look("2-home-small");
+  await cdp("Emulation.setDeviceMetricsOverride", { width: 412, height: 860, deviceScaleFactor: 2, mobile: true }); await nap(300);
 
   const v = await box("#volume .lines");
   await touch("touchStart", v.l + v.w * 0.42, v.y);
@@ -75,8 +81,14 @@ try {
   check("mute, pause, next and lock reach the PC", did === "mute,play,next,lock", did);
   check("and the screen shows what the PC says", await until(async () => (await js("song.textContent")) === "Next song" && (await js("play.getAttribute('aria-label')")) === "Play"));
 
+  await tap("#talk");
+  check("tapping the ball listens, on the same page", await until(async () => (await js("tip.textContent")) === "Listening…" && (await shown("#home")) && (await js("document.body.classList.contains('listening')"))), await js("[tip.textContent,document.body.className]"));
+  await look("2-listening");
+  await tap("#talk");
+  check("tapping it again ends it, and the talk page opens", await until(async () => (await shown("#chat")) && !(await js("document.body.classList.contains('listening')"))));
+  await js("history.back()"); await until(() => shown("#home"));
   await tap("#open");
-  check("“Ask Bolt” opens the talk page", await shown("#chat"));
+  check("“Type to Bolt” opens the talk page", await shown("#chat"));
   await js("ask.value='delete test.txt';ask.dispatchEvent(new Event('input'))"); await tap("#send");
   check("something risky asks first", await until(() => shown(".answers .yes")));
   await look("3-ask");

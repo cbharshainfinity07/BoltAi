@@ -28,9 +28,10 @@ page's data apart from Safari's.
 
 ## The home screen
 
-Black and white, dots and liquid glass, light or dark like the phone itself. It shows the PC's battery, volume and music, and has buttons for **Lock PC**,
-**Mute**, the volume, pause and the next song. They work at once, without the AI. It asks the PC for these every six seconds, only while the page is on
-the screen. The buttons need a Bolt newer than 0.2.3; with an older one, only **Ask Bolt** works.
+Bolt's ball in the middle: tap it and say what you want, tap it again when you're done. It moves with your voice. The light around the screen shows how full
+the PC's battery is, and runs round while Bolt listens; both have the colours of Bolt's ring on the PC. Below are **Type to Bolt**, **Lock PC**, **Mute**, pause,
+the next song and the volume. Those buttons work at once, without the AI. The page asks the PC for its battery, volume and music every six seconds, only while
+it's on the screen. The buttons need a Bolt newer than 0.2.3; with an older one, only the ball and **Type to Bolt** work.
 
 The glass bends what is behind it in Chrome on Android. Other browsers, and phones that are too slow for it, show frosted glass.
 

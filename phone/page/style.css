@@ -1,4 +1,6 @@
-/* Black, white and grey: dots, clear glass, and nothing else. The PC's own screen is the only thing that may bring colour. */
+/* Dots and clear glass in black and white, and one light: the warm, white and cool light of Bolt's ring on the PC (ScreenGlow.cs). It's in the ball, in
+   the lines that spread out from it, and around the edge of the screen. */
+@property --a { syntax: "<angle>"; inherits: true; initial-value: 0deg; }
 :root { color-scheme: light dark;
   --bg: #eeeeec; --ink: #0a0a0a; --soft: #3c3c3c; --off: #6a6a6a; --turn: #fff; --core: rgba(255,255,255,.72); --rim: #fff; --rim2: rgba(255,255,255,.4); --shade: rgba(0,0,0,.17); --haze: rgba(255,255,255,.5); --line: rgba(0,0,0,.28); --bad: #b3140c; --live: #1f8a3d; }
 @media (prefers-color-scheme: dark) { :root {
@@ -9,6 +11,16 @@ html, body { height: 100%; margin: 0; overscroll-behavior: none; }
 body { background: var(--bg); color: var(--ink); font: 17px/1.4 system-ui, Roboto, "Segoe UI", sans-serif; display: flex; flex-direction: column; height: 100dvh; position: relative; overflow: hidden;
   padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
 #wall { position: fixed; left: 0; top: 0; z-index: -1; }
+/* the edge: how far the light goes round is the PC's battery; it runs while Bolt listens. The dark rim is there so the light shows on a light page too. */
+#edge { position: fixed; inset: 0; z-index: 5; pointer-events: none; border-radius: 40px; box-shadow: inset 0 0 0 9px #060607, 0 0 0 60px #060607; --b: 0; --rest: #3a3a3d; }
+#edge i { position: absolute; inset: 3px; border-radius: 37px; padding: 4px;
+  background: conic-gradient(from var(--a), #ffa662, #ffd8b4 calc(var(--b) * .25turn), #fffdf8 calc(var(--b) * .47turn), #b4d8ff calc(var(--b) * .7turn), #5a9bff calc(var(--b) * 1turn), var(--rest) 0 1turn);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); }
+#edge span { position: absolute; inset: 0; filter: blur(14px); opacity: .85; --rest: transparent; }
+#edge span i { inset: 0; padding: 14px; border-radius: 40px; }
+.listening #edge i { background: conic-gradient(from var(--a), #ffa662, #ffd8b4, #fffdf8, #b4d8ff, #5a9bff, #b4d8ff, #fffdf8, #ffd8b4, #ffa662); animation: run 2.4s linear infinite; }
+.listening #edge span i { animation-timing-function: steps(36); }      /* the blurred part moves in small steps: nobody sees it, and it's less work */
+@keyframes run { to { --a: 360deg; } }
 .defs { position: absolute; }
 svg { display: block; }
 button svg, #volume > svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2.1; stroke-linecap: round; stroke-linejoin: round; flex: none; }
@@ -23,14 +35,15 @@ button svg, #volume > svg { width: 24px; height: 24px; fill: none; stroke: curre
   -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); }
 button.lg:active:not(:disabled) { transform: scale(1.12, 1.05); }
 
-header { display: flex; align-items: center; gap: 10px; padding: 14px 20px 6px; min-height: 58px; }
+header { display: flex; align-items: center; gap: 10px; padding: 18px 26px 4px; min-height: 62px; }
 #state { color: var(--soft); font-size: 15px; font-weight: 500; flex: 1; }
 .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--off); }
 .dot.on { background: var(--live); }
 .dot:has(+ #state:empty) { visibility: hidden; }
-main { flex: 1; min-height: 0; padding: 14px 20px 20px; width: 100%; max-width: 480px; margin: 0 auto; overflow-y: auto; }
+main { flex: 1; min-height: 0; padding: 10px 24px 26px; width: 100%; max-width: 480px; margin: 0 auto; overflow-y: auto; }
 h1 { margin: 10px 0 18px; height: 30px; }
 h1 svg, #title svg, #battery svg { height: 100%; max-width: 100%; }
+#battery svg { max-width: none; }
 p { margin: 0 0 14px; color: var(--soft); }
 .small { font-size: 14px; margin-top: 8px; }
 .card { padding: 16px 18px; }
@@ -61,14 +74,23 @@ button.main.round { width: 48px; min-height: 48px; font-size: 20px; }
 #keys button > svg[role] { height: 30px; width: auto; fill: currentColor; stroke: none; }
 
 /* home */
-#home { display: flex; flex-direction: column; gap: 14px; }
-#title { height: 27px; flex: none; }
+#home { display: flex; flex-direction: column; gap: 12px; }
+.top { display: flex; align-items: center; gap: 8px; height: 27px; flex: none; }
+#title { height: 100%; flex: 1; min-width: 0; }
+#battery { height: 100%; flex: none; }
+#charging { height: 20px; width: 12px; fill: currentColor; flex: none; }
 .plain { font-size: 24px; line-height: 27px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-#battery { flex: 1; min-height: 64px; max-height: 112px; margin-top: 18px; }
-#power { margin: -4px 0 0; min-height: 1.4em; font-weight: 500; }
-.pair { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: auto; }
-.pill { display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 58px; }
-.pill.on { color: var(--turn); } .pill.on::before { background: var(--ink); inset: 4px; filter: blur(3px); }
+#talk { flex: 1; min-height: 110px; max-height: 300px; margin: auto 0; padding: 0; position: relative; }
+#ball { position: absolute; inset: 0; margin: auto; transition: transform .6s cubic-bezier(.2,2.4,.4,1); }
+#talk:active:not(:disabled) #ball { transform: scale(.94); }
+#talk:disabled { opacity: 1; } #talk:disabled #ball { filter: grayscale(1) brightness(.55); }
+#tip { margin: 0; min-height: 1.4em; text-align: center; color: var(--ink); font-weight: 500; }
+#music { margin: -8px 0 0; text-align: center; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: none; }
+#music b { font-weight: 600; color: var(--ink); }
+.pill { display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 58px; flex: none; }
+.four { display: flex; justify-content: space-between; flex: none; }
+.four .round { width: 62px; min-height: 62px; }
+.on.lg { color: var(--turn); } .on.lg::before { background: var(--ink); inset: 4px; filter: blur(3px); }
 #volume { height: 58px; flex: none; touch-action: none; }
 #volume > svg { position: absolute; left: 18px; top: 17px; }
 #volume.off { opacity: .45; pointer-events: none; }
@@ -76,18 +98,10 @@ button.main.round { width: 48px; min-height: 48px; font-size: 20px; }
 .lines.full { opacity: 1; clip-path: inset(0 calc(100% - 100% * var(--v, 0)) 0 0); }
 #drop { position: absolute; top: -4px; width: 78px; height: 66px; border-radius: 33px; margin-left: -39px; left: calc(58px + (100% - 84px) * var(--v, 0)); pointer-events: none; }
 #volume:active #drop { transform: scale(1.18, 1.1); }
-#music { display: flex; align-items: center; gap: 4px; padding: 10px 10px 10px 22px; min-height: 68px; flex: none; }
-.words { flex: 1; min-width: 0; }
-.words > * { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-#artist { font-size: 14px; color: var(--soft); }
-#bar { display: flex; align-items: center; padding: 8px 8px 8px 10px; border-radius: 34px; flex: none; }
-#open { flex: 1; display: flex; align-items: center; gap: 13px; padding: 0; text-align: left; min-height: 50px; }
-.ball { width: 48px; height: 48px; border-radius: 50%; flex: none; box-shadow: inset -8px -8px 14px rgba(0,0,0,.75), 0 0 0 1px rgba(255,255,255,.22);
-  background: radial-gradient(circle, transparent 60%, #0a0a0a 61%), radial-gradient(#fff 34%, transparent 40%) 0 0 / 16.67% 16.67%, #0a0a0a; }
 
 /* talking */
 #chat { display: flex; flex-direction: column; padding: 0; overflow: hidden; max-width: 640px; }
-#log { flex: 1; min-height: 0; overflow-y: auto; padding: 14px 18px; display: flex; flex-direction: column; gap: 9px; }
+#log { flex: 1; min-height: 0; overflow-y: auto; padding: 14px 22px; display: flex; flex-direction: column; gap: 9px; }
 #log > :first-child { margin-top: auto; }
 .b { max-width: 84%; padding: 10px 16px; border-radius: 22px; white-space: pre-wrap; overflow-wrap: anywhere; }
 .me { align-self: flex-end; background: var(--ink); color: var(--turn); }
@@ -97,9 +111,9 @@ button.main.round { width: 48px; min-height: 48px; font-size: 20px; }
 .answers { display: flex; gap: 8px; margin-top: 12px; }
 .answers button { flex: 1; min-width: 96px; border: 1.5px solid var(--ink); }
 .answers .yes { background: var(--ink); color: var(--turn); }
-#tries { display: flex; gap: 8px; overflow-x: auto; padding: 4px 18px 12px; scrollbar-width: none; }
+#tries { display: flex; gap: 8px; overflow-x: auto; padding: 4px 22px 12px; scrollbar-width: none; }
 #tries button { white-space: nowrap; font-size: 14px; border-radius: 22px; min-height: 44px; padding: 6px 16px; background: var(--bg); border: 1.5px solid var(--line); }
-#askform, #talkbar { display: flex; align-items: center; gap: 8px; margin: 4px 14px 14px; padding: 7px; border-radius: 34px; flex: none; }
+#askform, #talkbar { display: flex; align-items: center; gap: 8px; margin: 4px 18px 20px; padding: 7px; border-radius: 34px; flex: none; }
 #ask { border: 0; background: none; padding: 12px 8px 12px 16px; }
 #ask:focus-visible { outline: 0; } #askform:focus-within { outline: 2px solid var(--ink); outline-offset: 1px; }
 #talkmid { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; }

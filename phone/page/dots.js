@@ -29,23 +29,64 @@ export function dots(el, text) {
   el.replaceChildren(s);
 }
 
-/** The quiet ball of dots behind everything. */
+// ---- the light of Bolt's ring on the PC: warm, peach, white, ice, cool
+const LIGHT = [[0.16, 255, 166, 98], [0.37, 255, 216, 180], [0.5, 255, 253, 248], [0.63, 180, 216, 255], [0.84, 90, 155, 255]];
+function light(t) {
+  if (t <= LIGHT[0][0]) return LIGHT[0].slice(1);
+  for (let i = 1; i < LIGHT.length; i++) if (t <= LIGHT[i][0]) { const a = LIGHT[i - 1], b = LIGHT[i], k = (t - a[0]) / (b[0] - a[0]); return [1, 2, 3].map((n) => Math.round(a[n] + k * (b[n] - a[n]))); }
+  return LIGHT.at(-1).slice(1);
+}
+
+/** Bolt's ball: dots of light on black. Call the result with a function that says how loud it is (0 to 1), and it moves until that says null. */
+export function ball(canvas) {
+  const c = canvas.getContext("2d"), still = matchMedia("(prefers-reduced-motion: reduce)"), all = [];
+  for (let y = -11; y <= 11; y++) for (let x = -11; x <= 11; x++) {
+    const u = x / 11.4, v = y / 11.4, q = u * u + v * v;
+    if (q <= 1) all.push({ x: x * 11.8, y: y * 11.8, far: Math.hypot(x, y), r: 1.1 + 4.1 * Math.max(0, 0.82 * Math.sqrt(1 - q) - 0.2 * u - 0.28 * v) ** 0.8, ink: `rgb(${light((u * 0.8 + v * 0.6 + 1) / 2)})` });
+  }
+  let size = 0, voice = null, loud = 0, moving = false;
+  const draw = (time) => {
+    const k = canvas.width / 292;
+    c.setTransform(k, 0, 0, k, canvas.width / 2, canvas.height / 2); c.clearRect(-146, -146, 292, 292);
+    c.fillStyle = "#09090a"; c.beginPath(); c.arc(0, 0, 145, 0, 7); c.fill();
+    for (const d of all) { c.fillStyle = d.ink; c.beginPath(); c.arc(d.x, d.y, Math.max(0.8, d.r * (1 + loud * Math.sin(time / 165 - d.far * 0.75))), 0, 7); c.fill(); }
+  };
+  const frame = (time) => {
+    const v = voice?.() ?? null;
+    loud += ((v === null ? 0 : 0.22 + 0.5 * Math.min(1, v)) - loud) * 0.14;
+    moving = v !== null || loud > 0.01;
+    if (!moving) loud = 0;
+    draw(time);
+    if (moving) requestAnimationFrame(frame);
+  };
+  new ResizeObserver(([{ contentRect: b }]) => {
+    const s = Math.floor(Math.min(b.width, b.height));
+    if (!s || s === size) return;
+    size = s; canvas.width = canvas.height = Math.round(s * Math.min(devicePixelRatio || 1, 2)); canvas.style.width = canvas.style.height = `${s}px`;
+    draw(performance.now());
+  }).observe(canvas.parentElement);
+  return (level) => { voice = level; if (!moving && !still.matches) { moving = true; requestAnimationFrame(frame); } };
+}
+
+/** The lines behind everything: they spread out from the ball, and the glass bends them. Call the result with the middle of the ball and where they may begin. */
 export function wall(canvas) {
   const dark = matchMedia("(prefers-color-scheme: dark)"), c = canvas.getContext("2d");
-  let wide = 0, high = 0;
+  let wide = 0, high = 0, middle = 0, top = 0;
   const draw = () => {
-    const w = innerWidth, h = Math.max(innerHeight, w === wide ? high : 0), k = Math.min(devicePixelRatio || 1, 2), night = dark.matches, step = 11, r = Math.max(w * 0.72, 240), cx = w * 0.68, cy = h * 0.905;
+    const w = innerWidth, h = Math.max(innerHeight, w === wide ? high : 0), k = Math.min(devicePixelRatio || 1, 2), y = middle || h * 0.35, from = top || h * 0.62;
     wide = w; high = h;
     canvas.width = w * k; canvas.height = h * k; canvas.style.width = `${w}px`; canvas.style.height = `${h}px`;
-    c.scale(k, k); c.fillStyle = night ? "#fff" : "#0a0a0a";
-    for (let y = 5; y < h; y += step) for (let x = 4; x < w; x += step) {
-      const a = (x - cx) / r, b = (y - cy) / r, q = a * a + b * b;
-      let size = 0.7, see = night ? 0.16 : 0.13;
-      if (q < 1) { const l = Math.max(0, -0.5 * a - 0.62 * b + 0.6 * Math.sqrt(1 - q)); size = 0.9 + (night ? 3.4 : 4.2) * Math.min(1, Math.max(0, night ? l : 1 - l)); see = night ? 0.42 : 0.34; }
-      c.globalAlpha = see; c.beginPath(); c.arc(x, y, size, 0, 7); c.fill();
-    }
+    c.scale(k, k);
+    const ink = c.createLinearGradient(0, 0, w, 0);      // on a light page the ring's own colours would be too pale to see
+    (dark.matches ? ["#ffa662", "#fffdf8", "#5a9bff"] : ["#ee7f2f", "#a9a4a2", "#3f82f2"]).forEach((s, i) => ink.addColorStop(0.08 + 0.42 * i, s));
+    c.strokeStyle = ink;
+    for (let r = 170, i = 1; r < h; r += 25, i++) { c.lineWidth = 1.3 + Math.min(i, 16) * 0.17; c.globalAlpha = Math.max(0.42, 0.9 - i * 0.03); c.beginPath(); c.arc(w / 2, y, r, 0, 7); c.stroke(); }
+    const fade = c.createLinearGradient(0, from, 0, from + 60);
+    fade.addColorStop(0, "transparent"); fade.addColorStop(1, "#000");
+    c.globalAlpha = 1; c.globalCompositeOperation = "destination-in"; c.fillStyle = fade; c.fillRect(0, 0, w, h); c.globalCompositeOperation = "source-over";
   };
   draw();
   dark.addEventListener("change", draw);
   addEventListener("resize", () => { if (innerWidth !== wide || innerHeight > high) draw(); });      // not for the keyboard, which only makes the page shorter
+  return (y, from) => { if (Math.abs(y - middle) + Math.abs(from - top) > 2) { middle = y; top = from; draw(); } };
 }
