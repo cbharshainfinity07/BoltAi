@@ -53,6 +53,11 @@ While you control the PC, the phone and the PC look for a **direct way** to each
 and back. The page then says *Live, direct*. They tell each other where they are over the locked connection, after the PIN, so nobody else can join. To learn
 their own addresses they ask Cloudflare's public STUN server, which sees those addresses and nothing else. Some mobile networks don't allow a direct way; then everything goes on through the relay.
 
+**The PC's own screen can be off meanwhile** (new, not in a release yet): the screen button at the top turns it black for whoever is near the PC, and turns its sound off; the
+phone still sees and controls everything. It stays black when you end the control or the line breaks, and you can come back with your PIN. A key or a click on the PC
+itself reaches nothing: Windows locks. Then the phone can't see it any more until you sign in there. Good to know: the PC still runs (lights, fan); it only helps if your
+Windows account has a password; while it's black, "Hey Bolt" does no more than on a locked PC; if Bolt itself crashed, the screen would be visible again. It needs Windows 10 2004 or newer.
+
 Only what changed on the screen is sent, as pictures, locked like everything else. A still screen costs almost no data; a video costs a lot and won't be smooth.
 Only the main screen is shown. A locked PC, and Windows' question for an administrator, can't be seen or used from the phone: Windows doesn't allow it.
 

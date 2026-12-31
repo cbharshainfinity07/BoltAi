@@ -20,7 +20,7 @@ function show(name) {
   if (name !== "control") { hands.stop(); short.stop(); }
   if (name !== "lock") forControl = false;
   const over = name === "chat" || name === "control" || forControl;      // these lie on top of the home page
-  $("forget").hidden = !saved || over; $("back").hidden = !over; $("end").hidden = name !== "control";
+  $("forget").hidden = !saved || over; $("back").hidden = !over; $("end").hidden = name !== "control"; if (name !== "control") $("black").hidden = true;
   document.body.classList.toggle("control", name === "control");
   $("pinwhy").hidden = !forControl;
   if (name === "home") look(); else clearTimeout(lookTimer);
@@ -181,12 +181,25 @@ $("control-pc").onclick = () => {
 const WHY = { off: "On your PC, open Bolt Settings › Phone and let your phone see the screen.", busy: "Another phone is controlling the PC right now.", stopped: "It was stopped on the PC.",
   idle: "It ended because nothing was touched for five minutes.", error: "The PC couldn't show its screen. Try again." };
 function screen(m) {
-  if (m.on) { if (!forControl) { link.send({ t: "unwatch" }); return; } $("say").replaceChildren(); show("control"); hands.start(); state("Live", true); if (m.direct) short.start(); watch(); return; }
+  if (m.on) { if (!forControl) { link.send({ t: "unwatch" }); return; } $("say").replaceChildren(); show("control"); hands.start(); state("Live", true); $("black").hidden = typeof m.black !== "boolean"; black(m.black); if (m.direct) short.start(); watch(); return; }
   if (page === "control" || forControl) { note(WHY[m.why] ?? "It's over."); leave(); state("Connected", true); }
+}
+
+/** The PC's own screen: black for whoever is there, while this phone still sees it. An older Bolt doesn't know it, then there is no button. */
+function black(on) { const b = $("black"); b.disabled = false; b.classList.toggle("on", !!on); b.setAttribute("aria-pressed", !!on); }
+$("black").onclick = () => { $("black").disabled = true; setTimeout(() => { $("black").disabled = false; }, 6000); navigator.vibrate?.(8); link?.send({ t: "black", on: !$("black").classList.contains("on") }); };
+const NOT = { locked: "The PC is locked, so its screen stays as it is.", nolock: "Locking is switched off on this PC, so Bolt won't hide the screen: anyone could use it.", cant: "This PC can't turn its screen off for others." };
+function blackSaid(m) {
+  const was = $("black").classList.contains("on"); black(m.on);
+  if (page !== "control") return;
+  if (m.why) say("bolt bad", NOT[m.why] ?? NOT.cant);
+  else if (m.on && !was) say("bolt", "The PC's screen is off now, and its sound too. It stays off after you end this. A key or a click there locks the PC.");
+  else if (!m.on && was) say("bolt", "The PC's screen is on again.");
 }
 
 async function got(m) {
   if (m.t === "screen") screen(m);
+  else if (m.t === "black") blackSaid(m);
   else if (m.t === "rtc") short.heard(m);
   else if (m.t === "cur") hands.mouse(m);
   else if (m.t === "dark") hands.dark();

@@ -5,9 +5,9 @@ name: Phone
 on:
   push:
     branches: [main]
-    paths: ["phone/**", "tests/phone/**", "src/Bolt.Shell/Remote/**", ".github/workflows/phone.yml"]
+    paths: ["phone/**", "tests/phone/**", "src/Bolt.Shell/Remote/**", "src/Bolt.Shell/Sense/BlackScreen.cs", "tests/black/**", ".github/workflows/phone.yml"]
   pull_request:
-    paths: ["phone/**", "tests/phone/**", "src/Bolt.Shell/Remote/**", ".github/workflows/phone.yml"]
+    paths: ["phone/**", "tests/phone/**", "src/Bolt.Shell/Remote/**", "src/Bolt.Shell/Sense/BlackScreen.cs", "tests/black/**", ".github/workflows/phone.yml"]
   workflow_dispatch:
 
 permissions:
@@ -18,6 +18,23 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  black:
+    name: The PC's own screen off
+    runs-on: ${{ matrix.pc }}
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        pc: [windows-latest, windows-2022]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+      - run: dotnet run --project tests/black -c Release
+      - run: dotnet run --project tests/black -c Release -- lock
+        timeout-minutes: 2
+
   phone:
     name: Pretend phone (${{ matrix.relay }})
     runs-on: windows-latest

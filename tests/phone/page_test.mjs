@@ -133,6 +133,13 @@ try {
   check("an iPhone's curly quotes and long dashes arrive as plain ones", (await hand()).at(-1) === "type \"it's\" --", (await hand()).at(-1));
   await look("8-control-keys"); await tap("#keyboard");
   await tap("#zoom"); await nap(400); await look("9-control-zoom"); await tap("#zoom");
+  const off = async (want) => until(async () => (await tell("hands")).Black === want && (await js("black.getAttribute('aria-pressed')")) === String(want));
+  check("the PC's screen can be turned off", (await shown("#black")) && !(await tell("hands")).Black && (await tap("#black"), await off(true)) && (await js("say.textContent")).includes("locks the PC"));
+  await nap(500); await look("11-control-black");
+  check("and the header still fits", await js("document.documentElement.scrollWidth<=innerWidth&&end.getBoundingClientRect().right<=innerWidth&&state.scrollWidth<=state.clientWidth+1"));
+  await tap("#black"); check("and on again", await off(false));
+  await tap("#black"); await off(true); await tell("black over"); check("when the PC ends it, the button knows", await off(false));
+  await tell("black nolock"); await tap("#black"); check("when it isn't possible it says why", await until(async () => (await js("say.textContent")).includes("Locking is switched off")) && await off(false)); await tell("black ok");
   await cdp("Emulation.setDeviceMetricsOverride", { width: 860, height: 412, deviceScaleFactor: 2, mobile: true, screenOrientation: { type: "landscapePrimary", angle: 90 } }); await nap(400);
   check("sideways the picture is big and everything fits", await js("(()=>{const b=pcview.getBoundingClientRect();return b.width>600&&b.top>=0&&b.bottom<=innerHeight&&document.documentElement.scrollWidth<=innerWidth})()"), await js("(()=>{const b=pcview.getBoundingClientRect();return [b.width,b.top,b.bottom]})()"));
   await look("10-control-side");

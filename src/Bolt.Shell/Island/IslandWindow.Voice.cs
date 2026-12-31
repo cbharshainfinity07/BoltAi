@@ -339,7 +339,7 @@ public sealed partial class IslandWindow
         if (!_ai) return;
         _maybe = maybe ?? [];
         Log.Information("Voice: heard {Text} (speech to text {Ms} ms)", _message is null || Messages.Show ? Messages.ForLog(text) : $"(a message, {text.Length} characters)", ms);
-        bool locked = !_devSession && _phone is null && LockedPc.Now;       // whoever is asking may be anybody
+        bool locked = !_devSession && _phone is null && Strangers;       // whoever is asking may be anybody
         if (Care.For(text) is { } care)                  // before everything else, whatever was going on
         {
             if (_ask is not null) Answer("no");
@@ -524,7 +524,7 @@ public sealed partial class IslandWindow
     /// <summary>The smart path (M2): Groq plans the steps, Bolt runs them, the answer is spoken.</summary>
     async void RunPlanner(string heard)
     {
-        if (!_devSession && !_watchRun && _phone is null && LockedPc.Now) { Locked(); return; }
+        if (!_devSession && !_watchRun && _phone is null && Strangers) { Locked(); return; }
         int session = _session;
         var maybe = heard == _heard && _settings.Current.AiChoosesWords ? _maybe.Where(m => !Messages.StaysHere(m)).ToList() : [];
         if (Private.IsMatch(heard) || maybe.Any(Private.IsMatch))

@@ -101,6 +101,28 @@ public partial class IslandWindow : IPhoneHost
         else Push();
     });
 
+    public bool Black => BlackScreen.On;
+    bool _quiet;      // the sound was on before the screen went black
+
+    public async Task<string?> BlackForPhone(bool on)
+    {
+        bool was = BlackScreen.On, sound = on && !was && await VolumeControl.GetAsync() is { Muted: false };
+        if (BlackScreen.Turn(on) is { } why) { Log.Information("Phone: the PC's screen stays as it is ({Why})", why); return why; }
+        if (sound) { _quiet = true; VolumeControl.SetMute(true); }
+        return null;
+    }
+
+    /// <summary>It went black or it's over, also because somebody touched the PC and it locked.</summary>
+    public void BlackChanged()
+    {
+        if (BlackScreen.On || !_quiet) return;
+        _quiet = false;
+        VolumeControl.SetMute(false);
+    }
+
+    /// <summary>Whoever speaks to this PC may be anybody: it's locked, or it's black and its owner is somewhere else with the phone.</summary>
+    static bool Strangers => LockedPc.Now || BlackScreen.On;
+
     /// <summary>Who it is, with Stop: for a moment when it starts, and after a click on the red dot.</summary>
     void ShowPhone(bool clicked)
     {

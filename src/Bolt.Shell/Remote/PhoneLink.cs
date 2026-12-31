@@ -78,6 +78,10 @@ public interface IPhoneHost
     IPcScreen ScreenForPhone();
     /// <summary>A phone sees and controls the screen from now on: this has to be visible on the PC, with a way to stop it. null: it's over.</summary>
     void ScreenInUse(string? phone, Action stop);
+    /// <summary>This PC's own screen is black for whoever sits there; the phone still sees everything.</summary>
+    bool Black { get; }
+    /// <summary>Switches that. null when done, else why not: "locked", "nolock" or "cant".</summary>
+    Task<string?> BlackForPhone(bool on);
 }
 
 /// <summary>Battery and volume are null when the PC has none; without music the title is empty.</summary>
@@ -134,7 +138,7 @@ public sealed class PhoneLink : IDisposable
             EndScreen(_watcher, "");
             string name = talk.Phone!.Name;
             _watcher = talk;
-            talk.Send(new { t = "screen", on = true, direct = DirectLink.Works });
+            talk.Send(new { t = "screen", on = true, direct = DirectLink.Works, black = _host.Black });
             _screen = new PhoneScreen(_host.ScreenForPhone(),
                 m => { if (_short?.Send(JsonSerializer.SerializeToUtf8Bytes(m)) != true) talk.SendNow(m); },
                 piece => { if (_short?.Send(piece) != true) talk.SendPicture(piece); },
@@ -191,6 +195,17 @@ public sealed class PhoneLink : IDisposable
             else { bool was = _short is not null; _direct = null; _short = null; link.Dispose(); if (!was) return; Log.Information("Phone: the direct connection ended, on through the relay"); }
             _screen.OtherWay();
         }
+    }
+
+    /// <summary>The PC's own screen went black, or can be seen again: the phone's button shows it.</summary>
+    public void BlackChanged() { Talk? t; lock (_screens) t = _watcher; t?.SendNow(new { t = "black", on = _host.Black }); }
+
+    async Task Black(Talk talk, bool on)
+    {
+        string? why;
+        try { why = await _host.BlackForPhone(on); }
+        catch (Exception ex) { Log.Error(ex, "Phone: the black screen"); why = "cant"; }
+        talk.SendNow(new { t = "black", on = _host.Black, why });
     }
 
     /// <summary>Back to the relay; false when it goes there already.</summary>
@@ -492,6 +507,14 @@ public sealed class PhoneLink : IDisposable
                     return;
                 case "rtc":
                     link.HeardAddress(this, m);
+                    return;
+                case "black":      // only from the phone that has just shown its PIN and sees the screen
+                    if (link._watcher == this && !TooManyTaps() && m.TryGetProperty("on", out var black) && black.ValueKind is JsonValueKind.True or JsonValueKind.False)
+                    {
+                        link._pinOk[phone.Id] = DateTime.UtcNow;
+                        bool off = black.ValueKind == JsonValueKind.True;
+                        _ = Task.Run(() => link.Black(this, off));
+                    }
                     return;
             }
             if (Screen(t, m, phone)) return;

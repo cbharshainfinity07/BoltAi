@@ -109,6 +109,7 @@ button.main.round { width: 48px; min-height: 48px; font-size: 20px; }
 .control #edge { --b: 1 !important; } .control #edge i { background: conic-gradient(from var(--a), #ffa662, #ffd8b4, #fffdf8, #b4d8ff, #5a9bff, #b4d8ff, #fffdf8, #ffd8b4, #ffa662); }
 .control .dot.on { background: #e5251b; }
 #end { min-height: 44px; padding: 0 20px; }
+#black { width: 44px; min-height: 44px; } #black:not(.on) #slash { display: none; }
 #control { display: grid; grid-template: "pic pic" auto "pad wheel" 1fr "type type" auto "bar bar" auto / 1fr 58px; gap: 12px 10px; padding: 8px 20px 22px; max-width: 640px; overflow: hidden; touch-action: none; }
 #screenbox { grid-area: pic; aspect-ratio: 16 / 9; position: relative; display: grid; place-items: center; touch-action: none; }
 #pcview { display: block; border-radius: 14px; box-shadow: 0 8px 24px var(--shade); }

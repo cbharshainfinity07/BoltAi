@@ -45,7 +45,8 @@ static class Program
                 case "stop": bolt.Stop?.Invoke(); Say(new { ok = true }); break;
                 case "idle": PhoneScreen.Idle = TimeSpan.FromMilliseconds(int.Parse(line.Split(' ')[1])); Say(new { ok = true }); break;
                 case "paint": bolt.Screen.Paint(line.Split(' ')[1]); Say(new { ok = true }); break;
-                case "hands": Say(new { bolt.Screen.Did, bolt.Watching, link.Direct }); break;
+                case "hands": Say(new { bolt.Screen.Did, bolt.Watching, link.Direct, bolt.Black }); break;
+                case "black": bolt.BlackWhy = line.Split(' ')[1] is "ok" or "over" ? null : line.Split(' ')[1]; if (line.EndsWith("over")) { bolt.Black = false; link.BlackChanged(); } Say(new { ok = true }); break;
                 case "relay": Say(new { to = PhoneLink.Relay(line[5..])?.Authority }); break;
                 case "wake": link.WokeUp(); Say(new { ok = true }); break;
                 case "cut": Say(new { ok = link.DropDirect() }); break;
@@ -132,6 +133,9 @@ static class Program
         public PretendScreen Screen { get; } = new();
         public IPcScreen ScreenForPhone() => Screen;
         public void ScreenInUse(string? phone, Action stop) { Watching = phone; Stop = stop; }
+        public bool Black { get; set; }
+        public string? BlackWhy { get; set; }
+        public Task<string?> BlackForPhone(bool on) { if (BlackWhy is null) Black = on; return Task.FromResult(BlackWhy); }
 
         PcNow _now = new(64, false, 0.42, false, "Morning mix", "Test artist", true);
         public Task<PcNow> NowForPhone() => Task.FromResult(_now);

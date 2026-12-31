@@ -107,13 +107,14 @@ check("a button that doesn't exist does nothing", !(await tell("status")).Asked.
 
 console.log("\nThe PC's screen");
 const hands = () => tell("hands"), over = async (why) => { const m = await p.next("screen", 3000); return m?.on === false && m.why === why; };
-await p.link.send({ t: "watch" }); await p.link.send({ t: "watch", pin: "9999" }); await p.link.send({ t: "hand", e: [["c", 0], ["t", "x"]] });
+await p.link.send({ t: "black", on: true }); await p.link.send({ t: "watch" }); await p.link.send({ t: "watch", pin: "9999" }); await p.link.send({ t: "black", on: true }); await p.link.send({ t: "hand", e: [["c", 0], ["t", "x"]] });
 r = await p.next("pin?");
 check("being connected isn't enough: without the PIN no picture and no mouse", r?.watch === true && (await p.next("pin?"))?.left === 3 && p.pieces.length === 0 && (await hands()).Did.length === 0 && !(await hands()).Watching, r);
 const offer = ["v=0", "o=- 1 2 IN IP4 127.0.0.1", "s=-", "t=0 0", "a=group:BUNDLE 0", "m=application 9 UDP/DTLS/SCTP webrtc-datachannel", "c=IN IP4 0.0.0.0", "a=ice-ufrag:abcd", "a=ice-pwd:abcdefghijklmnopqrstuvwx",
   "a=fingerprint:sha-256 " + Array(32).fill("AB").join(":"), "a=setup:actpass", "a=mid:0", "a=sctp-port:5000", "a=max-message-size:262144", ""].join("\r\n");
 await p.link.send({ t: "rtc", offer });
 check("and no direct connection either", !(await p.next("rtc", 1200)));
+check("and the PC's screen can't be turned off", !(await hands()).Black);
 await p.link.send({ t: "watch", pin: "2580" });
 check("with the PIN it starts, and the PC says who is looking", (await p.next("screen"))?.on === true && (await hands()).Watching === "Test phone");
 await until(() => p.drawn >= 1);
