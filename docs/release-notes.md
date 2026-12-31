@@ -1,17 +1,14 @@
-Bolt comes to your phone. Install this over an older version: your settings, reminders and memory stay.
+Turn your PC's screen off from your phone, and fewer wakes by mistake. Install this over an older version: your settings, reminders and memory stay.
 
 ## What's new
 
-- **New: Bolt on your phone.** Talk or type to Bolt on your PC from anywhere, see the battery, change the volume and the music, lock the PC. There is no app to install, it's a web page. Switch it on in **Settings › Phone**, scan the code, choose a PIN.
-- **New: see and use your PC's screen from your phone.** Switched on separately. It asks for your PIN every time, five wrong ones remove the phone, and a red dot on the PC shows that a phone is in control; click it to stop. The two connect directly where the networks allow it, otherwise through the relay, which is slower.
-- **New: find emails in Gmail.** "Search my mail for the electricity bill", "show me the latest email from Priya": Bolt opens Gmail's own search, newest first.
-- **Better in noisy rooms.** In a test of 750 requests with noise, music or people talking, 635 were understood (610 before), and 628 on a small laptop (598 before).
+- **New: the PC's screen off while you use it from your phone.** A new button next to **End** makes the PC look switched off for whoever is near it, sound included, while your phone still sees and controls everything. It stays off when you end the control. A key or a click on the PC locks Windows. ([How it works](https://github.com/cbharshainfinity07/BoltAi/blob/main/docs/phone.md#seeing-and-controlling-the-pc))
+- **Fewer wakes by mistake.** People talking in a quiet room woke Bolt four times in 50 minutes on the laptop it is made on; the check is stricter there now. The price: it misses a few more real calls, most of all from across the room (@WAKE@).
+- **iPhone:** connecting, talking, the touchpad and typing were tried on a real one, on the same Wi-Fi. The curly quotes it writes arrive as plain ones.
 
-Everything between phone and PC is encrypted, so the relay in between can't read it. It does see that they talk, and their internet addresses. [How it works and what protects it](https://github.com/cbharshainfinity07/BoltAi/blob/main/docs/phone.md).
+**Good to know about the black screen:** use it with a Windows password, or locking protects nothing. The PC still runs, so its fan and lights go on. Start, Alt+Tab and notifications stay hidden too, but one may flash for a moment (0.14 seconds at most in our tests; notifications couldn't be tested there). A locked PC can't be used from the phone until somebody signs in at the PC. If Bolt itself crashed, the screen would be visible again. New, and tried on one laptop so far.
 
-**New and little tried:** the phone part has been used on one Android phone and one PC so far, and not on an iPhone. The PC must be on, awake and signed in, and a locked screen can't be shown. The relay is one small free one for everybody: if it's ever full, the phone can't reach the PC until the next day.
-
-Coming from an older version? Everything from [0.2.3](https://github.com/cbharshainfinity07/BoltAi/releases/tag/v0.2.3) (a fix for Bolt going deaf, and names you can teach it) is in here too. How Bolt is measured, and what still goes wrong: [Tested](https://github.com/cbharshainfinity07/BoltAi#-tested).
+Coming from an older version? Everything from [0.2.4](https://github.com/cbharshainfinity07/BoltAi/releases/tag/v0.2.4) (Bolt on your phone, and finding emails in Gmail) is in here too. How Bolt is measured, and what still goes wrong: [Tested](https://github.com/cbharshainfinity07/BoltAi#-tested).
 
 ## Install
 

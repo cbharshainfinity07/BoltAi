@@ -53,7 +53,7 @@ While you control the PC, the phone and the PC look for a **direct way** to each
 and back. The page then says *Live, direct*. They tell each other where they are over the locked connection, after the PIN, so nobody else can join. To learn
 their own addresses they ask Cloudflare's public STUN server, which sees those addresses and nothing else. Some mobile networks don't allow a direct way; then everything goes on through the relay.
 
-**The PC's own screen can be off meanwhile** (new, not in a release yet): the screen button at the top turns it black for whoever is near the PC, and turns its sound off; the
+**The PC's own screen can be off meanwhile** (from Bolt 0.2.5): the screen button at the top turns it black for whoever is near the PC, and turns its sound off; the
 phone still sees and controls everything. It stays black when you end the control or the line breaks, and you can come back with your PIN. A key or a click on the PC
 itself reaches nothing: Windows locks. Then the phone can't see it any more until you sign in there. Windows shows the Start menu, Alt+Tab and
 notifications above everything, so Bolt keeps those from opening or blackens them; one may flash for a moment (0.14 seconds at most in our tests). Good to know: the PC still runs (lights, fan); it only helps if your

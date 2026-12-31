@@ -257,7 +257,7 @@ These were typed into Bolt, so they test what it does, not how well it hears.
 - [x] AI planner, PC control, memory and screen vision
 - [x] Bolt Watch
 - [x] One-click installer (not signed yet)
-- [x] Control your PC from your phone, anywhere ([how it works](docs/phone.md)): talk or type, see the screen, use the mouse and keyboard. Tried on one Android phone, and just begun on an iPhone
+- [x] Control your PC from your phone, anywhere ([how it works](docs/phone.md)): talk or type, see the screen, use the mouse and keyboard, and turn the PC's own screen off meanwhile. Tried on one Android phone and one iPhone
 
 <br>
 
