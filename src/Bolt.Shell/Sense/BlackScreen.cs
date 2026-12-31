@@ -21,7 +21,7 @@ public static class BlackScreen
     // tests put their own in place: a test PC can't be locked and has no real fingers
     internal static Func<bool> LockNow = () => LockWorkStation();
     internal static Func<bool> IsLocked = () => LockedPc.Now;
-    internal static bool Pictured, SentCounts;      // the cover shows in pictures too; sent keys and clicks count as somebody's hand
+    internal static bool Pictured, SentCounts, Plain;      // the cover shows in pictures too; sent keys and clicks count as somebody's hand; the window alone
 
     /// <summary>null when done, else why not: "locked", "nolock" (locking is switched off on this PC) or "cant".</summary>
     public static string? Turn(bool on)
@@ -108,7 +108,7 @@ public static class BlackScreen
             {
                 MagShowSystemCursor(false);
                 var black = new float[25]; black[18] = black[24] = 1;      // every colour becomes none
-                _dyed = MagGetFullscreenColorEffect(_colours) && MagSetFullscreenColorEffect(black);
+                _dyed = !Plain && MagGetFullscreenColorEffect(_colours) && MagSetFullscreenColorEffect(black);
             }
             if (Pictured) { SetTimer(_h, 1, 200, IntPtr.Zero); return true; }
             Settle();

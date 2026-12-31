@@ -67,12 +67,21 @@ static class Program
         Check("not where locking is switched off", BlackScreen.Turn(true) == "nolock");
         Microsoft.Win32.Registry.SetValue(key, "DisableLockWorkstation", old ?? 0);
 
-        BlackScreen.Pictured = true;      // what somebody at the PC sees: now the cover is in pictures too
+        BlackScreen.Pictured = BlackScreen.Plain = true;      // what somebody at the PC sees: now the cover is in pictures too
         BlackScreen.Turn(true); Thread.Sleep(500);
         Check("whoever is there sees nothing at all", BlackScreen.Brightest() == 0, BlackScreen.Brightest());
         f!.Invoke(() => { f.TopMost = false; f.TopMost = true; f.Activate(); }); Thread.Sleep(500);
         Check("nor when a window comes to the front", BlackScreen.Brightest() == 0, BlackScreen.Brightest());
-        Type((char)0x5B); Thread.Sleep(1500); Console.WriteLine($"     with the Start menu open: brightest point {BlackScreen.Brightest()} (0 = black)"); Type((char)0x1B);
+        void Seen(string what, Action open, Action close)
+        {
+            open(); int most = 0; for (int i = 0; i < 25; i++) { most = Math.Max(most, BlackScreen.Brightest()); Thread.Sleep(100); }
+            int then = BlackScreen.Brightest(); Shot(what); close(); Thread.Sleep(700);
+            Console.WriteLine($"     {what}: brightest point {most}, after 2.5 s {then} (0 = black)");
+        }
+        Seen("Start menu", () => Type((char)0x5B), () => Type((char)0x5B));
+        Seen("quick settings", () => Win('A'), () => Type((char)0x1B));
+        Seen("Alt+Tab", () => { Key(0x12, 0); Type((char)9); }, () => Key(0x12, 2));
+        using (var tray = new NotifyIcon { Icon = SystemIcons.Information, Visible = true }) Seen("a notification", () => tray.ShowBalloonTip(5000, "Hello", "A message", ToolTipIcon.Info), () => { });
         BlackScreen.Turn(false);
         Console.WriteLine(_bad == 0 ? "All good" : $"{_bad} FAILED");
         return _bad;
@@ -96,7 +105,14 @@ static class Program
     }
     static void Click(int x, int y) { Cursor.Position = new Point(x, y); Thread.Sleep(60); Mouse(2); Mouse(4); Cursor.Position = new Point(600, 600); Thread.Sleep(350); }
     static void Mouse(uint what, int x = 0, int y = 0) => SendInput(1, [new INPUT { type = 0, u = new U { mi = new MI { dx = x, dy = y, flags = what } } }], Marshal.SizeOf<INPUT>());
-    static void Type(char vk) { foreach (uint f in (uint[])[0, 2]) SendInput(1, [new INPUT { type = 1, u = new U { ki = new KI { vk = vk, flags = f } } }], Marshal.SizeOf<INPUT>()); }
+    static void Key(ushort vk, uint f) => SendInput(1, [new INPUT { type = 1, u = new U { ki = new KI { vk = vk, flags = f } } }], Marshal.SizeOf<INPUT>());
+    static void Type(char vk) { Key(vk, 0); Key(vk, 2); }
+    static void Win(char vk) { Key(0x5B, 0); Type(vk); Key(0x5B, 2); }
+    static void Shot(string name)
+    {
+        var s = Screen.PrimaryScreen!.Bounds; using var b = new Bitmap(s.Width, s.Height); using (var g = Graphics.FromImage(b)) g.CopyFromScreen(0, 0, 0, 0, b.Size);
+        Directory.CreateDirectory("black-shots"); b.Save($"black-shots/{name}.png");
+    }
     [StructLayout(LayoutKind.Sequential)] struct INPUT { public uint type; public U u; }
     [StructLayout(LayoutKind.Explicit)] struct U { [FieldOffset(0)] public MI mi; [FieldOffset(0)] public KI ki; }
     [StructLayout(LayoutKind.Sequential)] struct MI { public int dx, dy; public uint data, flags, time; public IntPtr extra; }

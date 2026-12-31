@@ -32,6 +32,11 @@ jobs:
         with:
           dotnet-version: 10.0.x
       - run: dotnet run --project tests/black -c Release
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: black-${{ matrix.pc }}
+          path: black-shots
       - run: dotnet run --project tests/black -c Release -- lock
         timeout-minutes: 2
 
