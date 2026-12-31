@@ -1416,3 +1416,16 @@ Below 0.004 the ear now needs 3 to wake alone, ear and check together -13 instea
 ### 0.2.2 went deaf (2026-12-28)
 
 `Agent.maybe` had two meanings: the wake being checked (a dict) and, since b9bb2dc, the other versions of a request (a list). After a close request the listening thread read the list as a dict and died, and Bolt didn't hear "Hey Bolt" until a restart. It was hidden in 0.2.1, where `two_minds` crashed before it filled the list; fixing that crash in 0.2.2 brought it out. No exam saw it, because they all test one request at a time. Now they are two names, the loop survives any error, and `tests/voice/deaf_test.py` asks for a second "Hey Bolt" after each kind of request.
+
+### Hearing you while others talk (2026-12-31, not released yet)
+
+Two changes. When nothing was understood in a noisy room, Bolt used to give up; it was usually somebody else talking, so now it goes on listening (16 s at most). And it keeps a little more sound around the request, then tries once more with less when nothing came out (`_in_a_crowd` in `agent/bolt_agent.py`).
+
+`tests/voice/noisy_test.py`, other voices than the hard test, 750 requests: right 518 before, 543 after (big laptop); 472 and 509 (small laptop). Then the hard test, the 750 requests with noise, people or music (runs 52931283227 and 52931288367, against 52279871119 and 52099541715):
+
+| | Right | Nothing understood | Wrong |
+|---|---|---|---|
+| Big laptop | 610, now 635 | 52, now 24 | 88, now 91 |
+| Small laptop | 598, now 628 | 57, now 22 | 95, now 100 |
+
+The most is gained where somebody waits a moment after "Hey Bolt" while others talk: 62% to 69% (big), 59% to 70% (small). Quiet rooms stayed at 98 to 100%, and there were still no false wakes. It's still the weakest spot, and a few more answers are wrong instead of missing. The older runs also lack some small changes in between, so not every point is due to these two.
