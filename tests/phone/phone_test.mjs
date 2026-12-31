@@ -179,6 +179,12 @@ check("and the count starts again", (await tell("status")).wrong[0] === 0);
 await p.link.send({ t: "ask", id: 6, text: "slow one" }); await nap(200); p.link.close(); await nap(2000);
 p = phone(me); await p.is("open"); await p.link.send({ t: "in" });
 check("an answer that came while the phone was away is there when it's back", (await p.next("reply"))?.text === "You said: slow one");
+{
+  const opened = () => p.states.filter((s) => s === "open").length, was = opened(), from = Date.now();
+  await tell("wake");
+  check("after the PC slept, the connection is back within seconds", await until(() => opened() > was, 8000), p.states.slice(-5)); console.log(`       back after ${Date.now() - from} ms`);
+  await p.link.send({ t: "in" }); check("and the phone is in again", await p.next("in")); p.got.length = 0;
+}
 p.link.close(); p = phone(me); await p.is("open"); await p.link.send({ t: "in" }); await p.next("in");
 check("and only once", (await p.next("reply", 500)) === null);
 

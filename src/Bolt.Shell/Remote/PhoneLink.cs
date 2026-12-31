@@ -97,7 +97,7 @@ public sealed class PhoneLink : IDisposable
     readonly ConcurrentDictionary<string, DateTime> _pinOk = new();      // when each phone last showed that its owner has it
     readonly ConcurrentDictionary<string, ConcurrentQueue<(DateTime At, object Message)>> _missed = new();      // answers for a phone that was away
 
-    public PhoneLink(IPhoneHost host) { _host = host; Phones.Changed += OnPhones; }
+    public PhoneLink(IPhoneHost host) { _host = host; Phones.Changed += OnPhones; Microsoft.Win32.SystemEvents.PowerModeChanged += OnPower; }
 
     public string Status { get; private set; } = "Off";
     public event Action? Changed;
@@ -240,6 +240,11 @@ public sealed class PhoneLink : IDisposable
         Phones.Remove(id);
         Log.Information("Phone: removed");
     }
+
+    void OnPower(object sender, Microsoft.Win32.PowerModeChangedEventArgs e) { if (e.Mode == Microsoft.Win32.PowerModes.Resume) WokeUp(); }
+
+    /// <summary>The PC slept: the old connection is dead, though nothing says so for up to 100 seconds. A new one right away.</summary>
+    public void WokeUp() { Log.Information("Phone: the PC woke up, connecting again"); _home?.Again(); _pairing?.Again(); }
 
     // ---- staying awake: a sleeping PC can't hear a phone
 
@@ -558,6 +563,10 @@ public sealed class PhoneLink : IDisposable
             _ = Task.Run(() => Stay(ws, secret));
         }
 
+        CancellationTokenSource? _now;      // this connection, or the wait for the next one
+        volatile bool _again;
+        public void Again() { _again = true; try { _now?.Cancel(); } catch (ObjectDisposedException) { } }
+
         public void Send(string text) => _out.Writer.TryWrite(text);
 
         public Talk? Find(string phone) => _talks.Values.FirstOrDefault(t => t.In && t.Phone?.Id == phone);
@@ -579,15 +588,17 @@ public sealed class PhoneLink : IDisposable
             int wait = 1;
             while (!_stop.IsCancellationRequested)
             {
+                using var now = _now = CancellationTokenSource.CreateLinkedTokenSource(_stop.Token);
+                _again = false;
                 try
                 {
                     using var s = new ClientWebSocket();
                     s.Options.SetRequestHeader("X-Bolt-Room", secret);
                     s.Options.KeepAliveInterval = TimeSpan.Zero;      // "ping" below keeps it open; the relay answers that without cost
-                    using (var soon = CancellationTokenSource.CreateLinkedTokenSource(_stop.Token)) { soon.CancelAfter(15000); await s.ConnectAsync(ws, soon.Token); }
+                    using (var soon = CancellationTokenSource.CreateLinkedTokenSource(now.Token)) { soon.CancelAfter(15000); await s.ConnectAsync(ws, soon.Token); }
                     wait = 1;
                     if (PairKey is null) Link.Say("Ready for your phone");
-                    using var over = CancellationTokenSource.CreateLinkedTokenSource(_stop.Token);
+                    using var over = CancellationTokenSource.CreateLinkedTokenSource(now.Token);
                     var sending = Sending(s, over.Token);
                     try { await Reading(s, over); }
                     finally { over.Cancel(); await sending; }
@@ -602,8 +613,8 @@ public sealed class PhoneLink : IDisposable
                 }
                 foreach (var t in _talks.Values) t.Gone();
                 _talks.Clear();
-                try { await Task.Delay(TimeSpan.FromSeconds(wait), _stop.Token); } catch (OperationCanceledException) { return; }
-                wait = Math.Min(60, wait * 2);
+                try { await Task.Delay(TimeSpan.FromSeconds(wait), now.Token); } catch (OperationCanceledException) { if (_stop.IsCancellationRequested) return; }
+                wait = _again ? 1 : Math.Min(60, wait * 2);
             }
         }
 
@@ -659,5 +670,5 @@ public sealed class PhoneLink : IDisposable
         public void Dispose() { foreach (var t in _talks.Values) Link.EndScreen(t, "stopped"); _stop.CancelAfter(1000); _talks.Clear(); }      // a last message ("removed") may still be on its way
     }
 
-    public void Dispose() { Phones.Changed -= OnPhones; _home?.Dispose(); _pairing?.Dispose(); Awake(false); }
+    public void Dispose() { Microsoft.Win32.SystemEvents.PowerModeChanged -= OnPower; Phones.Changed -= OnPhones; _home?.Dispose(); _pairing?.Dispose(); Awake(false); }
 }

@@ -46,6 +46,7 @@ static class Program
                 case "idle": PhoneScreen.Idle = TimeSpan.FromMilliseconds(int.Parse(line.Split(' ')[1])); Say(new { ok = true }); break;
                 case "paint": bolt.Screen.Paint(line.Split(' ')[1]); Say(new { ok = true }); break;
                 case "hands": Say(new { bolt.Screen.Did, bolt.Watching, link.Direct }); break;
+                case "wake": link.WokeUp(); Say(new { ok = true }); break;
                 case "cut": Say(new { ok = link.DropDirect() }); break;
                 case "quit": Log.CloseAndFlush(); return;
             }
