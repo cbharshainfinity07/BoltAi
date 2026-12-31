@@ -73,6 +73,11 @@ public interface IPhoneHost
     Task<PcNow> NowForPhone();
     /// <summary>A button on the phone's home screen: "volume" (0 to 1), "mute" (0 or 1), "play", "next", "back", "lock".</summary>
     void DoFromPhone(string what, double value);
+    /// <summary>Settings › Phone: may phones see and control the screen? Off until switched on.</summary>
+    bool ScreenAllowed { get; }
+    IPcScreen ScreenForPhone();
+    /// <summary>A phone sees and controls the screen from now on: this has to be visible on the PC, with a way to stop it. null: it's over.</summary>
+    void ScreenInUse(string? phone, Action stop);
 }
 
 /// <summary>Battery and volume are null when the PC has none; without music the title is empty.</summary>
@@ -111,6 +116,42 @@ public sealed class PhoneLink : IDisposable
         StopPairing();
         OnPhones();
     }
+
+    // ---- the live screen: one phone at a time, and only after its PIN, every time
+
+    PhoneScreen? _screen;
+    Talk? _watcher;
+    readonly object _screens = new();
+
+    void StartScreen(Talk talk)
+    {
+        lock (_screens)
+        {
+            if (_watcher is { } other && other != talk && other.Phone?.Id != talk.Phone!.Id && other.In) { talk.Send(new { t = "screen", on = false, why = "busy" }); return; }
+            EndScreen(_watcher, "");
+            string name = talk.Phone!.Name;
+            _watcher = talk;
+            talk.Send(new { t = "screen", on = true });
+            _screen = new PhoneScreen(_host.ScreenForPhone(), talk.SendNow, talk.SendPicture, why => EndScreen(talk, why));
+            Log.Information("Phone: {Name} sees and controls the screen", name);
+            _host.ScreenInUse(name, () => EndScreen(talk, "stopped"));
+        }
+    }
+
+    void EndScreen(Talk? talk, string why)
+    {
+        lock (_screens)
+        {
+            if (_screen is null || talk is null || _watcher != talk) return;
+            _screen.Dispose(); _screen = null; _watcher = null;
+            Log.Information("Phone: the live screen is over {Why}", why);
+            _host.ScreenInUse(null, () => { });
+        }
+        if (why.Length > 0) talk.SendNow(new { t = "screen", on = false, why });
+    }
+
+    /// <summary>Ends it from this side: Stop, or switched off in Settings.</summary>
+    public void StopScreen() { Talk? t; lock (_screens) t = _watcher; EndScreen(t, "stopped"); }
 
     void OnPhones()
     {
@@ -235,7 +276,40 @@ public sealed class PhoneLink : IDisposable
         }
 
         /// <summary>For sound: worth nothing once the phone is gone.</summary>
-        void SendNow(object message) { lock (this) if (_keys is not null && In) Send(message); }
+        public void SendNow(object message) { lock (this) if (_keys is not null && In) Send(message); }
+
+        public void SendPicture(byte[] piece)
+        {
+            lock (this)
+            {
+                if (_keys is null || !In) return;
+                var (c, x) = _keys.Lock(piece);
+                room.Send($"{cid}|{{\"c\":{c},\"x\":\"{x}\"}}");
+            }
+        }
+
+        int _hands; DateTime _handsSince;
+        bool TooManyHands()
+        {
+            if (DateTime.UtcNow - _handsSince > TimeSpan.FromSeconds(10)) { _handsSince = DateTime.UtcNow; _hands = 0; }
+            return ++_hands > 900;
+        }
+
+        /// <summary>Checks and counts. Five wrong ones in a row remove the phone, whatever they were for.</summary>
+        bool PinRight(JsonElement m, Phone phone, bool watch)
+        {
+            if (PhoneCrypto.PinIs(Text(m, "pin", 8), phone.PinSalt, phone.PinHash))
+            {
+                if (phone.Wrong > 0) Phones.Put(phone with { Wrong = 0 });
+                return true;
+            }
+            int wrong = phone.Wrong + 1;
+            Log.Warning("Phone: wrong PIN from {Name}, {N} of {Max}", phone.Name, wrong, Phones.MaxWrong);
+            if (wrong >= Phones.MaxWrong) { room.Link.Remove(phone.Id); return false; }
+            Phones.Put(phone with { Wrong = wrong });
+            Send(new { t = "pin?", left = Phones.MaxWrong - wrong, watch });
+            return false;
+        }
 
         bool TooMany()
         {
@@ -255,7 +329,7 @@ public sealed class PhoneLink : IDisposable
             try
             {
                 var n = await room.Link._host.NowForPhone();
-                SendNow(new { t = "pc", battery = n.Battery, charging = n.Charging, volume = n.Volume, muted = n.Muted, title = Cut(n.Title), artist = Cut(n.Artist), playing = n.Playing, locked = LockedPc.Now });
+                SendNow(new { t = "pc", battery = n.Battery, charging = n.Charging, volume = n.Volume, muted = n.Muted, title = Cut(n.Title), artist = Cut(n.Artist), playing = n.Playing, locked = LockedPc.Now, screen = room.Link._host.ScreenAllowed });
             }
             catch (Exception ex) { Log.Warning(ex, "Phone: couldn't say how the PC is"); }
         }
@@ -263,9 +337,9 @@ public sealed class PhoneLink : IDisposable
 
         const string Slowly = "That's a lot at once. Wait a minute, then ask again.";
 
-        public void Gone() { lock (this) { _keys?.Dispose(); _keys = null; In = false; } }
+        public void Gone() { room.Link.EndScreen(this, ""); lock (this) { _keys?.Dispose(); _keys = null; In = false; } }
 
-        public void Close() { lock (this) { _keys?.Dispose(); _keys = null; In = false; } room.Send(cid + "|"); }
+        public void Close() { room.Link.EndScreen(this, ""); lock (this) { _keys?.Dispose(); _keys = null; In = false; } room.Send(cid + "|"); }
 
         public void Got(string text)
         {
@@ -284,6 +358,7 @@ public sealed class PhoneLink : IDisposable
             byte[]? key = room.PairKey is { } pair && device == "pair" ? pair
                 : room.PairKey is null && (Phone = Phones.Find(device)) is { } p ? Convert.FromBase64String(p.Key) : null;
             if (key is null) { Log.Information("Phone: an unknown phone tried to connect"); room.Send(cid + "|"); return; }
+            room.Link.EndScreen(this, "");
             In = false;
             var (keys, e, n) = PhoneCrypto.Agree(device, key, m.GetProperty("e").GetString()!, m.GetProperty("n").GetString()!);
             lock (this)
@@ -325,17 +400,7 @@ public sealed class PhoneLink : IDisposable
                     Send(new { t = "pin?", left = Phones.MaxWrong - phone.Wrong });
                     return;
                 case "pin":
-                    if (PhoneCrypto.PinIs(Text(m, "pin", 8), phone.PinSalt, phone.PinHash))
-                    {
-                        if (phone.Wrong > 0) Phones.Put(phone with { Wrong = 0 });
-                        Enter();
-                        return;
-                    }
-                    int wrong = phone.Wrong + 1;
-                    Log.Warning("Phone: wrong PIN from {Name}, {N} of {Max}", phone.Name, wrong, Phones.MaxWrong);
-                    if (wrong >= Phones.MaxWrong) { link.Remove(phone.Id); return; }
-                    Phones.Put(phone with { Wrong = wrong });
-                    Send(new { t = "pin?", left = Phones.MaxWrong - wrong });
+                    if (PinRight(m, phone, false)) Enter();
                     return;
                 case "bye":
                     link.Remove(phone.Id);
@@ -347,9 +412,30 @@ public sealed class PhoneLink : IDisposable
                 if (!TooManyTaps()) _ = Now();
                 return;
             }
+            switch (t)
+            {
+                case "watch" when !link._host.ScreenAllowed:
+                    Send(new { t = "screen", on = false, why = "off" });
+                    return;
+                case "watch":
+                    if (PinRight(m, phone, true)) { link._pinOk[phone.Id] = DateTime.UtcNow; link.StartScreen(this); }
+                    return;
+                case "unwatch":
+                    link.EndScreen(this, "");
+                    return;
+                case "got":      // the page says this by itself, so it's no sign of the owner either
+                    if (link._watcher == this && m.TryGetProperty("n", out var gn) && gn.TryGetInt32(out int drawn)) link._screen?.Got(drawn);
+                    return;
+            }
             link._pinOk[phone.Id] = DateTime.UtcNow;
             switch (t)
             {
+                case "hand":
+                    if (link._watcher == this && !TooManyHands() && m.TryGetProperty("e", out var events)) link._screen?.Hand(events);
+                    return;
+                case "view":
+                    if (link._watcher == this) link._screen?.View(m.TryGetProperty("sharp", out var sharp) && sharp.ValueKind == JsonValueKind.True);
+                    return;
                 case "do":
                     double value = m.TryGetProperty("v", out var dv) && dv.ValueKind == JsonValueKind.Number ? Math.Clamp(dv.GetDouble(), 0, 1) : 0;
                     if (Text(m, "what", 10) is "volume" or "mute" or "play" or "next" or "back" or "lock" && !TooManyTaps()) link._host.DoFromPhone(Text(m, "what", 10), value);
@@ -427,6 +513,7 @@ public sealed class PhoneLink : IDisposable
         {
             foreach (var t in _talks.Values.Where(t => t.Phone?.Id == phone).ToArray())
             {
+                Link.EndScreen(t, "");
                 t.In = false;
                 t.Send(new { t = "removed" });
                 _ = Task.Delay(300).ContinueWith(_ => t.Close());
@@ -515,7 +602,7 @@ public sealed class PhoneLink : IDisposable
             }
         }
 
-        public void Dispose() { _stop.CancelAfter(1000); _talks.Clear(); }      // a last message ("removed") may still be on its way
+        public void Dispose() { foreach (var t in _talks.Values) Link.EndScreen(t, "stopped"); _stop.CancelAfter(1000); _talks.Clear(); }      // a last message ("removed") may still be on its way
     }
 
     public void Dispose() { Phones.Changed -= OnPhones; _home?.Dispose(); _pairing?.Dispose(); Awake(false); }

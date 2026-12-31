@@ -63,9 +63,12 @@ public sealed class PhoneCrypto : IDisposable
         return Encoding.UTF8.GetString(plain);
     }
 
-    public (uint Counter, string Scrambled) Lock(string text)
+    public (uint Counter, string Scrambled) Lock(string text) => Lock(Encoding.UTF8.GetBytes(text));
+
+    /// <summary>Text starts with "{"; anything else is a picture (PhoneScreen).</summary>
+    public (uint Counter, string Scrambled) Lock(byte[] plain)
     {
-        byte[] plain = Encoding.UTF8.GetBytes(text), x = new byte[plain.Length + 16];
+        var x = new byte[plain.Length + 16];
         uint c = _sent++;
         _out.Encrypt(Nonce(c), plain, x.AsSpan(0, plain.Length), x.AsSpan(plain.Length));
         return (c, Convert.ToBase64String(x));

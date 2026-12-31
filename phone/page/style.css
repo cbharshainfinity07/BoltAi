@@ -99,6 +99,47 @@ button.main.round { width: 48px; min-height: 48px; font-size: 20px; }
 #drop { position: absolute; top: -4px; width: 78px; height: 66px; border-radius: 33px; margin-left: -39px; left: calc(58px + (100% - 84px) * var(--v, 0)); pointer-events: none; }
 #volume:active #drop { transform: scale(1.18, 1.1); }
 
+.two { display: flex; gap: 12px; flex: none; }
+.two .pill { flex: 1; min-width: 0; padding: 10px 14px; }
+.two .pill[hidden] + #open { flex: 1; }
+.two .pill:not([hidden]) + #open { flex: 0 0 62px; padding: 0; } .two .pill:not([hidden]) + #open span { position: absolute; opacity: 0; width: 1px; overflow: hidden; }
+#pinwhy { margin: 0; text-align: center; }
+
+/* the PC's screen: the picture on top, everything to touch below it */
+.control #edge { --b: 1 !important; } .control #edge i { background: conic-gradient(from var(--a), #ffa662, #ffd8b4, #fffdf8, #b4d8ff, #5a9bff, #b4d8ff, #fffdf8, #ffd8b4, #ffa662); }
+.control .dot.on { background: #e5251b; }
+#end { min-height: 44px; padding: 0 20px; }
+#control { display: grid; grid-template: "pic pic" auto "pad wheel" 1fr "type type" auto "bar bar" auto / 1fr 58px; gap: 12px 10px; padding: 8px 20px 22px; max-width: 640px; overflow: hidden; touch-action: none; }
+#screenbox { grid-area: pic; aspect-ratio: 16 / 9; position: relative; display: grid; place-items: center; touch-action: none; }
+#pcview { display: block; border-radius: 14px; box-shadow: 0 8px 24px var(--shade); }
+#dark { position: absolute; margin: 0; padding: 0 24px; text-align: center; color: #e6e6e6; font-size: 15px; pointer-events: none; }
+#pad { grid-area: pad; min-height: 84px; touch-action: none; display: grid; place-items: center; user-select: none; -webkit-user-select: none; }
+#padtip { grid-area: 1 / 1; margin: 0; padding: 0 20px; text-align: center; font-size: 15px; pointer-events: none; }
+#say { grid-area: 1 / 1; z-index: 1; width: 100%; max-height: 100%; overflow: auto; padding: 14px; pointer-events: none; }
+#say:not(:empty) + #padtip { visibility: hidden; }
+#say .b { max-width: 100%; } #say button { pointer-events: auto; }
+#wheel { grid-area: wheel; touch-action: none; overflow: hidden; }
+#wheel i { position: absolute; inset: 16px; background: repeating-linear-gradient(0deg, currentColor 0 3px, transparent 3px 11px); background-position: 0 var(--w, 0); -webkit-mask: linear-gradient(transparent, #000 35% 65%, transparent); mask: linear-gradient(transparent, #000 35% 65%, transparent); }
+#typebar { grid-area: type; padding: 8px; }
+#keysin { border: 0; background: none; padding: 8px 12px; } #keysin:focus-visible { outline: 0; }
+#keyrow { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; touch-action: pan-x; }
+#keyrow button { min-width: 46px; min-height: 44px; padding: 0 12px; font-size: 14px; border-radius: 22px; border: 1.5px solid var(--line); flex: none; }
+#keyrow .on, #bar .on { background: var(--ink); color: var(--turn); }
+#bar { grid-area: bar; display: flex; justify-content: space-between; align-items: center; padding: 8px 10px; border-radius: 36px; }
+#bar .round { width: 54px; min-height: 54px; position: relative; }
+#ball2 { position: absolute; inset: 0; margin: auto; }
+/* sideways: the picture in the middle, the buttons beside it */
+@media (orientation: landscape) and (max-height: 540px) {
+  .control header { position: fixed; z-index: 4; left: calc(16px + env(safe-area-inset-left)); top: 16px; padding: 0; min-height: 0; } .control header > :not(#back) { display: none; }
+  #control { max-width: none; padding: 12px 16px; gap: 0 12px; grid-template: "a pic e" 1fr "b pic d" 1fr "c pic f" 1fr / 56px 1fr 56px; }
+  #screenbox { aspect-ratio: auto; min-height: 0; min-width: 0; }
+  #pad { grid-area: pic; align-self: end; min-height: 0; background: none; box-shadow: none; backdrop-filter: none !important; pointer-events: none; z-index: 2; } #pad::before, #pad::after, #padtip { display: none; }
+  #bar { display: contents; }
+  #bar .round { align-self: center; justify-self: center; } #keyboard { grid-area: b; } #right { grid-area: c; } #talk2 { grid-area: e; } #click { grid-area: f; } #zoom { grid-area: a; transform: translateY(100%); display: none; }
+  #wheel { grid-area: d; } #wheel i { inset: 8px 15px; }
+  #typebar { grid-area: pic; align-self: end; z-index: 3; }
+}
+
 /* talking */
 #chat { display: flex; flex-direction: column; padding: 0; overflow: hidden; max-width: 640px; }
 #log { flex: 1; min-height: 0; overflow-y: auto; padding: 14px 22px; display: flex; flex-direction: column; gap: 9px; }

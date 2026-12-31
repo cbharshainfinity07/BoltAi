@@ -26,8 +26,9 @@ async function until(what, ms = 8000) { const end = Date.now() + ms; for (;;) { 
 
 /** A phone that writes down everything that happens to it. */
 function phone({ room, device, key }) {
-  const p = { states: [], got: [], why: 0 };
-  p.link = new Link({ relay, room, device, key, on: { state: (s, w) => { p.states.push(s); if (s === "closed") p.why = w; }, message: (m) => p.got.push(m) } });
+  const p = { states: [], got: [], why: 0, pieces: [], drawn: 0, answer: true };
+  p.link = new Link({ relay, room, device, key, on: { state: (s, w) => { p.states.push(s); if (s === "closed") p.why = w; }, message: (m) => p.got.push(m),
+    picture: (u) => { p.pieces.push(u); if (u[1] === 1) { p.drawn++; if (p.answer) p.link.send({ t: "got", n: u[2] * 256 + u[3] }); } } } });
   p.is = (s) => until(() => p.states.at(-1) === s);
   p.next = async (t, ms) => { const i = await until(() => p.got.findIndex((m) => m.t === t) + 1, ms); return i ? p.got.splice(i - 1, 1)[0] : null; };
   p.link.connect();
@@ -102,6 +103,49 @@ check("a volume above the top is the top", (await now())?.volume === 1);
 await p.link.send({ t: "do", what: "shutdown", v: 1 }); await now();
 check("a button that doesn't exist does nothing", !(await tell("status")).Asked.some((a) => a.includes("shutdown")));
 
+console.log("\nThe PC's screen");
+const hands = () => tell("hands"), over = async (why) => { const m = await p.next("screen", 3000); return m?.on === false && m.why === why; };
+await p.link.send({ t: "watch" }); await p.link.send({ t: "watch", pin: "9999" }); await p.link.send({ t: "hand", e: [["c", 0], ["t", "x"]] });
+r = await p.next("pin?");
+check("being connected isn't enough: without the PIN no picture and no mouse", r?.watch === true && (await p.next("pin?"))?.left === 3 && p.pieces.length === 0 && (await hands()).Did.length === 0 && !(await hands()).Watching, r);
+await p.link.send({ t: "watch", pin: "2580" });
+check("with the PIN it starts, and the PC says who is looking", (await p.next("screen"))?.on === true && (await hands()).Watching === "Test phone");
+await until(() => p.drawn >= 1);
+const v = (u, at) => u[at] * 256 + u[at + 1], jpeg = (u) => u[0] === 1 && u[12] === 0xff && u[13] === 0xd8, area = p.pieces.reduce((n, u) => { let i = 14; while (u[i + 1] !== 0xc0 && u[i + 1] !== 0xc2) i += 2 + v(u, i + 2); return n + v(u, i + 5) * v(u, i + 7); }, 0);
+check("the first picture is the whole screen, in JPEG pieces", p.pieces.every(jpeg) && v(p.pieces[0], 4) === 1280 && v(p.pieces[0], 6) === 720 && area === 1280 * 720, area);
+await nap(500);
+check("nothing changes: nothing is sent", p.drawn === 1, p.drawn);
+p.pieces.length = 0; await tell("paint red"); await until(() => p.drawn >= 2);
+check("a small change: only that part is sent", p.pieces.length <= 2 && p.pieces.every((u) => u.length < 9000), p.pieces.map((u) => u.length));
+await p.link.send({ t: "hand", e: [["m", 0.25, 2], ["c", 0], ["c", 1], ["d", 0], ["m", 0.3, 0.4], ["u", 0], ["w", -1.5], ["t", "hej 👋"], ["k", "ctrl+c"]] });
+r = await until(async () => { const h = await hands(); return h.Did.length >= 11 && h.Did; });
+check("mouse, wheel and keys arrive, in order and inside the screen", r?.join() === "move 0.25 1.00,left down,left up,right down,right up,left down,move 0.30 0.40,left up,wheel -1.5,type hej 👋,key ctrl+c", r);
+check("the phone hears where the mouse is", await until(() => p.got.some((m) => m.t === "cur" && m.x === 0.3 && m.y === 0.4)));
+await p.link.send({ t: "view", sharp: true }); await until(() => v(p.pieces.at(-1), 4) === 1600);
+check("zoomed in, the picture gets sharper", v(p.pieces.at(-1), 4) === 1600);
+await until(async () => { const n = p.drawn; await nap(300); return n === p.drawn; });
+p.answer = false; const drawn = p.drawn;
+for (let i = 0; i < 8; i++) { await tell("paint " + (i % 2 ? "red" : "white")); await nap(150); }
+check("a phone that can't keep up gets no more than two pictures", p.drawn - drawn === 2, p.drawn - drawn);
+p.answer = true; await p.link.send({ t: "watch", pin: "2580" }); await p.next("screen"); p.got.length = 0;
+await tell("paint dark");
+check("a locked PC shows nothing", await p.next("dark")); await tell("paint white");
+await p.link.send({ t: "hand", e: [["d", 0]] }); await until(async () => (await hands()).Did.at(-1) === "left down");
+await tell("stop");
+check("Stop on the PC ends it, and a button that was held is let go", await over("stopped") && await until(async () => (await hands()).Did.at(-1) === "left up") && !(await hands()).Watching);
+let did = (await hands()).Did.length; p.pieces.length = 0;
+await p.link.send({ t: "hand", e: [["c", 0]] }); await tell("paint red"); await nap(500);
+check("after that nothing gets through until the PIN is typed again", (await hands()).Did.length === did && p.pieces.length === 0);
+await p.link.send({ t: "watch", pin: "2580" }); await p.next("screen"); await tell("screen off");
+check("switching it off in Settings ends it", await over("stopped")); await p.link.send({ t: "watch", pin: "2580" });
+check("and it can't be started then", await over("off")); await tell("screen on");
+await p.link.send({ t: "watch", pin: "2580" }); await p.next("screen"); p.link.close();
+check("the phone is gone: it's over at once", await until(async () => !(await hands()).Watching, 3000));
+p = phone(me); await p.is("open"); await p.link.send({ t: "in" }); await p.next("in"); await p.link.send({ t: "hand", e: [["c", 0]] }); await nap(200);
+check("a new connection doesn't get it back without the PIN", (await hands()).Did.length === did && p.pieces.length === 0);
+await tell("idle 700"); await p.link.send({ t: "watch", pin: "2580" }); await p.next("screen");
+check("untouched for a while it ends by itself", await over("idle")); await tell("idle 300000");
+
 console.log("\nComing back");
 p.link.close(); host.stdin.write("quit\n"); await nap(800); await startHost();
 p = phone(me);
@@ -109,8 +153,8 @@ await p.is("open"); await p.link.send({ t: "in" });
 check("it asks for the PIN", (await p.next("pin?"))?.left === 5);
 const before = (await tell("status")).Asked.length;
 await p.link.send({ t: "ask", id: 4, text: "open my mail" }); await p.link.send({ t: "talk", id: 5, b: "AAAA" }); await p.link.send({ t: "end", id: 5 });
-await p.link.send({ t: "do", what: "lock" }); await p.link.send({ t: "pc" });
-check("without the PIN nothing reaches Bolt, and nothing about the PC gets out", (await p.next("pin?"))?.left === 5 && await p.next("pin?") && await p.next("pin?") && await p.next("pin?") && await p.next("pin?") && !p.got.some((m) => m.t === "pc") && (await tell("status")).Asked.length === before);
+await p.link.send({ t: "do", what: "lock" }); await p.link.send({ t: "pc" }); await p.link.send({ t: "watch" });
+check("without the PIN nothing reaches Bolt, and nothing about the PC gets out", (await p.next("pin?"))?.left === 5 && await p.next("pin?") && await p.next("pin?") && await p.next("pin?") && await p.next("pin?") && await p.next("pin?") && !p.got.some((m) => m.t === "pc") && (await tell("status")).Asked.length === before);
 await p.link.send({ t: "pin", pin: "1111" });
 check("a wrong PIN is refused and counted", (await p.next("pin?"))?.left === 4);
 await p.link.send({ t: "pin", pin: "2580" });

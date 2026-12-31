@@ -206,6 +206,9 @@
                         <TextBlock x:Name="PhoneCodeHow" Opacity="0.7" TextWrapping="Wrap" Margin="0,8,0,0"/>
                     </StackPanel>
                 </StackPanel>
+                <CheckBox x:Name="PhoneSees" Click="Phone_Click" Margin="0,8,0,0">
+                    <TextBlock Text="Let my phone see this PC's screen and use its mouse and keyboard (asks for the PIN every time)" TextWrapping="Wrap"/>
+                </CheckBox>
                 <CheckBox x:Name="PhoneAwake" Click="Phone_Click" Margin="0,8,0,0">
                     <TextBlock Text="Keep this PC awake while it's plugged in (a sleeping PC can't hear your phone)" TextWrapping="Wrap"/>
                 </CheckBox>

@@ -57,7 +57,7 @@ public partial class App : Application
         _island.StartWatches();
         // phone control: nothing runs or connects unless it's switched on in Settings
         _phones = new Remote.PhoneLink(_island);
-        void PhoneSwitches(BoltSettings s) { _phones.KeepAwake = s.PhoneKeepAwake; _phones.Use(s.PhoneControl ? Remote.PhoneLink.Relay(s.PhoneRelay) : null); }
+        void PhoneSwitches(BoltSettings s) { _phones.KeepAwake = s.PhoneKeepAwake; if (!s.PhoneScreen) _phones.StopScreen(); _phones.Use(s.PhoneControl ? Remote.PhoneLink.Relay(s.PhoneRelay) : null); }
         PhoneSwitches(_settings.Current);
         _settings.Changed += PhoneSwitches;
         _island.SettingsRequested += OpenSettings;   // Phase 5: start only the utilities that are on

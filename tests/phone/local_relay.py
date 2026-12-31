@@ -24,7 +24,7 @@ async def ws(request):
         return web.Response(status=400)
     if side == "pc" and hashlib.sha256(request.headers.get("X-Bolt-Room", "").encode()).hexdigest()[:32] != room:
         return web.Response(status=403)
-    s = web.WebSocketResponse(max_msg_size=40000)
+    s = web.WebSocketResponse(max_msg_size=262144 if side == "pc" else 32768)
     await s.prepare(request)
     r = rooms.setdefault(room, {"pc": None, "phones": {}})
     cid = secrets.token_hex(6)
@@ -56,7 +56,7 @@ async def ws(request):
         if time.monotonic() - since > 10:
             since, n = time.monotonic(), 0
         n += 1
-        if n > 120:
+        if n > 900:
             await s.close(code=4008)
             break
         if is_on(r["pc"]):

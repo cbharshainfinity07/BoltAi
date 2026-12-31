@@ -2,7 +2,7 @@
 // It can't read them: they are encrypted on the phone and on the PC (phone/page/link.js, src/Bolt.Shell/Remote). It keeps nothing.
 import { DurableObject } from "cloudflare:workers";
 
-const ROOM = /^[0-9a-f]{32}$/, MAX_PHONES = 5, MAX_CHARS = 32768, MAX_IN_10S = 120;      // talking takes 4 a second, and after a gap in the mobile internet they come all at once
+const ROOM = /^[0-9a-f]{32}$/, MAX_PHONES = 5, MAX_CHARS = 32768, MAX_FROM_PC = 262144, MAX_IN_10S = 900;      // from the PC also pictures of its screen; a finger on the touchpad sends 30 a second
 
 export default {
   async fetch(request, env) {
@@ -54,7 +54,7 @@ export class Room extends DurableObject {
 
   webSocketMessage(ws, message) {
     const a = ws.deserializeAttachment();
-    if (typeof message !== "string" || message.length > MAX_CHARS) return ws.close(1009, "too big");
+    if (typeof message !== "string" || message.length > (a.side === "pc" ? MAX_FROM_PC : MAX_CHARS)) return ws.close(1009, "too big");
     if (a.side === "pc") {                                         // "<phone>|<message>"
       const [to] = this.ctx.getWebSockets(message.slice(0, 12));
       if (message[12] !== "|" || !to || !open(to)) return;

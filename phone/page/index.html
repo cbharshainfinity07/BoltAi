@@ -20,6 +20,7 @@
   <button id="back" class="lg round" aria-label="Back" hidden><svg viewBox="0 0 24 24"><path d="M14 6l-6 6 6 6"/></svg></button>
   <span id="dot" class="dot"></span><span id="state" aria-live="polite"></span>
   <button id="forget" class="quiet" hidden>Disconnect</button>
+  <button id="end" class="lg" hidden>End</button>
 </header>
 
 <main id="pair" hidden>
@@ -39,6 +40,7 @@
 
 <main id="lock" hidden>
   <h1 data-say="Enter your PIN"></h1>
+  <p id="pinwhy" hidden></p>
   <p id="pinerror" role="alert"></p>
   <div id="pindots" role="status" aria-label="0 digits"></div>
   <div id="keys"></div>
@@ -49,7 +51,10 @@
   <button id="talk" aria-label="Talk to Bolt"><canvas id="ball" aria-hidden="true"></canvas></button>
   <p id="tip" role="status"></p>
   <p id="music" hidden><b id="song"></b> <span id="artist"></span></p>
-  <button id="open" class="lg pill"><svg viewBox="0 0 24 24"><path d="M3 7h18v11H3zM7 11h.01M10.300 11h.01M13.700 11h.01M17 11h.01M8 14.500h8"/></svg><span>Type to Bolt</span></button>
+  <div class="two">
+    <button id="control-pc" class="lg pill" hidden><svg viewBox="0 0 24 24"><path d="M4 5h16v11H4zM9 20h6M12 16v4"/></svg><span>Control my PC</span></button>
+    <button id="open" class="lg pill"><svg viewBox="0 0 24 24"><path d="M3 7h18v11H3zM7 11h.01M10.300 11h.01M13.700 11h.01M17 11h.01M8 14.500h8"/></svg><span>Type to Bolt</span></button>
+  </div>
   <div class="four">
     <button id="lockpc" class="lg round" aria-label="Lock PC"><svg viewBox="0 0 24 24"><path d="M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 0 1 7 0v3"/></svg></button>
     <button id="mute" class="lg round" aria-label="Mute" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M4 10v4h4l5 4V6L8 10zM17 9.5l4 5M21 9.5l-4 5"/></svg></button>
@@ -58,6 +63,23 @@
   </div>
   <div id="volume" class="lg" role="slider" tabindex="0" aria-label="Volume of the PC" aria-valuemin="0" aria-valuemax="100">
     <svg viewBox="0 0 24 24"><path d="M4 10v4h4l5 4V6L8 10zM17 9.5a4 4 0 0 1 0 5"/></svg><div class="lines"></div><div class="lines full"></div><span id="drop" class="lg clear"></span>
+  </div>
+</main>
+
+<main id="control" hidden>
+  <div id="screenbox"><canvas id="pcview" role="img" aria-label="Your PC's screen"></canvas><p id="dark"></p></div>
+  <div id="pad" class="lg" tabindex="0" aria-label="Touchpad. Arrow keys move the mouse, Enter clicks."><div id="say" aria-live="polite"></div><p id="padtip">Move the mouse here. Tap to click.<br>Hold, then move, to drag. Two fingers scroll.</p></div>
+  <div id="wheel" class="lg" role="slider" tabindex="0" aria-label="Scroll" aria-valuenow="0"><i></i></div>
+  <form id="typebar" class="lg" hidden>
+    <input id="keysin" aria-label="Type on your PC" autocomplete="off" autocapitalize="off" enterkeyhint="enter">
+    <div id="keyrow"><button type="button" data-key="esc">Esc</button><button type="button" data-key="tab">Tab</button><button type="button" data-key="ctrl">Ctrl</button><button type="button" data-key="alt">Alt</button><button type="button" data-key="win">Win</button><button type="button" data-key="left" aria-label="Left">←</button><button type="button" data-key="up" aria-label="Up">↑</button><button type="button" data-key="down" aria-label="Down">↓</button><button type="button" data-key="right" aria-label="Right">→</button><button type="button" data-key="delete">Del</button></div>
+  </form>
+  <div id="bar" class="lg">
+    <button id="click" class="round" aria-label="Click"><svg viewBox="0 0 24 24"><path d="M6 3v14l4-4 3 7 2.500-1-3-7H18z"/></svg></button>
+    <button id="right" class="round" aria-label="Right click"><svg viewBox="0 0 24 24"><path d="M5 5h14v14H5zM8.500 9.500h7M8.500 12.500h7M8.500 15.500h4"/></svg></button>
+    <button id="talk2" class="round" aria-label="Talk to Bolt"><canvas id="ball2" aria-hidden="true"></canvas></button>
+    <button id="keyboard" class="round" aria-label="Keyboard"><svg viewBox="0 0 24 24"><path d="M3 7h18v11H3zM7 11h.01M10.300 11h.01M13.700 11h.01M17 11h.01M8 14.500h8"/></svg></button>
+    <button id="zoom" class="round" aria-label="Zoom"><svg viewBox="0 0 24 24"><path d="M10.500 4a6.500 6.500 0 1 0 .01 0M15.500 15.500L20 20M8 10.500h5M10.500 8v5"/></svg></button>
   </div>
 </main>
 

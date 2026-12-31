@@ -83,6 +83,18 @@ public partial class IslandWindow : IPhoneHost
         }
     }
 
+    // ---- the live screen
+
+    UI.PhoneBar? _phoneBar;
+
+    public bool ScreenAllowed => _settings.Current.PhoneScreen;
+    public IPcScreen ScreenForPhone() => new PcScreen();
+    public void ScreenInUse(string? phone, Action stop) => _ui.BeginInvoke(() =>
+    {
+        _phoneBar?.Close(); _phoneBar = null;
+        if (phone is not null) (_phoneBar = new UI.PhoneBar(phone, stop)).Show();
+    });
+
     // ---- talking to the phone: this PC writes down what was said there, and the answer is spoken there
 
     readonly Dictionary<int, PhoneSpeech> _speaking = [];      // by number at the voice agent: a phone that is talking (its own N), or being talked to (another)

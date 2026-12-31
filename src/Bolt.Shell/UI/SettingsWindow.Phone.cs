@@ -15,7 +15,7 @@ public partial class SettingsWindow
         _phones = link;
         _loading = true;
         var s = _store.Current;
-        PhoneOn.IsChecked = s.PhoneControl; PhoneRelayBox.Text = s.PhoneRelay; PhoneAwake.IsChecked = s.PhoneKeepAwake;
+        PhoneOn.IsChecked = s.PhoneControl; PhoneRelayBox.Text = s.PhoneRelay; PhoneAwake.IsChecked = s.PhoneKeepAwake; PhoneSees.IsChecked = s.PhoneScreen;
         _loading = false;
         void Again() => Dispatcher.BeginInvoke(() => ShowPhones());
         link.Changed += Again; Phones.Changed += Again;
@@ -46,7 +46,7 @@ public partial class SettingsWindow
 
     void Phone_Click(object sender, RoutedEventArgs e)
     {
-        _store.Update(s => { s.PhoneControl = PhoneOn.IsChecked == true; s.PhoneKeepAwake = PhoneAwake.IsChecked == true; });
+        _store.Update(s => { s.PhoneControl = PhoneOn.IsChecked == true; s.PhoneKeepAwake = PhoneAwake.IsChecked == true; s.PhoneScreen = PhoneSees.IsChecked == true; });
         ShowPhones();
     }
 

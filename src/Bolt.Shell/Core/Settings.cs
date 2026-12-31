@@ -43,6 +43,8 @@ public sealed class BoltSettings
     /// <summary>Phone control (docs/phone.md): off until switched on. The relay passes the locked messages along; empty = none set.</summary>
     public bool PhoneControl { get; set; }
     public string PhoneRelay { get; set; } = "";
+    /// <summary>A phone may also see the screen and use the mouse and keyboard; its PIN is asked every time.</summary>
+    public bool PhoneScreen { get; set; }
     /// <summary>While a phone is connected and the PC is plugged in, don't let it fall asleep by itself.</summary>
     public bool PhoneKeepAwake { get; set; } = true;
     public PreviewMode NotifyPreviews { get; set; } = PreviewMode.HideSensitive;

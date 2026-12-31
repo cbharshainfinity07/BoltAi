@@ -2,6 +2,7 @@ import { Link, b64, fromCode, lockKey, tidyCode, unb64 } from "./link.js";
 import * as voice from "./voice.js";
 import { ball, dots, wall } from "./dots.js";
 import { glass, watch } from "./glass.js";
+import { control } from "./control.js";
 
 const $ = (id) => document.getElementById(id);
 const relay = location.origin.replace(/^http/, "ws");
@@ -14,15 +15,21 @@ const kept = async (mode, act) => { const d = await db(); return new Promise((ok
 let page = "";
 function show(name) {
   page = name;
-  for (const m of ["pair", "lock", "home", "chat"]) $(m).hidden = m !== name;
-  $("forget").hidden = !saved || name === "chat"; $("back").hidden = name !== "chat";
+  for (const m of ["pair", "lock", "home", "control", "chat"]) $(m).hidden = m !== name;
+  if (name !== "control") hands.stop();
+  if (name !== "lock") forControl = false;
+  const over = name === "chat" || name === "control" || forControl;      // these lie on top of the home page
+  $("forget").hidden = !saved || over; $("back").hidden = !over; $("end").hidden = name !== "control";
+  document.body.classList.toggle("control", name === "control");
+  $("pinwhy").hidden = !forControl;
   if (name === "home") look(); else clearTimeout(lookTimer);
   if (name === "lock") { typed = ""; pinDots(); }
 }
 /** The talk page lies on top of the home page: the phone's own Back button closes it. */
 function openChat() { if (page === "chat") return; if (history.state !== "chat") history.pushState("chat", ""); show("chat"); }
-addEventListener("popstate", () => { if (page === "chat") { hush(); show("home"); } });
-$("back").onclick = () => { if (history.state === "chat") history.back(); else { hush(); show("home"); } };
+const goHome = () => { if (page === "control") link?.send({ t: "unwatch" }); hush(); show("home"); if (link?.keys) state("Connected", true); };
+addEventListener("popstate", () => { if (page === "chat" || page === "control" || forControl) goHome(); });
+$("back").onclick = $("end").onclick = () => { if (history.state) history.back(); else goHome(); };
 function state(text, on = false) { $("state").textContent = text; $("dot").classList.toggle("on", on); }
 
 // ---- pairing with the code on the PC's screen
@@ -67,17 +74,18 @@ function start() {
   clearTimeout(retryTimer);
   link?.close();
   dots($("title"), saved.pc || "Bolt");
-  link = new Link({ relay, room: saved.room, device: saved.device, key: saved.key, on: { state: linkState, message: got } });
+  link = new Link({ relay, room: saved.room, device: saved.device, key: saved.key, on: { state: linkState, message: got, picture: (u) => hands.piece(u) } });
   link.connect();
 }
 
 function linkState(s) {
+  if (page === "control" && (s === "pc-off" || s === "closed")) { note("The connection to the PC stopped."); leave(); }
   if (s === "connecting") state("Connecting…");
   else if (s === "pc-off") { state("The PC is off, asleep or offline"); lostTalk(); stopDoing(); away(); if (page !== "chat") show("home"); }
   else if (s === "open") { retry = 0; link.send({ t: "in" }); }
   else if (s === "closed") { state("Not connected"); lostTalk(); stopDoing(); away(); retryTimer = setTimeout(start, Math.min(30000, 1000 * 2 ** retry++)); }
 }
-document.addEventListener("visibilitychange", () => { if (document.hidden) { hush(); clearTimeout(lookTimer); } else if (saved && link?.ws?.readyState !== 1) { retry = 0; start(); } else look(); });
+document.addEventListener("visibilitychange", () => { if (document.hidden) { hush(); clearTimeout(lookTimer); if (page === "control") { link?.send({ t: "unwatch" }); note("It ended because you left the page."); leave(); } } else if (saved && link?.ws?.readyState !== 1) { retry = 0; start(); } else look(); });
 
 // ---- the PIN: 4 to 8 digits, so the last key says that it's complete
 let typed = "";
@@ -87,7 +95,7 @@ function pinDots() {
   $("keys").lastChild.disabled = typed.length < 4;
 }
 function key(k) {
-  if (k === "ok") { if (typed.length >= 4) { $("pinerror").textContent = ""; link?.send({ t: "pin", pin: typed }); typed = ""; } }
+  if (k === "ok") { if (typed.length >= 4) { $("pinerror").textContent = ""; link?.send({ t: forControl ? "watch" : "pin", pin: typed }); typed = ""; } }
   else if (k === "del") typed = typed.slice(0, -1);
   else if (typed.length < 8) typed += k;
   pinDots();
@@ -111,12 +119,13 @@ function look(soon = 0) {
 }
 let ready = false;      // connected and past the PIN; an older Bolt on the PC sends no "pc", but can still be talked to
 function away() { pc = null; ready = false; home(); }
-const move = ball($("ball"));
-function tip() { $("tip").textContent = talk ? $("talkstate").textContent : ready ? "Tap the ball to talk" : ""; $("talk").disabled = !ready; $("talk").setAttribute("aria-label", talk ? "Done talking" : "Talk to Bolt"); }
+const move = ball($("ball")), move2 = ball($("ball2"));
+function tip() { $("padtip").classList.toggle("talking", !!talk); $("tip").textContent = talk ? $("talkstate").textContent : noted ? noted : ready ? "Tap the ball to talk" : ""; $("talk").disabled = !ready; $("talk").setAttribute("aria-label", talk ? "Done talking" : "Talk to Bolt"); }
 /** The ball and the light around the screen move while Bolt listens. */
-function listening(on) { document.body.classList.toggle("listening", on); if (on) { move(() => (talk ? Math.sqrt(levels.at(-1)) : null)); watch(); } tip(); }
+function listening(on) { document.body.classList.toggle("listening", on); if (on) { (page === "control" ? move2 : move)(() => (talk ? Math.sqrt(levels.at(-1)) : null)); watch(); } tip(); }
 function home() {
   const on = !!pc;
+  $("control-pc").hidden = !on || typeof pc.screen !== "boolean";      // an older Bolt can't do it
   for (const id of ["lockpc", "mute"]) $(id).disabled = !on;
   dots($("battery"), !on ? "" : pc.battery === null ? "" : `${pc.battery}%`);
   $("battery").setAttribute("aria-label", "Battery"); $("charging").toggleAttribute("hidden", !pc?.charging || pc.battery === null);
@@ -154,14 +163,41 @@ function volume(v) {      // at most six a second, and always the last one
 $("open").onclick = () => { openChat(); if (matchMedia("(pointer: fine)").matches) $("ask").focus(); };
 $("talk").onclick = () => { if (talk) $("talkdone").onclick(); else if (voice.canTalk()) listen(open_); else { openChat(); $("ask").focus(); } };      // what was heard opens the talk page by itself
 
+$("talk2").onclick = () => $("talk").onclick();
+
+// ---- the PC's screen: the PIN is asked every time, and the PC checks it
+const hands = control((m) => link?.send(m));
+let forControl = false, noted = "", noteTimer = 0;
+/** A line under the ball, for a while. */
+function note(text) { noted = text; clearTimeout(noteTimer); noteTimer = setTimeout(() => { noted = ""; tip(); }, 9000); tip(); }
+function leave() { show("home"); if (history.state === "control") history.back(); }
+$("control-pc").onclick = () => {
+  if (!pc?.screen) { note("On your PC, open Bolt Settings › Phone and let your phone see the screen."); return; }
+  hush(); forControl = true; $("pinerror").textContent = ""; $("pinwhy").textContent = `to see and control ${saved.pc || "your PC"}`;
+  history.pushState("control", ""); show("lock");
+};
+const WHY = { off: "On your PC, open Bolt Settings › Phone and let your phone see the screen.", busy: "Another phone is controlling the PC right now.", stopped: "It was stopped on the PC.",
+  idle: "It ended because nothing was touched for five minutes.", error: "The PC couldn't show its screen. Try again." };
+function screen(m) {
+  if (m.on) { if (!forControl) { link.send({ t: "unwatch" }); return; } $("say").replaceChildren(); show("control"); hands.start(); state("Live", true); watch(); return; }
+  if (page === "control" || forControl) { note(WHY[m.why] ?? "It's over."); leave(); state("Connected", true); }
+}
+
 async function got(m) {
-  if (m.t === "pin?") {
-    pinWanted = true; ready = false; hush();
-    if (page !== "lock") show("lock"); state("Connected", true);
+  if (m.t === "screen") screen(m);
+  else if (m.t === "cur") hands.mouse(m);
+  else if (m.t === "dark") hands.dark();
+  else if (m.t === "pin?") {
+    if (!m.watch) forControl = false;
+    if (!m.watch) { pinWanted = true; ready = false; }
+    if (m.watch && !forControl) return;
+    hush();
+    if (page !== "lock" || !m.watch) show("lock"); state("Connected", true);
     $("pinerror").textContent = m.left < 5 ? `Wrong PIN. ${m.left} ${m.left === 1 ? "try" : "tries"} left.` : "";
     if (m.left < 5) { navigator.vibrate?.([40, 60, 40]); $("pindots").classList.remove("no"); void $("pindots").offsetWidth; $("pindots").classList.add("no"); }
   }
-  else if (m.t === "in") { pinWanted = false; ready = true; quietTo = 0; tip(); show(page === "chat" || (page === "lock" && history.state === "chat") ? "chat" : "home"); state("Connected", true); watch(); }
+  else if (m.t === "in") { pinWanted = false; ready = true; quietTo = 0; tip(); if (page === "control" || forControl) leave();
+    show(page === "chat" || (page === "lock" && history.state === "chat") ? "chat" : "home"); state("Connected", true); watch(); }
   else if (m.t === "pc") { const mine = Date.now() - volumeAt < 1500 && pc ? pc.volume : null; pc = m; if (mine !== null) pc.volume = mine; home(); }
   else if (m.t === "removed") { await forget("This phone was removed on the PC. Connect again to use it."); }
   else if (m.t === "doing") { if (m.id === asked) say("doing", m.text); }
@@ -179,10 +215,16 @@ function say(kind, text) {
   else return bubble(kind, text);
 }
 function stopDoing() { doing?.remove(); doing = null; }
+let sayTimer = 0;
 function bubble(kind, text) {
   const b = document.createElement("div");
   if (page === "home") openChat();      // an answer or a question that came while the phone was away
   b.className = `b ${kind}`; b.textContent = text;
+  if (page === "control") {      // over the touchpad, and only the newest
+    $("say").replaceChildren(b); clearTimeout(sayTimer);
+    if (!kind.includes("doing")) sayTimer = setTimeout(() => { if (!b.querySelector("button")) b.remove(); }, 9000);
+    return b;
+  }
   $("log").append(b); b.scrollIntoView({ block: "end" });
   while ($("log").children.length > 200) $("log").firstChild.remove();
   return b;

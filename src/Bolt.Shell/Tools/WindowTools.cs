@@ -257,6 +257,10 @@ public static class Keyboard
         u = new InputUnion { ki = new KEYBDINPUT { wScan = c, dwFlags = 4u | (up ? 2u : 0u) } },   // KEYEVENTF_UNICODE
     };
 
+    /// <summary>One mouse event, as Windows numbers them (MOUSEEVENTF).</summary>
+    public static void Mouse(uint what, int x = 0, int y = 0, int data = 0) =>
+        SendInput(1, [new INPUT { type = 0, u = new InputUnion { mi = new MOUSEINPUT { dx = x, dy = y, mouseData = (uint)data, dwFlags = what } } }], Marshal.SizeOf<INPUT>());
+
     /// <summary>A mouse input that moves nothing and clicks nothing: counts as user input for Windows' foreground lock.</summary>
     public static void EmptyMouseInput() => SendInput(1, [new INPUT { type = 0 }], Marshal.SizeOf<INPUT>());
 

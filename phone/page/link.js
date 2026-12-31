@@ -51,7 +51,8 @@ export class Link {
     if (m.c !== this.keys.got) throw new Error("out of order");
     const plain = await S.decrypt({ name: "AES-GCM", iv: nonce(m.c) }, this.keys.in, unb64(m.x));
     this.keys.got++;
-    this.on.message(JSON.parse(td.decode(plain)));
+    const u = new Uint8Array(plain);
+    if (u[0] === 1) this.on.picture?.(u); else this.on.message(JSON.parse(td.decode(u)));      // a piece of the PC's screen, or a message
   }
 
   async #hello(ws) {
