@@ -23,12 +23,12 @@ class Waker:
     # Chosen on 2026-12-27 for the two ears together: 0 false wakes in 9.7 h of meetings and 0 in 11.5 h of reading aloud. Of 2,000 calls of
     # real strangers 90% wake Bolt (the ear before, at 2.5, 0 and -13: 40%), of the 1,800 computer voices all, of the owner's 160 115 (95)
     YES, ASK, TOGETHER = 1.0, -1.0, -13.0
-    # In a calm room the check may find a little less: the nearest anything came there was -17.2, in a loud room -13.2. (With the ear before it
-    # was the other way round: it woke Bolt 7 times in 3 hours in a quiet room at -13, so the limit there was -10)
-    TOGETHER_CALM, CALM_ROOM = -14.0, 0.012
+    # In a calm or quiet room with people talking to each other, -14 and -13 let four wakes through in 50 minutes on the owner's laptop
+    # (2026-12-31: -11.6, -12.1, -12.8, -13.4; the owner's own calls that evening -7.4 and -9.6). -11 costs 4 of 100 strangers' calls
+    TOGETHER_CALM, CALM_ROOM = -11.0, 0.012
     # In a room where nobody talks the ear is "sure" of nothing at all now and then: 14 wakes in 2.5 hours at 1.0 to 2.7 on the owner's laptop
     # (2026-12-28), where the microphone alone gives 0.002. Below STILL_ROOM only a much surer ear skips the strict check, and that finds more
-    YES_STILL, TOGETHER_STILL, STILL_ROOM = 3.0, -13.0, 0.004
+    YES_STILL, TOGETHER_STILL, STILL_ROOM = 3.0, -11.0, 0.004
     PERSON = 0.3                           # there, the talk detector must hear somebody too: 199 of 200 real calls that woke Bolt had 0.46 or more
     SLOPE = 1.0                            # what the ear's word is worth next to the strict check's
     LOOK, SETTLE = 9, 2                    # frames to keep looking after a reaction; frames without a better score before deciding
