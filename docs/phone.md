@@ -4,7 +4,7 @@ Ask Bolt on your PC from your phone, from anywhere: talk or type, get the answer
 something is risky. There is no app to install: it is a web page you save to your phone's home screen.
 
 *State on 31 December 2026: works from end to end on one PC with a pretend phone and with the page in a browser (computer voices instead of a real
-microphone). Tried on a real Android phone over the internet; not yet on an iPhone. It is off unless you switch it on.*
+microphone). Tried on a real Android phone over the internet, and for the first time on an iPhone (connecting and the live screen, on the same Wi-Fi). It is off unless you switch it on.*
 
 ## How it fits together
 
