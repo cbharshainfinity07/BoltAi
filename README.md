@@ -223,11 +223,11 @@ These were typed into Bolt, so they test what it does, not how well it hears.
 
 **Hearing is tested on every code change.** [GitHub's free Windows PCs](https://github.com/cbharshainfinity07/BoltAi/actions/workflows/tests.yml) build Bolt, then computer voices say "Hey Bolt, …" to its real voice agent: clearly, in an Indian accent, fast, quietly, across a room, and over noise and music. Open a run to see the scores.
 
-**A harder hearing test** (2026-12-27; real people's "Hey Bolt" and people reading aloud measured again on 2026-12-28 for 0.2.2): the same recordings played to version 0.1.0 and to this one, on GitHub's PCs. "Big" is a laptop with 12 GB of memory or more, where Bolt uses a second speech model; "small" is one with less.
+**A harder hearing test** (2026-12-27; real people's "Hey Bolt" and people reading aloud measured again on 2026-12-28 for 0.2.2; real people's "Hey Bolt" once more on 2026-12-31 for 0.2.5, which is stricter in quiet rooms after talk in the room woke it by mistake: 87.5% and 84.9% before): the same recordings played to version 0.1.0 and to this one, on GitHub's PCs. "Big" is a laptop with 12 GB of memory or more, where Bolt uses a second speech model; "small" is one with less.
 
 | | 0.1.0, big | **Now, big** | 0.1.0, small | **Now, small** |
 |---|---|---|---|---|
-| **Real people's "Hey Bolt"** (2,016 calls by people it never learned from): woke | 39.9% | **87.5%** | | **84.9%** |
+| **Real people's "Hey Bolt"** (2,016 calls by people it never learned from): woke | 39.9% | **83.3%** | | **80.5%** |
 | **Computer voices** (1,800 requests, 150 voices): woke **and** got the words right | 87.7% | **95.7%** | 87.2% | **94.6%** |
 | … in the 9 easier conditions (soft, fast, far away, music…) | 98.4% | **99.4%** | 98.6% | **99.3%** |
 | … with loud noise or other people talking | 55.6% | **84.4%** | 53.1% | **80.7%** |
@@ -241,7 +241,7 @@ These were typed into Bolt, so they test what it does, not how well it hears.
 
 **Known limits**
 
-- "Hey Bolt" doesn't always wake: about one call in ten by strangers is missed, and more with other people talking. You can also press `Ctrl+Alt+Space` (if another app uses it, the tray menu shows the shortcut Bolt picked instead).
+- "Hey Bolt" doesn't always wake: about one call in five by strangers is missed, and more from across the room. You can also press `Ctrl+Alt+Space` (if another app uses it, the tray menu shows the shortcut Bolt picked instead).
 - Loud rooms are still hard. With a loud fan or somebody else talking just as near, expect to repeat yourself.
 - The voice agent uses about 0.7 to 1.2 GB of memory while it's running, and about 0.4 of a processor core while it waits for "Hey Bolt" (i5-13450HX). On laptops with less than 12 GB it unloads what it isn't using.
 - Groq's free tier covers roughly 40 AI requests a day. Quick commands have no limit.
