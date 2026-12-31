@@ -26,9 +26,9 @@ async function until(what, ms = 8000) { const end = Date.now() + ms; for (;;) { 
 
 /** A phone that writes down everything that happens to it. */
 function phone({ room, device, key }) {
-  const p = { states: [], got: [], why: 0, pieces: [], drawn: 0, answer: true };
+  const p = { states: [], got: [], why: 0, pieces: [], drawn: 0, answer: true, far: 0, slow: 0, free: 0, late: 0 };      // far: how long an answer takes; slow: how long the line needs for each picture
   p.link = new Link({ relay, room, device, key, on: { state: (s, w) => { p.states.push(s); if (s === "closed") p.why = w; }, message: (m) => p.got.push(m),
-    picture: (u) => { p.pieces.push(u); if (u[1] === 1) { p.drawn++; if (p.answer) p.link.send({ t: "got", n: u[2] * 256 + u[3] }); } } } });
+    picture: (u) => { p.pieces.push(u); if (u[1] === 1) { p.drawn++; const n = u[2] * 256 + u[3]; if (p.answer) { p.free = Math.max(p.free, Date.now()) + p.slow; p.late = p.free - Date.now(); setTimeout(() => p.link.send({ t: "got", n }), p.far + p.late); } } } } });
   p.is = (s) => until(() => p.states.at(-1) === s);
   p.next = async (t, ms) => { const i = await until(() => p.got.findIndex((m) => m.t === t) + 1, ms); return i ? p.got.splice(i - 1, 1)[0] : null; };
   p.link.connect();
@@ -126,8 +126,19 @@ check("zoomed in, the picture gets sharper", v(p.pieces.at(-1), 4) === 1600);
 await until(async () => { const n = p.drawn; await nap(300); return n === p.drawn; });
 p.answer = false; const drawn = p.drawn;
 for (let i = 0; i < 8; i++) { await tell("paint " + (i % 2 ? "red" : "white")); await nap(150); }
-check("a phone that can't keep up gets no more than two pictures", p.drawn - drawn === 2, p.drawn - drawn);
+check("a phone that stops answering gets a few pictures and no more", p.drawn - drawn >= 2 && p.drawn - drawn <= 6, p.drawn - drawn);
 p.answer = true; await p.link.send({ t: "watch", pin: "2580" }); await p.next("screen"); p.got.length = 0;
+p.far = 250; await p.link.send({ t: "hand", e: [["m", 0.5, 0.5]] });
+{
+  let on = true; const paint = (async () => { for (let i = 0; on; i++) { await tell("paint " + (i % 2 ? "red" : "white")); await nap(25); } })();
+  await nap(3000); const from = p.drawn; await nap(3000); const fps = (p.drawn - from) / 3;
+  p.slow = 200; await nap(3500); let late = 0; for (let i = 0; i < 25; i++) { late = Math.max(late, p.late); await nap(60); } p.slow = 0; on = false; await paint;
+  console.log(`       a phone 250 ms away: ${fps.toFixed(1)} pictures a second`);
+  check("a phone far away still gets a smooth picture", fps >= 11, fps);
+  console.log(`       a line that takes 5 pictures a second: at most ${late} ms behind`);
+  check("a slow line gets fewer pictures, not old ones", late <= 850, late);
+}
+p.far = 0; await nap(600); p.got.length = 0;
 await tell("paint dark");
 check("a locked PC shows nothing", await p.next("dark")); await tell("paint white");
 await p.link.send({ t: "hand", e: [["d", 0]] }); await until(async () => (await hands()).Did.at(-1) === "left down");

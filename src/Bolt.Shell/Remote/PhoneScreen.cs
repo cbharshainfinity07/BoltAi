@@ -26,7 +26,8 @@ public interface IPcScreen : IDisposable
 
 /// <summary>
 /// The live screen on a phone, and the phone's touchpad and keyboard. Only the parts that changed are sent, as JPEG, locked like every other
-/// message; never more than two pictures ahead of the phone, so a slow line means fewer pictures and not older ones.
+/// message. A far phone gets a few pictures ahead, or each would wait for the way there and back; when they start to queue up on a slow line, fewer:
+/// a slow line means fewer pictures and not older ones.
 /// </summary>
 public sealed class PhoneScreen : IDisposable
 {
@@ -46,7 +47,9 @@ public sealed class PhoneScreen : IDisposable
     volatile bool _stop, _sharp;
     ushort _sent, _got;
     long _hand = Environment.TickCount64, _heard = Environment.TickCount64;
-    double _took = 200;      // how long a picture needs to the phone and back, in ms
+    double _took = 200, _best = 200;      // how long a picture needs to the phone and back, in ms: lately, and when nothing is in the way
+    double _ahead = 2;                    // so many pictures may be on their way
+    const int MostAhead = 6;
 
     public PhoneScreen(IPcScreen pc, Action<object> send, Action<byte[]> picture, Action<string> over)
     {
@@ -61,7 +64,10 @@ public sealed class PhoneScreen : IDisposable
         {
             if (!_sentAt.Remove((ushort)n, out long at)) return;
             _got = (ushort)n; _heard = Environment.TickCount64;
-            _took = _took * 0.7 + (_heard - at) * 0.3;
+            double took = _heard - at;
+            _took = _took * 0.7 + took * 0.3;
+            _best = Math.Min(took, _best + 3);
+            _ahead = took < _best * 1.5 + 60 ? Math.Min(MostAhead, _ahead + 1 / _ahead) : Math.Max(2, _ahead * 0.8);
         }
         _wake.Set();
     }
@@ -128,7 +134,7 @@ public sealed class PhoneScreen : IDisposable
 
                 var at = _pc.Cursor();
                 if (Math.Abs(at.X - cursor.X) + Math.Abs(at.Y - cursor.Y) > 0.0004) { cursor = at; _send(new { t = "cur", x = Math.Round(at.X, 4), y = Math.Round(at.Y, 4) }); }
-                if (ahead >= 2) continue;
+                if (ahead >= (int)_ahead) continue;
 
                 long began = System.Diagnostics.Stopwatch.GetTimestamp();
                 var picture = _pc.Look(_sharp ? Sharp : Normal);
@@ -140,7 +146,8 @@ public sealed class PhoneScreen : IDisposable
                     continue;
                 }
                 dark = false;
-                int quality = _took > 1200 ? 35 : _took > 600 ? 50 : 70;
+                double queue = _took - _best;
+                int quality = queue > 900 ? 35 : queue > 350 ? 50 : 70;
                 var parts = Changed(before, picture);
                 if (parts.Count > 0) { changed = now; rough = quality < 70; }
                 else if (rough && now - changed > 1000) { parts = Changed(null, picture); quality = 75; rough = false; }      // it's quiet now: once more, properly

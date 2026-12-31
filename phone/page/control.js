@@ -5,7 +5,7 @@ const clamp = (v) => Math.min(1, Math.max(0, v));
 /** send(message) goes to the PC. */
 export function control(send) {
   const view = $("pcview"), c = view.getContext("2d"), box = $("screenbox"), pic = document.createElement("canvas"), p = pic.getContext("2d", { alpha: false });
-  let on = false, at = { x: 0.5, y: 0.5 }, zoom = 1, seen = false, moved = 0, work = Promise.resolve(), wanted = false, events = [], timer = 0, awake = null, held = [];
+  let on = false, at = { x: 0.5, y: 0.5 }, zoom = 1, seen = false, moved = 0, work = Promise.resolve(), wanted = false, events = [], timer = 0, sent = 0, awake = null, held = [];
 
   // ---- the picture
   function size() {
@@ -53,9 +53,9 @@ export function control(send) {
     if (e[0] === "m" && events.at(-1)?.[0] === "m") events.pop();
     if (e[0] === "w" && events.at(-1)?.[0] === "w") e[1] += events.pop()[1];
     events.push(e);
-    if (!timer) timer = setTimeout(flush, 33);
+    if (!timer) timer = setTimeout(flush, Math.max(0, sent + 33 - performance.now()));      // the first one goes at once
   }
-  function flush() { clearTimeout(timer); timer = 0; while (events.length) send({ t: "hand", e: events.splice(0, 50) }); }
+  function flush() { clearTimeout(timer); timer = 0; sent = performance.now(); while (events.length) send({ t: "hand", e: events.splice(0, 50) }); }
   function move(dx, dy, ms) {
     const fast = 1 + Math.min(2, Math.hypot(dx, dy) / Math.max(4, ms) * 0.9), k = fast / zoom;      // a quick finger goes further
     at = { x: clamp(at.x + dx * k / view.clientWidth), y: clamp(at.y + dy * k / view.clientHeight) };
