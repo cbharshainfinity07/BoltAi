@@ -14,11 +14,9 @@ sys.path[:0] = [str(Path(__file__).resolve().parent)]
 import hard_test as H
 import pick_test as P                                                          # its sentences, and other people in the background
 
-TRY = {"before": dict(GO_ON=False, NOISY_LEAD=4, KEEP_AFTER=3),
-       "go on": dict(GO_ON=True, NOISY_LEAD=4, KEEP_AFTER=3),
-       "wider": dict(GO_ON=False, NOISY_LEAD=8, KEEP_AFTER=8),
-       "both": dict(GO_ON=True, NOISY_LEAD=8, KEEP_AFTER=8),
-       "both, a bit": dict(GO_ON=True, NOISY_LEAD=6, KEEP_AFTER=5)}
+TRY = {"before": dict(GO_ON=False, NOISY_LEAD=4, KEEP_AFTER=3, CLOSER=None),
+       "wider": dict(GO_ON=True, NOISY_LEAD=8, KEEP_AFTER=8, CLOSER=None),
+       "now": dict(GO_ON=True, NOISY_LEAD=8, KEEP_AFTER=8, CLOSER=(4, 3))}
 
 
 def main(cond, out, part, of, count=150):

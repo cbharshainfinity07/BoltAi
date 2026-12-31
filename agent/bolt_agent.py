@@ -44,10 +44,11 @@ QUIET_S = 0.7                     # this much silence means the user has finishe
 NOISY_DB = 28.0                   # "Hey Bolt" less than this much louder than the room: follow the user's voice (follow.py)
 NOISY_QUIET_S = 0.65              # the same in a noisy room, where only the user's own voice counts
 SAME_VOICE = 0.25                 # how sure the follower must be that it's still the user (0.3 cut off 11% of sentences early, this 7%)
-NOISY_LEAD = 4                    # frames kept before the user's first word there
+NOISY_LEAD = 8                    # frames kept before the user's first word there
 GO_ON = True                      # nothing understood there: somebody else's words, so go on listening for the user's
 NOISY_LONGEST_S = 16.0            # but not longer than this in all
-KEEP_AFTER = 3                    # frames kept after the user's last word
+KEEP_AFTER = 8                    # frames kept after the user's last word
+CLOSER = 4, 3                     # the same two for a second try, when nothing was understood: less of the others (None: no second try)
 END_OF_BOLT = 12                  # frames of talk after waking that may be just the rest of "Bolt" (1 s, for slow voices and echo)
 # what the speech models write for a scrap of sound; nobody says "Hey Bolt" and then only this
 SCRAP = re.compile(r"(yeah|yes|okay|ok|thank you|thanks|hm+|m|oh|no|you|bye|so|and|uh|um|right|well|hello|hey|hi|i|a|the)?[ .!?,]*", re.I)
@@ -365,7 +366,7 @@ class Agent:
         follow, end, same = None, 0, True                          # end: how much of `audio` the user had said when last heard
         if self.follower and has_wake and self.follower.start(np.concatenate(audio)) < NOISY_DB:
             follow, audio = self.follower, audio[-11:]      # a noisy room: keep "Hey Bolt" itself, not what others said before it
-        nothing = 0
+        nothing, lead = 0, 0                           # lead: frames kept before the user's first word
         while not self.cancel.is_set():
             try:
                 f = self.heard_q.get(timeout=0.5)
@@ -406,12 +407,13 @@ class Agent:
                     # goes on filling heard_q meanwhile, so nothing is lost (until 2026-12-27 it ended here with "Hey Bolt,")
                     try:
                         with self.words:
-                            ready = self.transcribe(np.concatenate(audio if follow is None else audio[: end + KEEP_AFTER]))
+                            ready = self.transcribe(np.concatenate(audio)) if follow is None else self._in_a_crowd(audio, end, lead)
                     except Exception:  # noqa: BLE001 - below it is tried again, and there it is reported
                         break
                     if ONLY_WAKE.fullmatch(ready) or go_on and SCRAP.fullmatch(ready.strip()):
                         log("only the wake word so far" if has_wake else "nothing for me so far")
-                        ready, speech, talked, audio, has_wake = None, False, 0, audio[-(4 if follow is None else NOISY_LEAD):], False
+                        lead = 4 if follow is None else NOISY_LEAD
+                        ready, speech, talked, audio, has_wake = None, False, 0, audio[-lead:], False
                         continue
                 break
             if not speech and waited >= 6.0:
@@ -431,11 +433,11 @@ class Agent:
         send(t="state", s="understanding")
         t0 = time.perf_counter()
         if follow and speech:
-            audio = audio[: end + KEEP_AFTER]                   # others may still be talking
+            whole, audio = audio, audio[: end + KEEP_AFTER]     # others may still be talking
         pcm = np.concatenate(audio)
         self.words.acquire()
         try:
-            text = raw = early or (self.transcribe(pcm) if ready is None else ready)
+            text = raw = early or (ready if ready is not None else self._in_a_crowd(whole, end, lead) if follow else self.transcribe(pcm))
             if has_wake and not early:
                 text = without_wake(text)
             if follow and SCRAP.fullmatch(text.strip()):
@@ -463,6 +465,19 @@ class Agent:
             maybe = self.versions if text == guess and text.strip() else []      # a command Bolt knows needs no second opinion
             send(t="heard", text=text, ms=ms, **({"maybe": maybe} if maybe else {}))
         self._rest()
+
+    def _in_a_crowd(self, audio, end: int, lead: int) -> str:
+        """What the user said while others were talking, "" if that can't be told. end: how much of `audio` it is, lead: the frames before it.
+        First with a little more sound around it, then with less. Each finds requests that the other one doesn't (tests/voice/noisy_test.py)."""
+        for start, after in ((0, KEEP_AFTER), *([(max(0, lead - CLOSER[0]), CLOSER[1])] if CLOSER else [])):
+            pcm = np.concatenate(audio[start: end + after])
+            text = self.transcribe(pcm)
+            if text.strip() and ONLY_WAKE.fullmatch(text):
+                return text
+            if not SCRAP.fullmatch(text.strip()) and not (self.unsure and self.known_command(pcm, text) == text):
+                return text
+        self.unsure = False
+        return ""
 
     hints: list[str] = []
     place = ""                           # the user's saved city

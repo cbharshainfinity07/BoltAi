@@ -55,7 +55,7 @@ def main(cond, out, count, first=0):
     out.mkdir(parents=True, exist_ok=True)
     assert not set(ASK) & set(H.SAY)
     hear, voices, rows, given = H.listener(), H.Voices(), [], []
-    B.GO_ON = False                                                         # nothing is written down here, so it would never be done
+    B.GO_ON, B.CLOSER = False, None                                                         # nothing is written down here, so it would never be done
     ag = hear.agent
     hear.follow(H.Listener(os.cpu_count() or 4).waker.ear)
     ag.transcribe = lambda pcm: (given.append(pcm), "")[1]
