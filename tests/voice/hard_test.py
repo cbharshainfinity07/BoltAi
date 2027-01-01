@@ -280,7 +280,7 @@ def _people(args):
     """One process: some of the calls of real people, in every room. Only waking is measured."""
     import soundfile
     calls, todo = args
-    oww, lis, rows = wake_model(models()), Listener(1), []
+    oww, lis, rows, doubtful = wake_model(models()), Listener(1), [], []
     voices = functools.cache(Voices)
     for i, cond in todo:
         f = Path("clips") / f"real-{cond}-{i:03d}.flac"
@@ -301,8 +301,11 @@ def _people(args):
             tops.append(float(max(oww.predict(x).values())))
             if e := lis.feed(tops[-1], lambda n: fr[max(0, k + 1 - n): k + 1]):
                 events.append(e | {"at": k})
+                if e["ear"] < 2 and k >= 24:                                  # kept, to try another judge on them without a new exam
+                    events[-1]["behind"] = [lis.waker.early, lis.waker.behind]
+                    doubtful.append((i, cond, k, np.concatenate(fr[k - 24: k + 1])))
         rows.append({"i": i, "who": calls[i][0], "cond": cond, "top": round(max(tops), 4), "events": events, "woke": any(e["ok"] for e in events)})
-    return rows
+    return rows, doubtful
 
 
 def test_people(folder, out, part=0, of=1):
@@ -319,7 +322,11 @@ def test_people(folder, out, part=0, of=1):
         at += n
     todo, n, t0 = [(i, c) for i in range(part, len(calls), of) for c in PEOPLE_ROOMS], os.cpu_count() or 4, time.time()
     with ProcessPoolExecutor(n) as ex:
-        rows = [r for rs in ex.map(_people, [(calls, todo[k::n]) for k in range(n)]) for r in rs]
+        done = list(ex.map(_people, [(calls, todo[k::n]) for k in range(n)]))
+    rows, doubtful = [r for d in done for r in d[0]], [s for d in done for s in d[1]]
+    if doubtful:
+        soundfile.write(out / f"doubtful-{part}.flac", np.concatenate([s[3] for s in doubtful]), SR)
+        (out / f"doubtful-{part}.json").write_text(json.dumps([s[:3] for s in doubtful]), encoding="utf-8")
     (out / f"people-{part}.json").write_text(json.dumps(rows), encoding="utf-8")
     print(f"{len(rows)} calls in {time.time() - t0:.0f}s")
     for who in dict.fromkeys(r["who"] for r in rows):
