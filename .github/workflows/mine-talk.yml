@@ -48,6 +48,9 @@ jobs:
           esac
           curl -fL --retry 4 -o talk.parquet "$url"
       - run: |
+          case "$HEAD" in *judge*)                       # it listens through Bolt's own speech model
+            gh release download speech-2 -R "$GITHUB_REPOSITORY" -p bolt-speech-2.zip && unzip -q bolt-speech-2.zip -d agent/models && echo bolt-speech-2 > agent/models/whisper-small.en/bolt-speech.txt;;
+          esac
           case "$HEAD" in
             release:*) bash tests/voice/try_ear.sh "$HEAD" ear; HEAD=ear;;
           esac

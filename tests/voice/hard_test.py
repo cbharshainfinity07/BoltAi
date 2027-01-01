@@ -70,6 +70,11 @@ class Listener:
             Waker.YES, Waker.ASK, Waker.TOGETHER, Waker.NOTICE, Waker.SLOPE = [*map(float, m.split()), Waker.SLOPE][:5]
             Waker.TOGETHER_CALM = Waker.TOGETHER - 1
         self.waker = Waker(ear.load(self.checker.w, AGENT / "models"), every=int(os.environ.get("EVERY", "1")))
+        self.judge = None
+        if (AGENT / "models/hey_bolt_judge.onnx").exists():
+            import hearing
+            from wake_check import load_judge
+            self.judge = load_judge(hearing.load(AGENT / "models/whisper-small.en", threads), AGENT / "models")
 
     def feed(self, top, get):
         """top: the wake word models' best score; get(n): the last n frames. Returns None or {kind, ear, check, ok}."""
@@ -85,7 +90,8 @@ class Listener:
             self.waker.turned_down()
         person = person_heard(get_vad_model(), sound(25))
         nobody = person < self.waker.PERSON
-        return {"person": round(person, 3), "kind": kind, "ear": round(ear, 2), "check": round(check, 2), "room": round(room, 4), "ok": self.waker.passes(ear, check, room) and not nobody}
+        judge = {"judge": round(float(self.judge.scores(self.waker.spans(sound(25))).max()), 2)} if self.judge else {}
+        return judge | {"person": round(person, 3), "kind": kind, "ear": round(ear, 2), "check": round(check, 2), "room": round(room, 4), "ok": self.waker.passes(ear, check, room) and not nobody}
 
 
 def wake_model(m: dict):

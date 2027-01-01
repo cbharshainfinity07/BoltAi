@@ -82,8 +82,12 @@ class Waker:
         """The sounds the strict check should judge, x being the last 2 seconds: up to when the ear first said "maybe", and up to when it
         was surest. In "Hey Bolt how many days ..." it gets surer while the talk goes on, and a slow PC decides later still: "how many
         days" was judged then, not "Hey Bolt" (2026-12-23)."""
+        return [just_the_phrase(y) for y in self.spans(x)]
+
+    def spans(self, x: np.ndarray) -> list[np.ndarray]:
+        """The same moments with everything around the words, for the judge."""
         late = [max(0, n) * 1280 for n in dict.fromkeys((self.early, self.behind))]
-        return [just_the_phrase(x[: len(x) - n]) for n in late if n < len(x) - 8000] or [just_the_phrase(x)]
+        return [x[: len(x) - n] for n in late if n < len(x) - 8000] or [x]
 
     @classmethod
     def passes(cls, ear: float, check: float, room: float = 1.0) -> bool:
@@ -129,6 +133,14 @@ def just_the_phrase(x: np.ndarray) -> np.ndarray:
         if end - i >= 60:
             break
     return x[max(0, start * step - 4800):]
+
+
+def load_judge(whisper, models):
+    """The judge, or None where its file isn't there: a small network on what Bolt's own speech model (small.en, taught with real people in
+    noisy rooms) hears in the same 2 seconds. That model is in memory anyway, and two seconds take it 70 ms (i5-13450HX)."""
+    from ear import Ear
+    f = models / "hey_bolt_judge.onnx"
+    return Ear(whisper, f) if f.exists() else None
 
 
 class WakeCheck:

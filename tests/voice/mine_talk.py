@@ -42,7 +42,7 @@ def look(args):
             near = Waker.LOOK if top >= Waker.NOTICE else max(0, near - 1)
             looks += near > 0
             if e := lis.feed(top, lambda n: list(ring)[-n:]):
-                out.append((e["ear"], e["check"], round(top, 4), "hard", np.concatenate(ring)))
+                out.append((e["ear"], e["check"], round(top, 4), "hard", np.concatenate(ring), e.get("judge", 0), e["room"], e["person"]))
             elif g.random() < 0.0012 and len(ring) == 25:
                 out.append((-99.0, -99.0, round(top, 4), "random", np.concatenate(ring)))
     return k * 0.08 / 3600, looks / max(k, 1), out
@@ -70,5 +70,5 @@ if __name__ == "__main__":
     keep = [c for c in hard if len(c[4]) == 32000][:HARD] + [c for c in clips if c[3] == "random"][:RANDOM]
     soundfile.write(out / f"talk-{part}.flac", np.concatenate([c[4] for c in keep]), 16000)
     looks = float(np.mean([r[1] for r in res]))
-    (out / f"talk-{part}.json").write_text(json.dumps({"hours": hours, "looking": looks, "events": [[*c[:3]] for c in hard], "clips": [[c[0], c[3]] for c in keep]}))
+    (out / f"talk-{part}.json").write_text(json.dumps({"hours": hours, "looking": looks, "events": [[*c[:3], *c[5:]] for c in hard], "clips": [[c[0], c[3]] for c in keep]}))
     print(f"{hours:.2f} hours in {time.time() - t0:.0f} s; looking {looks:.1%} of the time; {len(hard)} moments; ear above 1, 2, 3, 4: {[sum(c[0] > m for c in hard) for m in (1, 2, 3, 4)]}")
