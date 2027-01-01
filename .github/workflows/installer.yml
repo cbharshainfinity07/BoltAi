@@ -32,6 +32,11 @@ jobs:
         shell: pwsh
         run: |
           if (-not (Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe")) { choco install innosetup -y --no-progress }
+      - name: Get the speech model
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release download speech-2 -p bolt-speech-2.zip -D agent/models --skip-existing   # by its token: works in a private repo too
       - shell: pwsh
         run: ./installer/build.ps1
       - uses: actions/upload-artifact@v7

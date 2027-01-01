@@ -34,6 +34,7 @@ jobs:
       - shell: bash
         env:
           JOB: ${{ matrix.job }}
+          GH_TOKEN: ${{ github.token }}
           COUNT: ${{ inputs.count }}
         run: |
           read -r kind a b c d <<< "$JOB"
@@ -47,6 +48,7 @@ jobs:
                 kokoro)
                   # openwakeword wants a package that has no Linux version for this Python; the voice doesn't need it
                   tr -d '\r' < agent/requirements.txt | grep -v openwakeword > /tmp/need.txt && pip install -r /tmp/need.txt
+                  gh release download speech-2 -p bolt-speech-2.zip -D agent/models --skip-existing   # by its token: works in a private repo too
                   python agent/setup_models.py
                   python -c "from huggingface_hub import snapshot_download as d; import shutil,glob; p=d('onnx-community/Kokoro-82M-v1.0-ONNX', allow_patterns='voices/*.bin'); [shutil.copy(f,'training/kokoro') for f in glob.glob(p+'/voices/*.bin')]";;
               esac

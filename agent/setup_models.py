@@ -33,10 +33,13 @@ def whisper():
     if (d / "bolt-speech.txt").exists() and (d / "bolt-speech.txt").read_text().strip() == SPEECH:
         return
     z = M / f"{SPEECH}.zip"
-    urllib.request.urlretrieve(f"https://github.com/cbharshainfinity07/BoltAi/releases/download/speech-2/{SPEECH}.zip", z)
+    if not z.exists():                    # somebody may have put it there already (the GitHub tests do, by their token)
+        urllib.request.urlretrieve(f"https://github.com/cbharshainfinity07/BoltAi/releases/download/speech-2/{SPEECH}.zip", z)
     with open(z, "rb") as f:
-        if hashlib.file_digest(f, "sha256").hexdigest() != SPEECH_SHA:
-            sys.exit("The speech model that arrived isn't the right one. Try again.")
+        right = hashlib.file_digest(f, "sha256").hexdigest() == SPEECH_SHA
+    if not right:
+        z.unlink()
+        sys.exit("The speech model that arrived isn't the right one. Try again.")
     shutil.rmtree(new, ignore_errors=True)
     with zipfile.ZipFile(z) as f:
         f.extractall(new)

@@ -50,8 +50,11 @@ jobs:
           python-version: "3.12"
       - if: steps.cache.outputs.cache-hit != 'true'
         shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           pip install huggingface_hub==2.6.0
+          gh release download speech-2 -p bolt-speech-2.zip -D agent/models --skip-existing   # by its token: works in a private repo too
           python agent/setup_models.py --parakeet
           mkdir -p training/piper
           for f in onnx onnx.json; do curl -fL --retry 4 -o "training/piper/en_US-libritts_r-medium.$f" "https://huggingface.co/rhasspy/piper-voices/resolve/main/en/en_US/libritts_r/medium/en_US-libritts_r-medium.$f"; done
