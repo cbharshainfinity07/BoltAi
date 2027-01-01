@@ -14,6 +14,7 @@ agent/models/*
 !agent/models/hey_bolt_ear.onnx
 !agent/models/hey_bolt_ear2.onnx
 !agent/models/hey_bolt_follow.onnx
+!agent/models/hey_bolt_judge.onnx
 !agent/models/hush.onnx
 !agent/models/hush-LICENSE.txt
 

@@ -68,7 +68,7 @@ class Listener:
         self.checker = WakeCheck.load(AGENT / "models", threads)
         if m := os.environ.get("MARKS"):                                     # other limits, to choose them for a new ear: "YES ASK TOGETHER NOTICE [SLOPE]"
             Waker.YES, Waker.ASK, Waker.TOGETHER, Waker.NOTICE, Waker.SLOPE = [*map(float, m.split()), Waker.SLOPE][:5]
-            Waker.TOGETHER_CALM = Waker.TOGETHER - 1
+            Waker.TOGETHER_CALM, Waker.ASK_JUDGED = Waker.TOGETHER - 1, Waker.ASK
         self.waker = Waker(ear.load(self.checker.w, AGENT / "models"), every=int(os.environ.get("EVERY", "1")))
         self.judge = None
         if (AGENT / "models/hey_bolt_judge.onnx").exists():
@@ -76,7 +76,7 @@ class Listener:
             from wake_check import load_judge
             self.judge = load_judge(hearing.load(AGENT / "models/whisper-small.en", threads), AGENT / "models")
             self.waker.judged = True
-            if j := os.environ.get("JUDGED"):                                # other limits with the judge: "EAR CHECK JUDGE LEAST CERTAIN"
+            if j := os.environ.get("JUDGED"):                                # other limits with the judge: "EAR CHECK JUDGE LOUD LEAST CERTAIN"
                 *Waker.JUDGED, Waker.CERTAIN = map(float, j.split())
 
     def feed(self, top, get):
@@ -94,7 +94,7 @@ class Listener:
         person = person_heard(get_vad_model(), sound(25))
         nobody = person < self.waker.PERSON
         judge = float(self.judge.scores(self.waker.spans(sound(25))).max()) if self.judge else None
-        return ({} if judge is None else {"judge": round(judge, 2), "quick": self.waker.quick(ear, judge)}) | {"person": round(person, 3), "kind": kind, "ear": round(ear, 2), "check": round(check, 2), "room": round(room, 4), "ok": self.waker.passes(ear, check, room, judge) and not nobody}
+        return ({} if judge is None else {"judge": round(judge, 2), "quick": self.waker.quick(ear, judge, room)}) | {"person": round(person, 3), "kind": kind, "ear": round(ear, 2), "check": round(check, 2), "room": round(room, 4), "ok": self.waker.passes(ear, check, room, judge) and not nobody}
 
 
 def wake_model(m: dict):

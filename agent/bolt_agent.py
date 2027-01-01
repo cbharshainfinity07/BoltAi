@@ -334,7 +334,7 @@ class Agent:
             t0 = time.perf_counter()
             score = -99.0
             judge = float(self.judge.scores(whole).max()) if self.judge and whole else None
-            if quick := self.waker.quick(ear, judge):
+            if quick := self.waker.quick(ear, judge, room):
                 sounds = []                                                    # no need to ask the strict check
             for sound in sounds:
                 score = max(score, self.checker.score(sound))

@@ -25,7 +25,7 @@ on:
         description: Other limits for waking, as "YES ASK TOGETHER NOTICE" (wake_check.py)
         default: ""
       judged:
-        description: Other limits with the judge, as "EAR CHECK JUDGE LEAST CERTAIN" (wake_check.py)
+        description: Other limits with the judge, as "EAR CHECK JUDGE LOUD LEAST CERTAIN" (wake_check.py)
         default: ""
 
 permissions:

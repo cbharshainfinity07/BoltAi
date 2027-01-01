@@ -35,7 +35,10 @@ class Waker:
     SLOPE = 1.0                            # what the ear's word is worth next to the strict check's
     # With the judge (load_judge) every wake is decided on all three words together, also one the ear alone is sure of, up to CERTAIN: in 43.6 h
     # of television talk and debates (VoxConverse, 2027-01-01) the ear alone was "sure" 1.0 to 4.5 of nothing at all, mostly with music behind it
-    JUDGED, CERTAIN = (1.0, 0.5, 2.0, 0.0), 6.0                            # ear, strict check, judge; what they must add up to
+    # Most false wakes are in loud rooms, so those ask for more: `loudness` is 0 in a calm room (up to CALM_ROOM) and 1 from four times that on
+    # Chosen on 2027-01-02 from the scores of 6,000 calls and 62 h of talk: 94.5% of the calls (89.4% without the judge) and 8 false wakes (20);
+    # 1,000 calls that had no part in it: 94.7% (88.8%). The ear asks a little earlier then; at -3 it would ask four times as often for 0.1%
+    JUDGED, CERTAIN, ASK_JUDGED = (1.5, 0.4, 2.0, 4.0, -6.7), 6.0, -1.5    # ear, strict check, judge, a loud room's price; what they must add up to
     NOTHING = -22.0                                                        # the strict check finds nothing like it; less counts as this
     judged = False                                                         # there is a judge
     LOOK, SETTLE = 9, 2                    # frames to keep looking after a reaction; frames without a better score before deciding
@@ -72,7 +75,7 @@ class Waker:
         if s >= self.YES:
             self.rest, self.best, self.behind = 12, -99.0, 0
             return "sure", s
-        if s > self.best and s >= self.ASK:
+        if s > self.best and s >= (self.ASK_JUDGED if self.judged else self.ASK):
             if self.best == -99:
                 self.early = 0
             self.best, self.since, self.behind = s, 0, 0
@@ -96,14 +99,17 @@ class Waker:
 
     def passes(self, ear: float, check: float, room: float = 1.0, judge: float | None = None) -> bool:
         if judge is not None:
-            a, c, j, least = self.JUDGED
-            return ear >= self.CERTAIN or a * ear + c * max(check, self.NOTHING) + j * judge >= least
+            a, c, j, price, least = self.JUDGED
+            return ear >= self.CERTAIN or a * ear + c * max(check, self.NOTHING) + j * judge - price * self.loudness(room) >= least
         return self.surely(ear, room) or check + self.SLOPE * ear >= (
             self.TOGETHER_STILL if room < self.STILL_ROOM else self.TOGETHER_CALM if room < self.CALM_ROOM else self.TOGETHER)
 
-    def quick(self, ear: float, judge: float | None) -> bool:
+    def loudness(self, room: float) -> float:
+        return float(np.clip(np.log(max(room, 1e-5) / self.CALM_ROOM) / np.log(4), 0, 1))
+
+    def quick(self, ear: float, judge: float | None, room: float = 1.0) -> bool:
         """Ear and judge are so sure that the strict check, three times slower than the judge, couldn't change it any more."""
-        return judge is not None and self.passes(ear, self.NOTHING, judge=judge)
+        return judge is not None and self.passes(ear, self.NOTHING, room, judge)
 
     def surely(self, ear: float, room: float) -> bool:
         """Sure enough to wake without the strict check."""
