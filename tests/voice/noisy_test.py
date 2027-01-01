@@ -36,7 +36,7 @@ def main(cond, out, part, of, count=150):
             if e and e["ok"]:
                 hit, won = k, e
                 break
-        doubt = bool(won) and won["kind"] == "maybe" and won["ear"] + won["check"] < B.DOUBT
+        doubt = bool(won) and won["kind"] == "maybe" and not won.get("quick") and won["ear"] + won["check"] < B.DOUBT
         row = {"say": text, "woke": hit is not None, "heard": {}, "score": {}}
         for name, how in TRY.items():
             for k, v in how.items():

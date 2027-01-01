@@ -33,6 +33,11 @@ class Waker:
     # woke Bolt at ear 1.1, person 0.09. Costs none of 8,000 tries with strangers' calls: the lowest that woke it in a calm room had 0.68
     PERSON = 0.3
     SLOPE = 1.0                            # what the ear's word is worth next to the strict check's
+    # With the judge (load_judge) every wake is decided on all three words together, also one the ear alone is sure of, up to CERTAIN: in 43.6 h
+    # of television talk and debates (VoxConverse, 2027-01-01) the ear alone was "sure" 1.0 to 4.5 of nothing at all, mostly with music behind it
+    JUDGED, CERTAIN = (1.0, 0.5, 2.0, 0.0), 6.0                            # ear, strict check, judge; what they must add up to
+    NOTHING = -22.0                                                        # the strict check finds nothing like it; less counts as this
+    judged = False                                                         # there is a judge
     LOOK, SETTLE = 9, 2                    # frames to keep looking after a reaction; frames without a better score before deciding
 
     def __init__(self, ear, every: int | None = None):
@@ -89,15 +94,22 @@ class Waker:
         late = [max(0, n) * 1280 for n in dict.fromkeys((self.early, self.behind))]
         return [x[: len(x) - n] for n in late if n < len(x) - 8000] or [x]
 
-    @classmethod
-    def passes(cls, ear: float, check: float, room: float = 1.0) -> bool:
-        return cls.surely(ear, room) or check + cls.SLOPE * ear >= (
-            cls.TOGETHER_STILL if room < cls.STILL_ROOM else cls.TOGETHER_CALM if room < cls.CALM_ROOM else cls.TOGETHER)
+    def passes(self, ear: float, check: float, room: float = 1.0, judge: float | None = None) -> bool:
+        if judge is not None:
+            a, c, j, least = self.JUDGED
+            return ear >= self.CERTAIN or a * ear + c * max(check, self.NOTHING) + j * judge >= least
+        return self.surely(ear, room) or check + self.SLOPE * ear >= (
+            self.TOGETHER_STILL if room < self.STILL_ROOM else self.TOGETHER_CALM if room < self.CALM_ROOM else self.TOGETHER)
 
-    @classmethod
-    def surely(cls, ear: float, room: float) -> bool:
+    def quick(self, ear: float, judge: float | None) -> bool:
+        """Ear and judge are so sure that the strict check, three times slower than the judge, couldn't change it any more."""
+        return judge is not None and self.passes(ear, self.NOTHING, judge=judge)
+
+    def surely(self, ear: float, room: float) -> bool:
         """Sure enough to wake without the strict check."""
-        return ear >= (cls.YES_STILL if room < cls.STILL_ROOM else cls.YES)
+        if self.judged:
+            return ear >= self.CERTAIN
+        return ear >= (self.YES_STILL if room < self.STILL_ROOM else self.YES)
 
     def turned_down(self):
         """The strict check said no to a "sure": listen again soon, as after a "maybe"."""

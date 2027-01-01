@@ -2,7 +2,7 @@
 
 0.2.2 went deaf on 2026-12-28: when two versions of a request were close, transcribe() left a list where the wake check keeps its own notes, and
 the thread that listens died on the next sound."""
-import collections, importlib.util, queue, sys, threading, types
+import collections, importlib.util, queue, sys, threading, time, types
 from pathlib import Path
 
 AGENT = Path(__file__).resolve().parents[2] / "agent"
@@ -63,4 +63,16 @@ if __name__ == "__main__":
         wake_check.person_heard, wake_check.room_level = (lambda vad, x, p=person: p), (lambda x: .0094); checks[name] = None
         if hears(ag) != should:
             wrong.append(name); print(f"WRONG: {name}")
+    # with the judge, all three decide together: television music made the ear "sure" (2.6) of nothing at all. The judge alone is enough for a clear one
+    for name, ear, judge, check, should in (("television, the ear sure", 2.6, -2.0, -17.0, False), ("a call the judge hears", .2, 8.0, None, True), ("a call only the ear hears", 9.0, None, None, True), ("a doubtful call", .5, .8, -3.0, True)):
+        ag = agent(); ag.waker = wake_check.Waker(None, every=1); ag.waker.judged = True; ag.waker.feed = lambda top, sound, e=ear: ("sure" if e >= 1 else "maybe", e) if top > .5 else (None, 0.0)
+        never = lambda *a, n=name: logged.append(f"error: {n} asked somebody it needn't")
+        ag.judge = types.SimpleNamespace(scores=never if judge is None else lambda sounds, j=judge: np.full(len(sounds), j)); ag.checker = types.SimpleNamespace(score=never if check is None else lambda sound, c=check: c)
+        wake_check.person_heard, wake_check.room_level = (lambda vad, x: .9), (lambda x: .03); checks[name] = None; logged.clear()
+        put = ag.frames; t = threading.Thread(target=ag.audio_loop, daemon=True); t.start()
+        for v in [0] * 10 + [99]: put.put(np.full(1280, v, np.int16))
+        for _ in range(20): time.sleep(.02); put.put(np.zeros(1280, np.int16))
+        ok = ag.woke.wait(.3); put.put(None); t.join(5)
+        if ok != should or any("error" in x for x in logged):
+            wrong.append(name); print(f"WRONG: {name}", logged[-1:])
     print(f"{len(checks) - len(wrong)} of {len(checks)} right"); sys.exit(bool(wrong))

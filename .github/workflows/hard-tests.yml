@@ -24,17 +24,21 @@ on:
       marks:
         description: Other limits for waking, as "YES ASK TOGETHER NOTICE" (wake_check.py)
         default: ""
+      judged:
+        description: Other limits with the judge, as "EAR CHECK JUDGE LEAST CERTAIN" (wake_check.py)
+        default: ""
 
 permissions:
   contents: read
   actions: read
 
 concurrency:
-  group: hard-${{ github.ref }}-${{ inputs.taught }}-${{ inputs.small }}-${{ inputs.head }}-${{ inputs.marks }}-${{ inputs.hush }}
+  group: hard-${{ github.ref }}-${{ inputs.taught }}-${{ inputs.small }}-${{ inputs.head }}-${{ inputs.marks }}-${{ inputs.judged }}-${{ inputs.hush }}
   cancel-in-progress: true
 
 env:
   MARKS: ${{ inputs.marks }}
+  JUDGED: ${{ inputs.judged }}
   PARAKEET: ${{ inputs.small && '0' || '1' }}
   EVERY: ${{ inputs.small && '3' || '1' }}
 

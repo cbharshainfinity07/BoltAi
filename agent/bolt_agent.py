@@ -132,10 +132,12 @@ class Agent:
         if wake_path:
             import ear as ears
             from follow import Follower
-            from wake_check import WakeCheck, Waker
+            from wake_check import WakeCheck, Waker, load_judge
             self.checker = WakeCheck.load(MODELS, max(2, (os.cpu_count() or 4) // 2))
             ear = ears.load(self.checker.w, MODELS)
             self.waker, self.follower = Waker(ear), Follower(ear, MODELS / "hey_bolt_follow.onnx")
+            self.judge = load_judge(self.whisper, MODELS)
+            self.waker.judged = self.judge is not None
         self.load_cleaner()
         self.recent: "collections.deque[np.ndarray]" = collections.deque(maxlen=25)      # 2 s
 
@@ -250,7 +252,7 @@ class Agent:
             self._wake(before)
         else:
             self.maybe = {"before": before, "recent": list(self.recent), "after": [], "answer": {}}
-            threading.Thread(target=self._check, args=(self.waker.moments(sound), ear, self.maybe["answer"], room), daemon=True).start()
+            threading.Thread(target=self._check, args=(self.waker.moments(sound), ear, self.maybe["answer"], room, self.waker.spans(sound)), daemon=True).start()
 
     maybe = None                         # the wake being checked right now
 
@@ -325,19 +327,22 @@ class Agent:
         return rest if rest != text and not SCRAP.fullmatch(rest.strip()) else ""
 
     noisy_db = NOISY_DB
-    follower = waker = None                                    # Follower: tells the user's voice from others' (follow.py)
-    def _check(self, sounds, ear, answer, room):
-        """The strict check of a "maybe", on its own thread. Fills `answer`."""
+    follower = waker = judge = None                                    # Follower: tells the user's voice from others' (follow.py)
+    def _check(self, sounds, ear, answer, room, whole=()):
+        """The judge and the strict check of a "maybe", on its own thread. Fills `answer`."""
         try:
             t0 = time.perf_counter()
             score = -99.0
+            judge = float(self.judge.scores(whole).max()) if self.judge and whole else None
+            if quick := self.waker.quick(ear, judge):
+                sounds = []                                                    # no need to ask the strict check
             for sound in sounds:
                 score = max(score, self.checker.score(sound))
-                if self.waker.passes(ear, score, room):
+                if self.waker.passes(ear, score, room, judge):
                     break
-            answer["total"] = ear + score
-            answer["ok"] = self.waker.passes(ear, score, room)
-            log(f"wake check: {score:.1f} with ear {ear:.1f}: {'yes' if answer['ok'] else 'no'}, in {int((time.perf_counter() - t0) * 1000)} ms")
+            answer["total"] = 0.0 if quick else ear + score
+            answer["ok"] = quick or self.waker.passes(ear, score, room, judge)
+            log(f"wake check: {'not needed' if quick else f'{score:.1f}'} with ear {ear:.1f}{'' if judge is None else f', judge {judge:.1f}'}: {'yes' if answer['ok'] else 'no'}, in {int((time.perf_counter() - t0) * 1000)} ms")
         except Exception as e:  # noqa: BLE001 - a broken check must never make Bolt deaf
             log("wake check failed:", e)
             answer["ok"] = True
