@@ -48,6 +48,8 @@ jobs:
         run: |
           case "$PART" in
             voxconverse/*) url="https://huggingface.co/datasets/diarizers-community/$PART.parquet";;
+            earnings22/*) url="https://huggingface.co/datasets/distil-whisper/$PART.parquet";;
+            peoples_speech/*) url="https://huggingface.co/datasets/MLCommons/$PART.parquet";;
             sdm/*) url="https://huggingface.co/datasets/diarizers-community/ami/resolve/main/$PART.parquet";;
             *) url="https://huggingface.co/datasets/openslr/librispeech_asr/resolve/main/all/train.$PART.parquet";;
           esac
