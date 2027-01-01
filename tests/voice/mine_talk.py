@@ -7,7 +7,7 @@ CC BY 4.0; AMI: four people chatting, one microphone on the table). The hard voi
 stay fair. Keeps 2 s sounds: the ones it was most wrong about,
 and some at random.
 """
-import collections, io, json, os, sys, time, types
+import collections, io, json, os, sys, time, types, math
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
@@ -57,7 +57,11 @@ if __name__ == "__main__":
     for b in pq.ParquetFile(parquet).iter_batches(batch_size=4, columns=["audio"]):
         for x in b.column(0).to_pylist():
             whole, sr = soundfile.read(io.BytesIO(x["bytes"]), dtype="int16", always_2d=True)
-            assert sr == 16000
+            whole = whole[:, :1]
+            if sr != 16000:                                                 # Earnings-22 comes in many rates
+                from scipy.signal import resample_poly
+                g = math.gcd(sr, 16000)
+                whole, sr = resample_poly(whole.astype(np.float32), 16000 // g, sr // g, axis=0).clip(-32768, 32767).astype(np.int16), 16000
             for k in range(0, len(whole), 600 * sr):                         # a meeting: in pieces of 10 minutes, so that all processors have work
                 p = d / f"{len(files):06d}.wav"
                 soundfile.write(p, whole[k: k + 600 * sr, 0], sr)
