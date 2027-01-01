@@ -1429,3 +1429,13 @@ Two changes. When nothing was understood in a noisy room, Bolt used to give up; 
 | Small laptop | 598, now 628 | 57, now 22 | 95, now 100 |
 
 The most is gained where somebody waits a moment after "Hey Bolt" while others talk: 62% to 69% (big), 59% to 70% (small). Quiet rooms stayed at 98 to 100%, and there were still no false wakes. It's still the weakest spot, and a few more answers are wrong instead of missing. The older runs also lack some small changes in between, so not every point is due to these two.
+
+## A noise woke it while the fan was loud (2027-01-01)
+
+Bolt woke by itself once: the first listener and the ear were fooled (ear 1.1), while the talk detector heard nobody (person 0.09). The rule "no person talking, don't wake" only counted in a still room (below 0.004), and with the fan at full speed the room was at 0.0094.
+
+- The rule now counts in every room: below 0.3 on the talk detector, Bolt doesn't wake.
+- On the saved scores of 4,000 calls by strangers, checked with both models (8,000 tries), it loses none: 91.05% and 89.50% before and after. The lowest person score of a call that woke Bolt in a calm room was 0.68.
+- Asking the strict check to agree with every "sure" in a calm room would have stopped it too, but loses 5 to 6 in 100 calls, so that was left out.
+- `tests/voice/deaf_test.py` has the case: the same noise must not wake it, a voice in the same room must.
+- Still untested: a whole day of fan noise on a real laptop. Real people talking nearby can still wake it now and then.

@@ -37,7 +37,7 @@ def hears(ag) -> bool:
     t = threading.Thread(target=ag.audio_loop, daemon=True); t.start()
     for v in [0] * 10 + [99]:
         ag.frames.put(np.full(1280, v, np.int16))
-    ok = ag.woke.wait(5); ag.frames.put(None); t.join(5)
+    ok = ag.woke.wait(2); ag.frames.put(None); t.join(5)
     return ok
 
 
@@ -57,4 +57,10 @@ if __name__ == "__main__":
         logged.clear()
         if not hears(make()) or name != "one bad frame" and any("rror" in x for x in logged):
             wrong.append(name); print(f"DEAF after: {name}", logged[-1:])
+    import wake_check                       # a noise with the fan loud (2027-01-01: ear 1.1, room 0.0094, person 0.09) is nobody; a voice in the same room is a call
+    for name, person, should in ("a noise, loud fan", .09, False), ("a voice, loud fan", .68, True):
+        ag = agent(); ag.waker = wake_check.Waker(None, every=1) if hasattr(wake_check, "Waker") else ag.waker; ag.waker.feed = lambda top, sound: ("sure", 1.1) if top > .5 else (None, 0.0)
+        wake_check.person_heard, wake_check.room_level = (lambda vad, x, p=person: p), (lambda x: .0094); checks[name] = None
+        if hears(ag) != should:
+            wrong.append(name); print(f"WRONG: {name}")
     print(f"{len(checks) - len(wrong)} of {len(checks)} right"); sys.exit(bool(wrong))

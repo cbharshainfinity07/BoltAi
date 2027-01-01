@@ -242,7 +242,7 @@ class Agent:
             fired = "maybe"                            # a very quiet room: the strict check has to agree
             self.waker.turned_down()
         log(f"wake word: {fired} (ear {ear:.1f}, first listener {top:.3f}, room {room:.4f}, person {person:.2f})")
-        if room < self.waker.STILL_ROOM and person < self.waker.PERSON:
+        if person < self.waker.PERSON:
             self.waker.turned_down()                   # nobody is talking
             return
         before = list(self.recent)[-PRE_ROLL:]
