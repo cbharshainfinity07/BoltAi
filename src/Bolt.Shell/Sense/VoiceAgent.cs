@@ -123,12 +123,27 @@ public sealed class VoiceAgent : IDisposable
                 if (_proc != p) return;
                 Log.Information("Voice: agent exited ({Code})", SafeExit(p));
                 _proc = null; _ready = false; WakeWord = false; _pending.Clear(); FailMatches();
+                _log?.Dispose(); _log = null;
                 Exited?.Invoke();
+                if (WantWake) ComeBack();
             });
             Log.Information("Voice: agent started (pid {Pid}, wake word {Wake})", p.Id, wake);
             return true;
         }
         catch (Exception ex) { Log.Warning(ex, "Voice: couldn't start the agent"); _proc = null; return false; }
+    }
+
+    int _falls; DateTime _fell;
+
+    /// <summary>It ended by itself (crashed, or somebody ended it): without it nobody hears "Hey Bolt" any more, and until 2027-01-02 that stayed so until
+    /// Bolt was restarted. So start it again: after 1 second, then 4, 9 ... up to 5 minutes if it keeps falling.</summary>
+    void ComeBack()
+    {
+        _falls = DateTime.UtcNow - _fell > TimeSpan.FromMinutes(15) ? 1 : _falls + 1;
+        _fell = DateTime.UtcNow;
+        var t = new DispatcherTimer(DispatcherPriority.Background, _ui) { Interval = TimeSpan.FromSeconds(Math.Min(300, _falls * _falls)) };
+        t.Tick += (_, _) => { t.Stop(); if (WantWake && !Running) { Log.Warning("Voice: starting the agent again, it had stopped ({N})", _falls); Start(); } };
+        t.Start();
     }
 
     static int SafeExit(Process p) { try { return p.ExitCode; } catch { return -1; } }

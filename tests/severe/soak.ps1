@@ -26,4 +26,4 @@ try {
     foreach ($w in @('MB', 'memory of both, MB', 1.12, 40), @('Shell', 'memory of Bolt.exe, MB', 1.2, 40), @('Handles', 'handles', 1.15, 150), @('Threads', 'threads', 1.2, 15)) { $a = & $mid $early { $_.($w[0]) }; $b = & $mid $late { $_.($w[0]) }; Check "Doesn't grow: $($w[1])" ($b -le $a * $w[2] + $w[3]) "$a early, $b at the end" }
     $o = $ms | Sort-Object; $h = [int]($ms.Count / 5); Check 'Not slower at the end' ((($ms[-$h..-1] | Measure-Object -Average).Average) -lt 1.25 * (($ms[0..$h] | Measure-Object -Average).Average) + 200) "middle $($o[[int]($o.Count / 2)]) ms, slowest twentieth $($o[[int]($o.Count * .95)]) ms (with the spoken answer)"
     $t = Troubles; Check 'Nothing went wrong inside' ($t.Count -eq 0) "$($t.Count): $(($t | Select-Object -First 4) -join ' // ')"
-} finally { Finish }
+} catch { Check 'The test itself got to its end' $false "$_ at line $($_.InvocationInfo.ScriptLineNumber)" } finally { Finish }

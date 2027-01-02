@@ -17,6 +17,7 @@ public static class OwnAnswers
 
     public static string? For(string raw)
     {
+        raw = VoiceCommands.PlainDigits(raw);
         string s = Rx(@"^\W*((hey|hi|okay|ok) )?(bolt\W+)?((please|so|and|can you tell me|could you tell me|tell me|do you know)\W+)*").Replace(raw.ToLowerInvariant().Replace('’', '\''), "");
         s = Digits(Rx(@"(?<=\d),(?=\d{2,3}\b)").Replace(s, "").TrimEnd('.', '!', '?', ' '));
         s = Rx(@"(?<!from) (please|for me|right now|now|at the moment|currently)$").Replace(s, "");

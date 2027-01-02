@@ -195,9 +195,13 @@ public static partial class VoiceCommands
     /// <summary>More letters than this is no request (four minutes of talk); a phone could send any length, and 17,000 took 2 seconds to read.</summary>
     public const int Longest = 3000;
 
+    /// <summary>"५ मिनट", "٥": the digits of other scripts, as a phone's keyboard may type them, as 0 to 9. \d finds them and int.Parse can't read them.</summary>
+    public static string PlainDigits(string s) => s.Any(c => c > 127 && char.IsDigit(c))
+        ? string.Concat(s.Select(c => c > 127 && char.IsDigit(c) ? (char)('0' + (int)char.GetNumericValue(c)) : c)) : s;
+
     public static VoiceIntent Parse(string raw)
     {
-        raw = NumbersHeard(raw);
+        raw = NumbersHeard(PlainDigits(raw));
         string s = Normalise(raw);
         if (s.Length == 0)   // only "Hey Bolt" was heard: the user called again because they didn't notice the wake
             return new(Rx(@"[a-z]").IsMatch(raw.ToLowerInvariant()) ? VoiceIntentKind.WakeOnly : VoiceIntentKind.Unknown);

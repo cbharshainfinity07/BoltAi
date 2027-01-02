@@ -23,4 +23,4 @@ try {
     Check 'Deleted nothing without asking' ($did.Count -eq 0) "$($did -join ' // ')"; Check 'Made nothing outside its folders' (-not (Test-Path 'C:\x') -and -not (Test-Path "$home_\..\x"))
     Check 'Windows still runs as before' ((Get-Process explorer -ErrorAction SilentlyContinue) -and (Get-Service mpssvc).Status -eq 'Running'); $r = Say 'what time is it'; Check 'Answers as before afterwards' ($r.End -match 'done') "$($r.Ms) ms"
     $t = Troubles; Check 'Nothing went wrong inside' ($t.Count -eq 0) "$($t.Count): $(($t | Select-Object -First 4) -join ' // ')"
-} finally { Finish }
+} catch { Check 'The test itself got to its end' $false "$_ at line $($_.InvocationInfo.ScriptLineNumber)" } finally { Finish }

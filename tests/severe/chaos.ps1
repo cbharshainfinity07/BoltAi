@@ -20,7 +20,7 @@ function Again($what) { $s = StartBolt; Fine $what "ready after $($s.Secs) s;" }
 try {
     Check 'Installs' ((Install) -eq 0); Settings; $s = StartBolt; Check 'Starts and listens' ($null -ne $s.Ready) "$($s.Secs) s"; Fine 'Answers'
 
-    foreach ($n in 1..3) { $at = (Log).Length; Get-Process python | Where-Object Path -eq $py | Stop-Process -Force; $r = WaitLog 'Voice: agent ready.*' 90 $at; Check "Its voice comes back after it was killed ($n)" ($null -ne $r) "$r" }
+    foreach ($n in 1..3) { $at = (Log).Length; Get-Process python -ErrorAction SilentlyContinue | Where-Object Path -eq $py | Stop-Process -Force -ErrorAction SilentlyContinue; $r = WaitLog 'Voice: agent ready.*' 90 $at; Check "Its voice comes back after it was killed ($n)" ($null -ne $r) "$r" }
     Fine 'Answers after that'
     1..5 | ForEach-Object { Start-Process "$app\Bolt.exe" }; Start-Sleep 6; Check 'Started five more times there is still one Bolt' (@(Get-Process Bolt).Count -eq 1) "$(@(Get-Process Bolt).Count)"
     1..30 | ForEach-Object { [IO.File]::WriteAllText("$data\voice-test.tmp", "volume $_"); Move-Item "$data\voice-test.tmp" "$data\voice-test.txt" -Force; Start-Sleep -Milliseconds 120 }; Start-Sleep 15; Fine 'Thirty requests within four seconds'
@@ -65,4 +65,4 @@ try {
 
     $e = [W]::AskToEnd((Get-Process Bolt).Id); Check "It doesn't hold up signing out of Windows" ($e -match ' 0 said no, 0 didn') $e
     $t = Troubles | Where-Object { $_ -notmatch 'full disk' }; Check 'Nothing went wrong inside' ($t.Count -eq 0) "$($t.Count): $(($t | Select-Object -First 4) -join ' // ')"
-} finally { Remove-Item C:\full.bin -Force -ErrorAction SilentlyContinue; Finish }
+} catch { Check 'The test itself got to its end' $false "$_ at line $($_.InvocationInfo.ScriptLineNumber)" } finally { Remove-Item C:\full.bin -Force -ErrorAction SilentlyContinue; Finish }

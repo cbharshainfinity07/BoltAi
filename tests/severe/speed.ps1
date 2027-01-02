@@ -18,4 +18,4 @@ try {
     $u = Use; Check 'Memory' ($u.MB -lt 1800) "$($u.MB) MB together, $($u.Shell) MB of it Bolt.exe; $($u.Handles) handles, $($u.Threads) threads"
     $p = @(Get-NetTCPConnection -State Listen -ErrorAction SilentlyContinue | Where-Object OwningProcess -in (Get-Process Bolt, python -ErrorAction SilentlyContinue | Where-Object { $_.Path -in "$app\Bolt.exe", $py }).Id); Check 'Nothing on this PC can be reached from outside through Bolt' ($p.Count -eq 0) "$($p | ForEach-Object { "$($_.LocalAddress):$($_.LocalPort)" })"
     $t = Troubles; Check 'Nothing went wrong inside' ($t.Count -eq 0) "$($t.Count): $(($t | Select-Object -First 4) -join ' // ')"
-} finally { Finish }
+} catch { Check 'The test itself got to its end' $false "$_ at line $($_.InvocationInfo.ScriptLineNumber)" } finally { Finish }
