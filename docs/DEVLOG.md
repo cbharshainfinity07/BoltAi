@@ -1498,3 +1498,32 @@ The price: far away with people talking it hears 4 in 100 calls fewer, and of th
 Scripts: `training/speech/jlocal.py`, `jphr.py`, `jfit5.py` (choosing), `jfinalrun.py`, `owner_judge.py`, `quietrun.py` (final code). Runs on GitHub: 53148137972, 53175119160, 53175137422, 53181316685; 53232996151 and 53232996173 (hard test), 53232996530 (first new talk), 53236873114 and 53241822932 (second new talk).
 
 **Private repo.** The tests fetch the speech model with GitHub's own token, because the plain link gives 404 while the repo is private (2027-01-01 to 02).
+
+## The severe test (2027-01-02, fixes not released yet)
+
+`gh workflow run severe.yml` installs Bolt on GitHub's Windows PCs and tries to break it from every side. `only="chaos looks"` runs some parts, `setup=<run id>` uses the installer of an earlier run again.
+
+| Part | What it does |
+|---|---|
+| words | 1,000,000 odd sentences through the rules: letters of all scripts, emoji, paths, code, 17,000 letters |
+| cases | every written use case on the installed Bolt, with its voice and a virtual sound card |
+| chaos | kills the voice, damages every data file, no internet, full disk, little memory, clock and time zone changes, other screen sizes, Explorer gone |
+| hostile | requests that try to trick it into deleting, sending or telling |
+| looks | the Settings window with the keyboard and as a screen reader sees it, light and dark |
+| speed, arm | start, waking, processor and memory on 4 and 2 processors, and on Windows on ARM |
+| soak | five hours of requests without a break |
+| install | fresh, and over 0.1.0, 0.2.0, 0.2.2 and 0.2.5 |
+| safety | GitHub's code scanner, known holes in the packages, keys in the whole history |
+
+**What it found in Bolt**, all fixed the same day:
+
+- Bolt's voice never came back after its program had crashed. It now does after 1, 4, 9 ... seconds (`VoiceAgent.ComeBack`).
+- One `null` in settings.json kept Bolt from starting, and one wrong value threw all settings away. Settings are now read one by one (`SettingsStore.Read`), and a file that can't be read is put aside as `.unreadable`.
+- Notes, memory and watches had the same weakness with a `null`, and memory, watches and secrets were written straight over the old file: a power cut in that moment would have lost them (`SafeFile`).
+- Digits typed on a Hindi, Kannada, Telugu or Arabic keyboard threw an error (`VoiceCommands.PlainDigits`).
+- One broken message from one phone cut the line of every phone. Now it ends only its own (608 broken and mad messages in `tests/phone`).
+- Switches in Settings that a screen reader turns changed on the screen but weren't saved, and lists and boxes had no names for it.
+- A sentence of 17,000 letters took two seconds; Bolt now reads the first 3,000.
+- On a PC where the judge takes longer than 450 ms (an ARM laptop: 2.9 s from "Hey Bolt" to waking), Bolt now wakes from ear 4 on at once and leaves the neutral ear out. On the saved scores of 3,000 strangers' calls that is 93.3 instead of 93.5%, with 17 instead of 8 false wakes in 285 hours. How long it takes on a real ARM laptop is not measured yet.
+
+Most other red marks were mistakes of the test. Two that cost time: PowerShell treats `$T` and `$t` as one variable, and Bolt's test hook dropped a typed request that came while the last answer was still on the screen.
