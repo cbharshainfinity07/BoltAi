@@ -363,7 +363,7 @@ public static class Currencies
 
     public static string? Code(string name) => All.FirstOrDefault(c => Regex.IsMatch(name.Trim(), $"^(?:{c.Rx})$", RegexOptions.IgnoreCase)).Code;
 
-    public static string Here { get { try { return new RegionInfo(CultureInfo.CurrentCulture.Name).ISOCurrencySymbol; } catch (ArgumentException) { return RegionInfo.CurrentRegion.ISOCurrencySymbol; } } }
+    public static string Here { get { try { return new RegionInfo(Tongue.Theirs.Name).ISOCurrencySymbol; } catch (ArgumentException) { return RegionInfo.CurrentRegion.ISOCurrencySymbol; } } }
 
     /// <summary>"9,278 rupees", "1 dollar", "0.93 euros". India writes 92,78,000.</summary>
     public static string Say(double n, string code)

@@ -24,6 +24,7 @@ public partial class App : Application
 
     protected override void OnStartup(StartupEventArgs e)
     {
+        Core.Tongue.English();
         _single = new Mutex(true, @"Local\Bolt.Shell", out bool first);
         if (!first) { Shutdown(); return; }
 

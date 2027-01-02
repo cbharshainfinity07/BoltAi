@@ -5,6 +5,7 @@ Console.OutputEncoding = System.Text.Encoding.UTF8;
 // CULTURE=tr-TR ...: as if Windows were in that language (severe.yml, "languages")
 if (Environment.GetEnvironmentVariable("CULTURE") is { Length: > 0 } culture)
     System.Globalization.CultureInfo.DefaultThreadCurrentCulture = System.Globalization.CultureInfo.DefaultThreadCurrentUICulture = System.Globalization.CultureInfo.CurrentCulture = System.Globalization.CultureInfo.CurrentUICulture = new(culture);
+Tongue.English();      // as Bolt does first of all
 int bad = 0, all = 0;
 void Own(bool want, params string[] a) { foreach (var x in a) { all++; var r = V.OwnAnswer(x); if ((r != null) != want) { bad++; Console.WriteLine($"OWN  want {want}: {x} -> {r ?? "null"}"); } } }
 void Fol(bool want, params string[] a) { foreach (var x in a) if (all++ >= 0 && V.IsFollowUp(x) != want) { bad++; Console.WriteLine($"FOLLOW want {want}: {x}"); } }
