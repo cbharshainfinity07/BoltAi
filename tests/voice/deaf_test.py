@@ -66,8 +66,8 @@ if __name__ == "__main__":
     # with the judge, ear, judge and the words decide together: television music made the ear "sure" (2.6) of nothing at all. The strict check is never
     # asked, and the plain speech model (plain) only where it can change the answer: None means it must not be asked
     for name, ear, judge, said, plain, should in (("television, the ear sure", 2.6, -2.0, -17.0, None, False), ("a call the judge hears", .2, 8.0, -9.0, None, True),
-                                                  ("a call only the ear hears well", 8.5, None, None, None, True), ("a doubtful call, and plain words fit worse", 1.0, 1.0, -6.0, -6.0, True),
-                                                  ("\"okay, folks\"", 1.0, 1.0, -6.0, -14.0, False)):
+                                                  ("a call only the ear hears well", 8.5, None, None, None, True), ("a doubtful call, and plain words fit worse", 1.0, 1.0, -8.0, -6.0, True),
+                                                  ("\"okay, folks\"", 1.0, 1.0, -8.0, -14.0, False)):
         ag = agent(); ag.waker = wake_check.Waker(None, every=1); ag.waker.judged = True; ag.waker.feed = lambda top, sound, e=ear: ("sure" if e >= 1 else "maybe", e) if top > .5 else (None, 0.0)
         never = lambda *a, n=name: logged.append(f"error: {n} asked somebody it needn't")
         ag.judge = types.SimpleNamespace(scores=never if judge is None else lambda sounds, j=judge, s=said: (j, s)); ag.checker = types.SimpleNamespace(score=never, plain=never if plain is None else lambda x, v=plain: v)
