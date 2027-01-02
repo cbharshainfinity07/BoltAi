@@ -63,11 +63,14 @@ if __name__ == "__main__":
         wake_check.person_heard, wake_check.room_level = (lambda vad, x, p=person: p), (lambda x: .0094); checks[name] = None
         if hears(ag) != should:
             wrong.append(name); print(f"WRONG: {name}")
-    # with the judge, ear, judge and the words decide together: television music made the ear "sure" (2.6) of nothing at all. The strict check is never asked
-    for name, ear, judge, said, should in (("television, the ear sure", 2.6, -2.0, -17.0, False), ("a call the judge hears", .2, 8.0, -9.0, True), ("a call only the ear hears", 9.0, None, None, True), ("a doubtful call", .5, .8, -3.0, True)):
+    # with the judge, ear, judge and the words decide together: television music made the ear "sure" (2.6) of nothing at all. The strict check is never
+    # asked, and the plain speech model (plain) only where it can change the answer: None means it must not be asked
+    for name, ear, judge, said, plain, should in (("television, the ear sure", 2.6, -2.0, -17.0, None, False), ("a call the judge hears", .2, 8.0, -9.0, None, True),
+                                                  ("a call only the ear hears well", 8.5, None, None, None, True), ("a doubtful call, and plain words fit worse", 1.0, 1.0, -6.0, -6.0, True),
+                                                  ("\"okay, folks\"", 1.0, 1.0, -6.0, -14.0, False)):
         ag = agent(); ag.waker = wake_check.Waker(None, every=1); ag.waker.judged = True; ag.waker.feed = lambda top, sound, e=ear: ("sure" if e >= 1 else "maybe", e) if top > .5 else (None, 0.0)
         never = lambda *a, n=name: logged.append(f"error: {n} asked somebody it needn't")
-        ag.judge = types.SimpleNamespace(scores=never if judge is None else lambda sounds, j=judge, s=said: (j, s)); ag.checker = types.SimpleNamespace(score=never)
+        ag.judge = types.SimpleNamespace(scores=never if judge is None else lambda sounds, j=judge, s=said: (j, s)); ag.checker = types.SimpleNamespace(score=never, plain=never if plain is None else lambda x, v=plain: v)
         wake_check.person_heard, wake_check.room_level = (lambda vad, x: .9), (lambda x: .03); checks[name] = None; logged.clear()
         put = ag.frames; t = threading.Thread(target=ag.audio_loop, daemon=True); t.start()
         for v in [0] * 10 + [99]: put.put(np.full(1280, v, np.int16))

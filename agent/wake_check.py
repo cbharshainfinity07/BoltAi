@@ -35,10 +35,13 @@ class Waker:
     SLOPE = 1.0                            # what the ear's word is worth next to the strict check's
     # With the judge (load_judge) every wake is decided on three scores added up: the ear, the judge, and how likely Bolt's own speech model
     # finds the words "Hey Bolt". The strict check is no longer asked. Numbers and where they come from: docs/DEVLOG.md, 2027-01-02
-    JUDGED, LEAST, CERTAIN, ASK_JUDGED = (0.5, 2.0, 1.0), -8.2, 8.0, -1.5  # ear, judge, words; what they must add up to; an ear sure enough alone
-    LEAST_CALM = -7.2                                                      # below CALM_ROOM: at -8.2, 14 false wakes in 69 h of new talk, 11 before the judge
-    UNSURE = 1.5                                                           # so little above LEAST is a doubtful wake (bolt_agent.py, DOUBT)
+    JUDGED, PLAIN = (0.5, 1.9, 0.7), (0.7, 0.6)                            # ear, judge, words; then "Hey, Bolt." and the best other words (plain)
+    LEAST, LEAST_CALM = -15.5, -14.0                                       # what they must add up to; below CALM_ROOM more: nobody minds a false wake more
+    LOST, CLEAR = 2.0, 14.0                                                # the first three alone, so far from LEAST: "no" and "yes" without asking plain
+    CERTAIN, ASK_JUDGED = 8.0, -1.5                                        # an ear sure enough alone; below this nobody is asked
+    UNSURE = 2.0                                                           # so little above LEAST is a doubtful wake (bolt_agent.py, DOUBT)
     judged = False                                                         # there is a judge
+    vad = None                                                             # the talk detector: with it, the ear only works while somebody talks
     LOOK, SETTLE = 9, 2                    # frames to keep looking after a reaction; frames without a better score before deciding
 
     def __init__(self, ear, every: int | None = None):
@@ -55,6 +58,11 @@ class Waker:
             self.every = min(3, 1 + int(self.ms / 45))
         return s
 
+    def someone(self, sound) -> bool:
+        """Is anybody talking? Asked before the ear is, as that costs 5 ms against 40 and more: fans, music and keys make the first listener
+        jump too, and without a voice Bolt never wakes anyway. In the user's room 91% of the ear's alarms were of that kind (2027-01-02)."""
+        return self.vad is None or person_heard(self.vad, sound()) >= self.PERSON
+
     def reset(self):
         self.near, self.rest, self.best, self.since, self.behind, self.early = 0, 12, -99.0, 0, 0, 0
 
@@ -69,7 +77,7 @@ class Waker:
         self.k += 1
         if self.near and self.k % self.every:
             return "", -99.0
-        s = self.look(sound) if self.near else -99.0
+        s = self.look(sound) if self.near and self.someone(sound) else -99.0
         if s >= self.YES:
             self.rest, self.best, self.behind = 12, -99.0, 0
             return "sure", s
@@ -99,10 +107,14 @@ class Waker:
         return self.surely(ear, room) or check + self.SLOPE * ear >= (
             self.TOGETHER_STILL if room < self.STILL_ROOM else self.TOGETHER_CALM if room < self.CALM_ROOM else self.TOGETHER)
 
-    def margin(self, ear: float, judge: float, words: float, room: float) -> float:
-        """With the judge: 0 or more is "Hey Bolt"."""
+    def margin(self, ear: float, judge: float, words: float, room: float, plain=None) -> float:
+        """With the judge: 0 or more is "Hey Bolt". plain(): what a speech model that never learned about Bolt thinks; it takes 130 ms and is
+        only asked where it can still change the answer."""
         a, b, c = self.JUDGED
-        return a * ear + b * judge + c * words - (self.LEAST_CALM if room < self.CALM_ROOM else self.LEAST)
+        m = a * ear + b * judge + c * words - (self.LEAST_CALM if room < self.CALM_ROOM else self.LEAST)
+        if not plain or not self.PLAIN[0]:
+            return m
+        return m - self.LOST if m < self.LOST else m if m >= self.CLEAR else m + plain()
 
     def surely(self, ear: float, room: float) -> bool:
         """Sure enough to wake without the strict check."""
@@ -203,6 +215,21 @@ class WakeCheck:
         it tells calls from other talk as well as before (192 sounds: 99.9% and 83.4% in a crowd, against 100% and 83.3%), 8 times faster."""
         self.w, self.frames = whisper, frames
         self.start, self.words = spelled(whisper)
+        self.call = spelled(whisper, [" Hey, Bolt."])[1]
+
+    def plain(self, pcm: np.ndarray) -> float:
+        """How well "Hey, Bolt." fits, against whatever Whisper base would write down by itself. Bolt's own speech model learned so many "Hey
+        Bolt" that it writes that for almost any short word; this one writes "okay, folks" or "is open to people", and so it says what the
+        others can't: that something else was said (docs/DEVLOG.md, 2027-01-02)."""
+        import ctranslate2
+        x = np.asarray(pcm, np.float32)[-32000:]
+        x = x / (np.abs(x).max() + 1e-6) * 0.5
+        heard = np.asarray(self.w.encode(self.w.feature_extractor(np.pad(x, (0, 128000 - len(x))))[:, :800]))
+        own = self.w.model.generate(ctranslate2.StorageView.from_array(np.ascontiguousarray(heard)), [self.start], beam_size=3, num_hypotheses=3,
+                                    return_scores=True, max_length=14)[0]
+        free = max(float(p) * (len(t) + 1) for p, t in zip(own.scores, own.sequences_ids))
+        call, other = Waker.PLAIN
+        return call * likely(self.w, heard, self.start, self.call, 200)[0] - other * free
 
     def score(self, pcm: np.ndarray) -> float:
         x = np.asarray(pcm, np.float32)

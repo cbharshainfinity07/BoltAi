@@ -138,6 +138,7 @@ class Agent:
             self.waker, self.follower = Waker(ear), Follower(ear, MODELS / "hey_bolt_follow.onnx")
             self.judge = load_judge(self.whisper, MODELS)
             self.waker.judged = self.judge is not None
+            self.waker.vad = self.vad
         self.load_cleaner()
         self.recent: "collections.deque[np.ndarray]" = collections.deque(maxlen=25)      # 2 s
 
@@ -335,8 +336,10 @@ class Agent:
             score = -99.0
             if self.judge:
                 judge, said = self.judge.scores([whole])
-                margin = self.waker.margin(ear, judge, said, room)
+                asked = []                                     # what the plain speech model said, if it was asked
+                margin = self.waker.margin(ear, judge, said, room, lambda: asked.append(self.checker.plain(whole)) or asked[0])
                 answer["total"], answer["ok"], why = DOUBT + margin - self.waker.UNSURE, margin >= 0, f"judge {judge:.1f}, words {said:.1f}"
+                why += f", plain {asked[0]:.1f}" if asked else ""
             else:
                 for sound in sounds:
                     score = max(score, self.checker.score(sound))

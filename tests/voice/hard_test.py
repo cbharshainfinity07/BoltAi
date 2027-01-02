@@ -70,6 +70,8 @@ class Listener:
             Waker.YES, Waker.ASK, Waker.TOGETHER, Waker.NOTICE, Waker.SLOPE = [*map(float, m.split()), Waker.SLOPE][:5]
             Waker.TOGETHER_CALM, Waker.ASK_JUDGED = Waker.TOGETHER - 1, Waker.ASK
         self.waker = Waker(ear.load(self.checker.w, AGENT / "models"), every=int(os.environ.get("EVERY", "1")))
+        from faster_whisper.vad import get_vad_model
+        self.waker.vad = get_vad_model()
         self.judge = None
         if (AGENT / "models/hey_bolt_judge.onnx").exists():
             import hearing
@@ -77,7 +79,8 @@ class Listener:
             self.judge = load_judge(hearing.load(AGENT / "models/whisper-small.en", threads), AGENT / "models")
             self.waker.judged = self.judge is not None
             if j := os.environ.get("JUDGED"):                                # other limits with the judge: "EAR JUDGE WORDS LEAST CALM CERTAIN"
-                *Waker.JUDGED, Waker.LEAST, Waker.LEAST_CALM, Waker.CERTAIN = map(float, j.split())
+                *Waker.JUDGED, Waker.LEAST, Waker.LEAST_CALM, Waker.CERTAIN = map(float, j.split()[:6])
+                Waker.PLAIN = tuple(map(float, j.split()[6:])) or (0, 0)     # "... PLAIN OTHER", or nothing: as it was before 2027-01-02
 
     def feed(self, top, get):
         """top: the wake word models' best score; get(n): the last n frames. Returns None or {kind, ear, check, ok}."""
@@ -95,8 +98,9 @@ class Listener:
         nobody = person < self.waker.PERSON
         if self.judge:                                                       # Bolt itself no longer asks the strict check then; here it's kept to compare
             judge, words = self.judge.scores([sound(25)])
-            margin = self.waker.margin(ear, judge, words, room)
-            ok, more = self.waker.surely(ear, room) or margin >= 0, {"judge": round(judge, 2), "words": round(words, 2), "margin": round(margin, 2)}
+            plain = self.checker.plain(sound(25))                            # Bolt only asks where it matters; here it's always written down
+            margin = self.waker.margin(ear, judge, words, room, lambda: plain)
+            ok, more = self.waker.surely(ear, room) or margin >= 0, {"judge": round(judge, 2), "words": round(words, 2), "plain": round(plain, 2), "margin": round(margin, 2)}
             more["unsure"] = ok and not self.waker.surely(ear, room) and margin < self.waker.UNSURE
         else:
             ok, more = self.waker.passes(ear, check, room), {"unsure": kind == "maybe" and ear + check < -4.0}

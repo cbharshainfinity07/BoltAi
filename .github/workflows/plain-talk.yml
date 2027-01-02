@@ -1,0 +1,37 @@
+# Asks the plain speech model about the doubtful moments of an earlier "Find hard talk" (tests/voice/plain_talk.py). Started by hand.
+name: Plain words for hard talk
+
+on:
+  workflow_dispatch:
+    inputs:
+      run:
+        description: The number of the "Find hard talk" run
+        required: true
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  plain:
+    name: Ask about every moment
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - run: pip install faster-whisper==1.2.1 onnxruntime==1.32.0 soundfile huggingface_hub
+      - run: python -c "from huggingface_hub import snapshot_download as d; d('Systran/faster-whisper-base', local_dir='agent/models/whisper-base')"
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          RUN: ${{ inputs.run }}
+        run: gh run download "$RUN" -R "$GITHUB_REPOSITORY" -p 'talk-*' -D talk
+      - env:
+          OMP_NUM_THREADS: 1
+        run: python -I tests/voice/plain_talk.py talk results
+      - uses: actions/upload-artifact@v7
+        with:
+          name: plain-talk
+          path: results

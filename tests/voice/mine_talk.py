@@ -42,7 +42,7 @@ def look(args):
             near = Waker.LOOK if top >= Waker.NOTICE else max(0, near - 1)
             looks += near > 0
             if e := lis.feed(top, lambda n: list(ring)[-n:]):
-                out.append((e["ear"], e["check"], round(top, 4), "hard", np.concatenate(ring), e.get("judge", 0), e["room"], e["person"], lis.waker.early, lis.waker.behind, e.get("words"), e["ok"]))
+                out.append((e["ear"], e["check"], round(top, 4), "hard", np.concatenate(ring), e.get("judge", 0), e["room"], e["person"], lis.waker.early, lis.waker.behind, e.get("words"), e["ok"], e.get("plain")))
             elif g.random() < 0.0012 and len(ring) == 25:
                 out.append((-99.0, -99.0, round(top, 4), "random", np.concatenate(ring)))
     return k * 0.08 / 3600, looks / max(k, 1), out
