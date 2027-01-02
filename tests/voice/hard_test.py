@@ -75,9 +75,9 @@ class Listener:
             import hearing
             from wake_check import load_judge
             self.judge = load_judge(hearing.load(AGENT / "models/whisper-small.en", threads), AGENT / "models")
-            self.waker.judged = True
-            if j := os.environ.get("JUDGED"):                                # other limits with the judge: "EAR CHECK JUDGE LOUD LEAST CERTAIN"
-                *Waker.JUDGED, Waker.CERTAIN = map(float, j.split())
+            self.waker.judged = self.judge is not None
+            if j := os.environ.get("JUDGED"):                                # other limits with the judge: "EAR JUDGE WORDS LEAST CERTAIN"
+                *Waker.JUDGED, Waker.LEAST, Waker.CERTAIN = map(float, j.split())
 
     def feed(self, top, get):
         """top: the wake word models' best score; get(n): the last n frames. Returns None or {kind, ear, check, ok}."""
@@ -93,8 +93,14 @@ class Listener:
             self.waker.turned_down()
         person = person_heard(get_vad_model(), sound(25))
         nobody = person < self.waker.PERSON
-        judge = float(self.judge.scores(self.waker.spans(sound(25))).max()) if self.judge else None
-        return ({} if judge is None else {"judge": round(judge, 2), "quick": self.waker.quick(ear, judge, room)}) | {"person": round(person, 3), "kind": kind, "ear": round(ear, 2), "check": round(check, 2), "room": round(room, 4), "ok": self.waker.passes(ear, check, room, judge) and not nobody}
+        if self.judge:                                                       # Bolt itself no longer asks the strict check then; here it's kept to compare
+            judge, words = self.judge.scores([sound(25)])
+            margin = self.waker.margin(ear, judge, words)
+            ok, more = self.waker.surely(ear, room) or margin >= 0, {"judge": round(judge, 2), "words": round(words, 2), "margin": round(margin, 2)}
+            more["unsure"] = ok and not self.waker.surely(ear, room) and margin < self.waker.UNSURE
+        else:
+            ok, more = self.waker.passes(ear, check, room), {"unsure": kind == "maybe" and ear + check < -4.0}
+        return more | {"person": round(person, 3), "kind": kind, "ear": round(ear, 2), "check": round(check, 2), "room": round(room, 4), "ok": ok and not nobody}
 
 
 def wake_model(m: dict):
@@ -267,7 +273,7 @@ def test_wake(cond, out, count=150):
                     hit = k
         # hearing is measured on every clip, from where Bolt woke or, if none did, right after "Hey Bolt"
         won = next((e for e in events if e["ok"]), None)
-        heard = hear(fr, hit if hit is not None else int(2.3 * SR / FRAME), bool(won) and won["kind"] == "maybe" and not won.get("quick") and won["ear"] + won["check"] < B.DOUBT)
+        heard = hear(fr, hit if hit is not None else int(2.3 * SR / FRAME), bool(won) and won["unsure"])
         rows.append({"cond": cond, "speaker": int(sp), "say": text, "peak": round(peak, 4), "events": events, "woke": hit is not None, "heard": heard, "score": heard_score(text, heard) if heard else 0.0})
         if i < 12 or (cond == "normal" and rows[-1]["score"] < 0.85):      # some to listen to, and what was misheard
             soundfile.write(out / f"{cond}-{i:02d}.flac", a, SR)

@@ -91,6 +91,8 @@ decision, 2026-12-08); a commercial release would need the wake word retrained w
 | LibriSpeech train-clean-100 and train-other-500 (parts) | real talk that sounded like "Hey Bolt" to an earlier version (second ear only) | CC BY 4.0 | openslr.org/12, openslr/librispeech_asr |
 | AMI Meeting Corpus, training meetings (one microphone on the table) | real people chatting that sounded like "Hey Bolt" to an earlier version (second ear only) | CC BY 4.0 | groups.inf.ed.ac.uk/ami, diarizers-community/ami |
 | VoxConverse, development part (debates, talk shows, news) | real talk that sounded like "Hey Bolt" to Bolt (judge of doubtful wakes only); its test part is used for exams | CC BY 4.0 | robots.ox.ac.uk/~vgg/data/voxconverse, diarizers-community/voxconverse |
+| Earnings-22 (companies' phone conferences, English from many countries) | nothing was learned from it: exams only, to count false wakes | CC BY-SA 4.0 | github.com/revdotcom/speech-datasets |
+| The People's Speech, its dirty and test parts | nothing was learned from it: exams only, to count false wakes | CC BY 4.0 | huggingface.co/datasets/MLCommons/peoples_speech |
 | Multilingual Spoken Words Corpus, English (cut from Mozilla Common Voice) | real people saying "hey", "bolt" and words like them (first ear and always-on listener) | CC BY 4.0 | MLCommons/ml_spoken_words |
 | LibriSpeech with the place of every sound | real readers saying "bolt", and half a minute each of about 2,000 readers, whose voices were borrowed for "Hey Bolt" | CC BY 4.0 | gilkeyio/librispeech-alignments |
 | kNN-VC and WavLM-Large | the tool that borrowed those voices; not shipped | MIT | bshall/knn-vc, microsoft/unilm |

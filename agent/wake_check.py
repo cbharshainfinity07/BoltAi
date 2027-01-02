@@ -33,13 +33,10 @@ class Waker:
     # woke Bolt at ear 1.1, person 0.09. Costs none of 8,000 tries with strangers' calls: the lowest that woke it in a calm room had 0.68
     PERSON = 0.3
     SLOPE = 1.0                            # what the ear's word is worth next to the strict check's
-    # With the judge (load_judge) every wake is decided on all three words together, also one the ear alone is sure of, up to CERTAIN: in 43.6 h
-    # of television talk and debates (VoxConverse, 2027-01-01) the ear alone was "sure" 1.0 to 4.5 of nothing at all, mostly with music behind it
-    # Most false wakes are in loud rooms, so those ask for more: `loudness` is 0 in a calm room (up to CALM_ROOM) and 1 from four times that on
-    # Chosen on 2027-01-02 from the scores of 6,000 calls and 62 h of talk: 94.5% of the calls (89.4% without the judge) and 8 false wakes (20);
-    # 1,000 calls that had no part in it: 94.7% (88.8%). The ear asks a little earlier then; at -3 it would ask four times as often for 0.1%
-    JUDGED, CERTAIN, ASK_JUDGED = (1.5, 0.4, 2.0, 4.0, -6.7), 6.0, -1.5    # ear, strict check, judge, a loud room's price; what they must add up to
-    NOTHING = -22.0                                                        # the strict check finds nothing like it; less counts as this
+    # With the judge (load_judge) every wake is decided on three scores added up: the ear, the judge, and how likely Bolt's own speech model
+    # finds the words "Hey Bolt". The strict check is no longer asked. Numbers and where they come from: docs/DEVLOG.md, 2027-01-02
+    JUDGED, LEAST, CERTAIN, ASK_JUDGED = (0.5, 2.0, 1.0), -8.2, 6.0, -1.5  # ear, judge, words; what they must add up to; an ear sure enough alone
+    UNSURE = 1.5                                                           # so little above LEAST is a doubtful wake (bolt_agent.py, DOUBT)
     judged = False                                                         # there is a judge
     LOOK, SETTLE = 9, 2                    # frames to keep looking after a reaction; frames without a better score before deciding
 
@@ -97,19 +94,14 @@ class Waker:
         late = [max(0, n) * 1280 for n in dict.fromkeys((self.early, self.behind))]
         return [x[: len(x) - n] for n in late if n < len(x) - 8000] or [x]
 
-    def passes(self, ear: float, check: float, room: float = 1.0, judge: float | None = None) -> bool:
-        if judge is not None:
-            a, c, j, price, least = self.JUDGED
-            return ear >= self.CERTAIN or a * ear + c * max(check, self.NOTHING) + j * judge - price * self.loudness(room) >= least
+    def passes(self, ear: float, check: float, room: float = 1.0) -> bool:
         return self.surely(ear, room) or check + self.SLOPE * ear >= (
             self.TOGETHER_STILL if room < self.STILL_ROOM else self.TOGETHER_CALM if room < self.CALM_ROOM else self.TOGETHER)
 
-    def loudness(self, room: float) -> float:
-        return float(np.clip(np.log(max(room, 1e-5) / self.CALM_ROOM) / np.log(4), 0, 1))
-
-    def quick(self, ear: float, judge: float | None, room: float = 1.0) -> bool:
-        """Ear and judge are so sure that the strict check, three times slower than the judge, couldn't change it any more."""
-        return judge is not None and self.passes(ear, self.NOTHING, room, judge)
+    def margin(self, ear: float, judge: float, words: float) -> float:
+        """With the judge: 0 or more is "Hey Bolt"."""
+        a, b, c = self.JUDGED
+        return a * ear + b * judge + c * words - self.LEAST
 
     def surely(self, ear: float, room: float) -> bool:
         """Sure enough to wake without the strict check."""
@@ -154,11 +146,48 @@ def just_the_phrase(x: np.ndarray) -> np.ndarray:
 
 
 def load_judge(whisper, models):
-    """The judge, or None where its file isn't there: a small network on what Bolt's own speech model (small.en, taught with real people in
-    noisy rooms) hears in the same 2 seconds. That model is in memory anyway, and two seconds take it 70 ms (i5-13450HX)."""
-    from ear import Ear
+    """The judge, or None where its file isn't there, or where the speech model is a plain Whisper: that one can't listen to only 2 seconds."""
     f = models / "hey_bolt_judge.onnx"
-    return Ear(whisper, f) if f.exists() else None
+    return Judge(whisper, f) if f.exists() and getattr(whisper, "short", False) else None
+
+
+class Judge:
+    """Bolt's own speech model (small.en, taught with real people in noisy rooms) listens once to the last 2 seconds, and answers twice:
+    a small network on what it hears (the judge), and how well the words fit. Called fast, "Hey Bolt" sounds like "Hey board" or "Hey Burt" to
+    it, and those tell calls from other talk better than the right spelling; how well a mere "the" fits says how much any word would.
+    Together they are far better than the strict check by Whisper base. The model is in memory anyway."""
+    SOUNDS, ANY = (" Hey board", " Hey Burt"), " the"
+
+    def __init__(self, whisper, head):
+        from ear import Ear
+        self.ear, self.w = Ear(whisper, head), whisper
+        self.start, self.words = spelled(whisper, [*self.SOUNDS, self.ANY])
+
+    def scores(self, sounds) -> tuple[float, float]:
+        """(judge, words), the best of the sounds: -10 (no) to 10 for the judge, about -25 to 5 for the words."""
+        heard = self.ear.hear(sounds)
+        judge = self.ear.head.run(None, {"heard": heard})[0].max()
+        words = -99.0
+        for x in heard:
+            *ways, other = likely(self.w, x[None], self.start, self.words, heard.shape[1])
+            words = max(words, max(ways) - 0.5 * other)
+        return float(judge), words
+
+
+def spelled(whisper, phrases=SOUNDS):
+    """What the decoder starts with, and the phrases, as its numbers."""
+    tk = whisper.hf_tokenizer
+    start = [tk.token_to_id("<|startoftranscript|>"), tk.token_to_id("<|notimestamps|>")]
+    if whisper.model.is_multilingual:
+        start[1:1] = [tk.token_to_id("<|en|>"), tk.token_to_id("<|transcribe|>")]
+    return start, [tk.encode(s, add_special_tokens=False).ids for s in phrases]
+
+
+def likely(whisper, heard, start, words, steps: int) -> list[float]:
+    """Log probability of each phrase: about -1 (certain) to -30 (nothing like it)."""
+    import ctranslate2
+    r = whisper.model.align(ctranslate2.StorageView.from_array(np.ascontiguousarray(np.repeat(heard, len(words), 0))), start, words, steps)
+    return [max(-30.0, float(np.log(np.asarray(a.text_token_probs)[: len(w)] + 1e-9).sum())) for a, w in zip(r, words)]
 
 
 class WakeCheck:
@@ -171,20 +200,12 @@ class WakeCheck:
     def __init__(self, whisper, frames=800):
         """frames: how much sound Whisper is given, in 10 ms; the rest is silence. It always got 30 s, for a phrase of one second. With 8 s
         it tells calls from other talk as well as before (192 sounds: 99.9% and 83.4% in a crowd, against 100% and 83.3%), 8 times faster."""
-        self.w, tk, self.frames = whisper, whisper.hf_tokenizer, frames
-        self.words = [tk.encode(s, add_special_tokens=False).ids for s in SOUNDS]
-        self.start = [tk.token_to_id("<|startoftranscript|>"), tk.token_to_id("<|notimestamps|>")]
-        if whisper.model.is_multilingual:
-            self.start[1:1] = [tk.token_to_id("<|en|>"), tk.token_to_id("<|transcribe|>")]
+        self.w, self.frames = whisper, frames
+        self.start, self.words = spelled(whisper)
 
     def score(self, pcm: np.ndarray) -> float:
-        """Log probability of the best-fitting way of saying it: about -1 (certain) to -30 (nothing like it)."""
-        import ctranslate2
         x = np.asarray(pcm, np.float32)
         x = x / (np.abs(x).max() + 1e-6) * 0.5
         n = min(len(x), self.frames * 160)
         f = self.w.feature_extractor(np.pad(x[:n], (0, self.frames * 160 - n)))[:, : self.frames]
-        e = np.asarray(self.w.encode(f))
-        r = self.w.model.align(ctranslate2.StorageView.from_array(np.ascontiguousarray(np.repeat(e, len(self.words), 0))),
-                               self.start, self.words, max(2, n // 160))
-        return max(float(np.log(np.asarray(a.text_token_probs)[: len(w)] + 1e-9).sum()) for a, w in zip(r, self.words))
+        return max(likely(self.w, np.asarray(self.w.encode(f)), self.start, self.words, max(2, n // 160)))

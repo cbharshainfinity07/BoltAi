@@ -1439,3 +1439,40 @@ Bolt woke by itself once: the first listener and the ear were fooled (ear 1.1), 
 - Asking the strict check to agree with every "sure" in a calm room would have stopped it too, but loses 5 to 6 in 100 calls, so that was left out.
 - `tests/voice/deaf_test.py` has the case: the same noise must not wake it, a voice in the same room must.
 - Still untested: a whole day of fan noise on a real laptop. Real people talking nearby can still wake it now and then.
+
+## A judge for doubtful wakes (2027-01-02, not switched on yet)
+
+98.9 hours of other people's talk (meetings from AMI, debates and talk shows from VoxConverse, companies' phone conferences from Earnings-22, all sorts from the People's Speech) showed what the earlier exams hadn't: today's rules wake Bolt 27 times in it, 16 times in a loud room, mostly with music or noise behind the talk, where the ear was "sure" (1.0 to 4.5) of nothing at all. "0 false wakes" came from meetings and reading aloud, which are easier.
+
+**The judge** is a small network (1.3 million numbers, 5 MB) on what Bolt's own small.en hears in the last two seconds. That model is in memory anyway. It learned from real calls, borrowed voices and 4,885 moments in 100 hours of talk (AMI's training part, VoxConverse's development part) that had sounded like "Hey Bolt". The exam recordings had no part in that. Three more judges, one of them wider, and mixtures of them, were no better.
+
+**The words.** The same listening also says how well words fit. Asked about "Hey Bolt" in its right spelling, small.en is a poor judge. Called fast, the words sound like "Hey board" or "Hey Burt" to it, and the better of those two, minus half of how well a mere "the" fits, tells calls from talk much better.
+
+**The rule:** half the ear, twice the judge, and the words must add up to -8.2. From ear 6 on the ear alone is enough. The strict check (Whisper base) is no longer asked: with it the result was the same within a few tenths of a percent, for twice the time. Judge and words take 98 ms together with two threads, the strict check 175 (i5-13450HX). A wake the ear was sure of used to come at once and now waits for that too.
+
+| | Today | New |
+|---|---|---|
+| 4,000 calls by 500 strangers, in rooms that had no part in choosing | 88.8% | 92.3% |
+| of them, real people's own voices | 80.3% | 85.8% |
+| normal / very quiet / far away | 93 / 90 / 88% | 95 / 95 / 94% |
+| music / loud fan / people talking | 95 / 95 / 84% | 96 / 92 / 87% |
+| cheap microphone / far away with people talking | 89 / 75% | 93 / 87% |
+| The owner's 96 calls: quiet, people, noise (32 each) | 28, 16, 31 | 29, 21, 27 |
+| False wakes in 98.9 h of talk | 27 | 9 |
+| of them in a calm room | 11 | 3 |
+| Of the false wakes, marked as doubtful (Bolt goes quiet by itself if the words weren't for it) | 9 of 27 | 8 of 9 |
+| Wakes of strangers marked as doubtful | 31% | 11% |
+| False wakes in 8.3 h of music | 9 | 0 |
+| False wakes in 4.7 h of household and street noise | 0 | 0 |
+
+How far to trust it:
+- The calls: the same 500 voices as in choosing, but with new rooms, noise and other talk around them, run through the real code. The gain is 2.4 to 4.6 points (95% range over voices).
+- The false wakes were counted on the talk the rule was chosen on, from the looks and sounds the exams had saved. With the limit chosen on one half of the talk and counted on the other, it was about 92% of the calls at 8 to 12 false wakes. The choice of the words (about 30 kinds tried) had seen all of it, so expect 10 or a few more elsewhere, not 9.
+- **With a loud fan it hears less than today**: 92 instead of 95 of 100 strangers' calls, the owner's 27 instead of 31 of 32. Most of today's false wakes are in loud rooms, and nothing tried kept both.
+- Reading aloud (22.7 h, 0 false wakes today) was not counted again with this rule: those exams hadn't saved the sounds. An earlier rule with the same judge had 1 to 3.
+- What happens after waking was not examined again: it is the same code and speech model. Nothing ran on a PC with two cores; there the new check should take about as long as with one thread here, 162 ms and up, against 268.
+- Three rules before this one looked good and weren't. The first counted calls whose sound hadn't been saved as certain. The second asked more of loud rooms and was worse than today on Earnings-22 and the People's Speech. Rules are now chosen only from looks that all have their scores, and looked at again on sounds that had no part in it.
+
+Scripts: `training/speech/jlocal.py`, `jphr.py`, `jfit5.py` (choosing), `jfinalrun.py`, `owner_judge.py`, `quietrun.py` (final code). Runs on GitHub: 53148137972, 53175119160, 53175137422, 53181316685.
+
+**Private repo.** Since 2027-01-01 the tests fetch the speech model with GitHub's own token, because the plain link gives 404 in a private repo.
