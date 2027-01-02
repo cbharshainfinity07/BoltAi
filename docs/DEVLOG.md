@@ -1477,6 +1477,24 @@ How far to trust it:
 
 **A fifth judge was no better.** It was taught with 1,202 more sounds of talk that had made the ear doubt. On talk it hadn't learned from, at 10 false wakes, it heard 88.6% of the calls, today's judge 90.6%, both together 90.3%. Teaching another head doesn't help; what is left has to come from somewhere else.
 
+**A neutral ear for the doubtful ones (2027-01-02, evening).** The false wakes left over sounded nothing like "Hey Bolt": "okay, folks", "is open to people". Bolt's own small.en has been taught so many commands that it writes "Hey Bolt" for almost any short bit of talk. Plain Whisper base, which Bolt carries anyway and which was never taught anything about Bolt, writes what was said. So it is asked how well "Hey, Bolt." fits, against the best it can think of itself: `0.7 * log P("Hey, Bolt.") - 0.6 * best free text`. That is added to half the ear, 1.9 times the judge and 0.7 times the words, and all of it must reach -16, in a calm room -14 (`Waker.margin`). About half of the calls are so clear that it needn't be asked; else it takes some 140 ms with two threads.
+
+| | Judge alone | With the neutral ear |
+|---|---|---|
+| 4,000 calls by 500 strangers | 90.9% | 91.6% |
+| of them, real people's own voices | 83.2% | 84.9% |
+| normal / very quiet / far away | 93 / 94 / 93% | 96 / 96 / 94% |
+| music / loud fan / people talking | 95 / 90 / 86% | 96 / 92 / 86% |
+| cheap microphone / far away with people talking | 93 / 84% | 93 / 80% |
+| False wakes in the 424 h used for choosing | 31 | 19 |
+| **False wakes in 285.5 h of new talk, no part in choosing** | **15** (7 in calm rooms) | **8** (4 in calm rooms) |
+| The same with the ears of 0.2.5 | 34 (24) | |
+| The owner's 96 calls: quiet, people, noise (32 each) | 29, 21, 27 | 27, 17, 29 |
+
+The price: far away with people talking it hears 4 in 100 calls fewer, and of the owner's 96 saved calls 73 instead of 77 (the ears of 0.2.5: 75). The limit for loud rooms was -15.5 at first and was eased to -16 after that, because calls among talking people had fallen from 86 to 83%.
+
+**The second ear slept badly.** It ran for every sound the first ear found a little like speech, also for a fan or music, and took 0.7 of a processor core on average over an afternoon. Now Silero (5 ms) says first whether anybody is talking at all (`Waker.someone`).
+
 Scripts: `training/speech/jlocal.py`, `jphr.py`, `jfit5.py` (choosing), `jfinalrun.py`, `owner_judge.py`, `quietrun.py` (final code). Runs on GitHub: 53148137972, 53175119160, 53175137422, 53181316685; 53232996151 and 53232996173 (hard test), 53232996530 (first new talk), 53236873114 and 53241822932 (second new talk).
 
 **Private repo.** The tests fetch the speech model with GitHub's own token, because the plain link gives 404 while the repo is private (2027-01-01 to 02).
