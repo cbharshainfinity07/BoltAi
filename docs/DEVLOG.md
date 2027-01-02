@@ -1473,6 +1473,10 @@ How far to trust it:
 - The calls are the same 500 voices as in choosing, with new rooms, noise and other talk around them. The limits were tightened afterwards on the scores of those exams.
 - Requests are understood as well as before: 93.7% and 94.3% in all conditions, normal voices 100%.
 
+**More new talk, counted afterwards.** Three lots that had no part in choosing, 371.8 hours in all (People's Speech and Earnings-22): 46 false wakes with today's rules, 35 with the new ones; in calm rooms 27 and 24. So about a quarter fewer, and hardly any fewer in calm rooms. One of the 62 recordings is missing.
+
+**A fifth judge was no better.** It was taught with 1,202 more sounds of talk that had made the ear doubt. On talk it hadn't learned from, at 10 false wakes, it heard 88.6% of the calls, today's judge 90.6%, both together 90.3%. Teaching another head doesn't help; what is left has to come from somewhere else.
+
 Scripts: `training/speech/jlocal.py`, `jphr.py`, `jfit5.py` (choosing), `jfinalrun.py`, `owner_judge.py`, `quietrun.py` (final code). Runs on GitHub: 53148137972, 53175119160, 53175137422, 53181316685; 53232996151 and 53232996173 (hard test), 53232996530 (first new talk), 53236873114 and 53241822932 (second new talk).
 
 **Private repo.** The tests fetch the speech model with GitHub's own token, because the plain link gives 404 while the repo is private (2027-01-01 to 02).
