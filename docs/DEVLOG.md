@@ -1473,7 +1473,7 @@ How far to trust it:
 - The calls are the same 500 voices as in choosing, with new rooms, noise and other talk around them. The limits were tightened afterwards on the scores of those exams.
 - Requests are understood as well as before: 93.7% and 94.3% in all conditions, normal voices 100%.
 
-**More new talk, counted afterwards.** Three lots that had no part in choosing, 371.8 hours in all (People's Speech and Earnings-22): 46 false wakes with today's rules, 35 with the new ones; in calm rooms 27 and 24. So about a quarter fewer, and hardly any fewer in calm rooms. One of the 62 recordings is missing.
+**More new talk, counted afterwards.** Three lots that had no part in choosing, 318.2 hours in all (People's Speech and Earnings-22): 37 false wakes with the old rules, 27 with the new ones; in calm rooms 23 and 18. So about a quarter fewer. (An earlier version of this note said 46 and 35 in 371.8 hours. That was wrong: People's Speech offers the same recordings under two names, `clean` and `clean_sa`, so eight recordings shared talk with lots already counted or used for choosing. They are left out now; `training/speech/cleancount.py` finds them by the exact numbers of each doubtful moment.)
 
 **A fifth judge was no better.** It was taught with 1,202 more sounds of talk that had made the ear doubt. On talk it hadn't learned from, at 10 false wakes, it heard 88.6% of the calls, today's judge 90.6%, both together 90.3%. Teaching another head doesn't help; what is left has to come from somewhere else.
 
