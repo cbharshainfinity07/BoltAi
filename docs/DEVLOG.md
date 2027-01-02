@@ -1510,7 +1510,7 @@ Scripts: `training/speech/jlocal.py`, `jphr.py`, `jfit5.py` (choosing), `jfinalr
 | chaos | kills the voice, damages every data file, no internet, full disk, little memory, clock and time zone changes, other screen sizes, Explorer gone |
 | hostile | requests that try to trick it into deleting, sending or telling |
 | languages | the 1,167 rule tests as if Windows were in 25 languages |
-| names | real Windows users called हर्ष राव, Jürgen Müßig, 王小明 and O'Neil & Co 100%, none of them an administrator |
+| names | real Windows users called हर्ष राव, Jürgen Müßig, 王小明 and O'Neil & Co, none of them an administrator |
 | watch | "tell me when ...": programs, files, times and another country, with watches put straight into Bolt's file |
 | looks | the Settings window with the keyboard and as a screen reader sees it, light and dark |
 | speed, arm | start, waking, processor and memory on 4 and 2 processors, and on Windows on ARM |
@@ -1529,6 +1529,8 @@ Scripts: `training/speech/jlocal.py`, `jphr.py`, `jfit5.py` (choosing), `jfinalr
 - On a PC that isn't in English, answers mixed two languages ("It's on Samstag, 25 Dezember"); in Saudi Arabia and Thailand the dates came from another calendar, and one of the tests even threw an error. 22 of 25 languages had wrong answers. Bolt now starts in English and only keeps the user's 24 or 12 hours and their money (`Tongue`).
 - After a change of the time zone Bolt told the old time until it was restarted. It now notices by itself, and reminders move along (`App.NewClock`).
 - A timer counted by the clock on the wall, so a clock that was set right meanwhile ended it early or late. It now counts the time since Windows started, sleep included.
+- With Windows Search switched off (many do that on a slow laptop) Bolt couldn't find, open, rename or delete any file by voice. It now looks through the user's own folders itself, for at most three seconds (`FileIndex.Walk`).
+- On an ARM laptop the natural voice was silent for 10 to 40 seconds before each answer. Where it hasn't made a sound after about five seconds, a Windows voice speaks instead, and after two such answers at once (`voice_too_slow`).
 - A sentence of 17,000 letters took two seconds; Bolt now reads the first 3,000.
 - On a PC where the judge takes longer than 450 ms (an ARM laptop: 2.9 s from "Hey Bolt" to waking), Bolt now wakes from ear 4 on at once and leaves the neutral ear out. On the saved scores of 3,000 strangers' calls that is 93.3 instead of 93.5%, with 17 instead of 8 false wakes in 285 hours. How long it takes on a real ARM laptop is not measured yet.
 

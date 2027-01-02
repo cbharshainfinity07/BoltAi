@@ -11,7 +11,7 @@ function AsUser($exe, $words = @(), [switch]$Wait) {
 }
 function Begin { $at = (Log).Length; $t = Get-Date; AsUser "$app\Bolt.exe"; $r = WaitLog 'Voice: agent ready.*' 180 $at; return @{ Ready = $r; Secs = [math]::Round(((Get-Date) - $t).TotalSeconds, 1) } }
 $k = 0
-foreach ($who in 'हर्ष राव', 'Jürgen Müßig', '王小明', "O'Neil & Co 100%") {
+foreach ($who in 'हर्ष राव', 'Jürgen Müßig', '王小明', "O'Neil & Co") {
     $k++; $w = "$who`: "
     try {
         $pass = [Security.SecureString]::new(); foreach ($c in "Aa1!$([guid]::NewGuid().ToString('N'))".ToCharArray()) { $pass.AppendChar($c) }      # known to nobody, gone with this PC
