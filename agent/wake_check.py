@@ -40,7 +40,12 @@ class Waker:
     LOST, CLEAR = 2.0, 14.0                                                # the first three alone, so far from LEAST: "no" and "yes" without asking plain
     CERTAIN, ASK_JUDGED = 8.0, -1.5                                        # an ear sure enough alone; below this nobody is asked
     UNSURE = 2.0                                                           # so little above LEAST is a doubtful wake (bolt_agent.py, DOUBT)
+    # A slow PC (an ARM laptop that has to translate Bolt's code: 2.9 s from "Hey Bolt" to waking): without the plain model, which would double the wait,
+    # and the ear alone is enough sooner, which wakes half the calls at once. Hears 93.3 instead of 93.5% of 3,000 strangers' calls, with 17 instead of 8
+    # false wakes in 285 h of talk (0.2.5: 92.1%, 34). 2027-01-02
+    SLOW_MS, JUDGED_SLOW, LEAST_SLOW, CALM_SLOW, CERTAIN_SLOW = 450, (0.5, 2.0, 1.0), -8.2, -7.2, 4.0
     judged = False                                                         # there is a judge
+    slow = 0                                                               # how often in a row the judge took long; 2 or more: a slow PC
     vad = None                                                             # the talk detector: with it, the ear only works while somebody talks
     LOOK, SETTLE = 9, 2                    # frames to keep looking after a reaction; frames without a better score before deciding
 
@@ -110,6 +115,9 @@ class Waker:
     def margin(self, ear: float, judge: float, words: float, room: float, plain=None) -> float:
         """With the judge: 0 or more is "Hey Bolt". plain(): what a speech model that never learned about Bolt thinks; it takes 130 ms and is
         only asked where it can still change the answer."""
+        if self.slow >= 2:
+            a, b, c = self.JUDGED_SLOW
+            return a * ear + b * judge + c * words - (self.CALM_SLOW if room < self.CALM_ROOM else self.LEAST_SLOW)
         a, b, c = self.JUDGED
         m = a * ear + b * judge + c * words - (self.LEAST_CALM if room < self.CALM_ROOM else self.LEAST)
         if not plain or not self.PLAIN[0]:
@@ -119,8 +127,12 @@ class Waker:
     def surely(self, ear: float, room: float) -> bool:
         """Sure enough to wake without the strict check."""
         if self.judged:
-            return ear >= self.CERTAIN
+            return ear >= (self.CERTAIN_SLOW if self.slow >= 2 else self.CERTAIN)
         return ear >= (self.YES_STILL if room < self.STILL_ROOM else self.YES)
+
+    def took(self, ms: float, times: int = 1):
+        """How long the judge needed. Once may be a busy moment; a PC that is fast again is soon treated as one."""
+        self.slow = min(3, self.slow + times) if ms >= self.SLOW_MS else max(0, self.slow - 1)
 
     def turned_down(self):
         """The strict check said no to a "sure": listen again soon, as after a "maybe"."""

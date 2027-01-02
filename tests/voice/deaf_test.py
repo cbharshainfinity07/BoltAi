@@ -67,8 +67,9 @@ if __name__ == "__main__":
     # asked, and the plain speech model (plain) only where it can change the answer: None means it must not be asked
     for name, ear, judge, said, plain, should in (("television, the ear sure", 2.6, -2.0, -17.0, None, False), ("a call the judge hears", .2, 8.0, -9.0, None, True),
                                                   ("a call only the ear hears well", 8.5, None, None, None, True), ("a doubtful call, and plain words fit worse", 1.0, 1.0, -8.0, -6.0, True),
-                                                  ("\"okay, folks\"", 1.0, 1.0, -8.0, -14.0, False)):
-        ag = agent(); ag.waker = wake_check.Waker(None, every=1); ag.waker.judged = True; ag.waker.feed = lambda top, sound, e=ear: ("sure" if e >= 1 else "maybe", e) if top > .5 else (None, 0.0)
+                                                  ("\"okay, folks\"", 1.0, 1.0, -8.0, -14.0, False),
+                                                  ("slow PC: the ear fairly sure", 4.5, None, None, None, True), ("slow PC: a doubtful call", 1.0, 1.0, -8.0, None, True), ("slow PC: television", 2.6, -2.0, -17.0, None, False)):
+        ag = agent(); ag.waker = wake_check.Waker(None, every=1); ag.waker.judged = True; ag.waker.slow = 3 if name.startswith("slow") else 0; ag.waker.feed = lambda top, sound, e=ear: ("sure" if e >= 1 else "maybe", e) if top > .5 else (None, 0.0)
         never = lambda *a, n=name: logged.append(f"error: {n} asked somebody it needn't")
         ag.judge = types.SimpleNamespace(scores=never if judge is None else lambda sounds, j=judge, s=said: (j, s)); ag.checker = types.SimpleNamespace(score=never, plain=never if plain is None else lambda x, v=plain: v)
         wake_check.person_heard, wake_check.room_level = (lambda vad, x: .9), (lambda x: .03); checks[name] = None; logged.clear()

@@ -138,6 +138,11 @@ class Agent:
             self.waker, self.follower = Waker(ear), Follower(ear, MODELS / "hey_bolt_follow.onnx")
             self.judge = load_judge(self.whisper, MODELS)
             self.waker.judged = self.judge is not None
+            if self.judge:                                         # once for nothing: is this a slow PC? (and the slow first time is over)
+                self.judge.scores([np.zeros(32000, np.float32)])
+                t0 = time.perf_counter()
+                self.judge.scores([np.zeros(32000, np.float32)])
+                self.waker.took((time.perf_counter() - t0) * 1000, 2)
             self.waker.vad = self.vad
         self.load_cleaner()
         self.recent: "collections.deque[np.ndarray]" = collections.deque(maxlen=25)      # 2 s
@@ -336,6 +341,7 @@ class Agent:
             score = -99.0
             if self.judge:
                 judge, said = self.judge.scores([whole])
+                self.waker.took((time.perf_counter() - t0) * 1000)
                 asked = []                                     # what the plain speech model said, if it was asked
                 margin = self.waker.margin(ear, judge, said, room, lambda: asked.append(self.checker.plain(whole)) or asked[0])
                 answer["total"], answer["ok"], why = DOUBT + margin - self.waker.UNSURE, margin >= 0, f"judge {judge:.1f}, words {said:.1f}"
