@@ -11,7 +11,7 @@ on:
         description: Other limits for waking, as "YES ASK TOGETHER NOTICE [SLOPE]" (wake_check.py)
         default: ""
       judged:
-        description: Other limits with the judge, as "EAR JUDGE WORDS LEAST CERTAIN" (wake_check.py)
+        description: Other limits with the judge, as "EAR JUDGE WORDS LEAST CALM CERTAIN" (wake_check.py)
         default: ""
       small:
         description: As on a slow laptop, which looks only at every third frame

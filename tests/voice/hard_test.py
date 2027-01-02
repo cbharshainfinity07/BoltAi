@@ -76,8 +76,8 @@ class Listener:
             from wake_check import load_judge
             self.judge = load_judge(hearing.load(AGENT / "models/whisper-small.en", threads), AGENT / "models")
             self.waker.judged = self.judge is not None
-            if j := os.environ.get("JUDGED"):                                # other limits with the judge: "EAR JUDGE WORDS LEAST CERTAIN"
-                *Waker.JUDGED, Waker.LEAST, Waker.CERTAIN = map(float, j.split())
+            if j := os.environ.get("JUDGED"):                                # other limits with the judge: "EAR JUDGE WORDS LEAST CALM CERTAIN"
+                *Waker.JUDGED, Waker.LEAST, Waker.LEAST_CALM, Waker.CERTAIN = map(float, j.split())
 
     def feed(self, top, get):
         """top: the wake word models' best score; get(n): the last n frames. Returns None or {kind, ear, check, ok}."""
@@ -95,7 +95,7 @@ class Listener:
         nobody = person < self.waker.PERSON
         if self.judge:                                                       # Bolt itself no longer asks the strict check then; here it's kept to compare
             judge, words = self.judge.scores([sound(25)])
-            margin = self.waker.margin(ear, judge, words)
+            margin = self.waker.margin(ear, judge, words, room)
             ok, more = self.waker.surely(ear, room) or margin >= 0, {"judge": round(judge, 2), "words": round(words, 2), "margin": round(margin, 2)}
             more["unsure"] = ok and not self.waker.surely(ear, room) and margin < self.waker.UNSURE
         else:

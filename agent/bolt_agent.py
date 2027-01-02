@@ -335,7 +335,7 @@ class Agent:
             score = -99.0
             if self.judge:
                 judge, said = self.judge.scores([whole])
-                margin = self.waker.margin(ear, judge, said)
+                margin = self.waker.margin(ear, judge, said, room)
                 answer["total"], answer["ok"], why = DOUBT + margin - self.waker.UNSURE, margin >= 0, f"judge {judge:.1f}, words {said:.1f}"
             else:
                 for sound in sounds:

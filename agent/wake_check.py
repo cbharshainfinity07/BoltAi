@@ -35,7 +35,8 @@ class Waker:
     SLOPE = 1.0                            # what the ear's word is worth next to the strict check's
     # With the judge (load_judge) every wake is decided on three scores added up: the ear, the judge, and how likely Bolt's own speech model
     # finds the words "Hey Bolt". The strict check is no longer asked. Numbers and where they come from: docs/DEVLOG.md, 2027-01-02
-    JUDGED, LEAST, CERTAIN, ASK_JUDGED = (0.5, 2.0, 1.0), -8.2, 6.0, -1.5  # ear, judge, words; what they must add up to; an ear sure enough alone
+    JUDGED, LEAST, CERTAIN, ASK_JUDGED = (0.5, 2.0, 1.0), -8.2, 8.0, -1.5  # ear, judge, words; what they must add up to; an ear sure enough alone
+    LEAST_CALM = -7.2                                                      # below CALM_ROOM: at -8.2, 14 false wakes in 69 h of new talk, 11 before the judge
     UNSURE = 1.5                                                           # so little above LEAST is a doubtful wake (bolt_agent.py, DOUBT)
     judged = False                                                         # there is a judge
     LOOK, SETTLE = 9, 2                    # frames to keep looking after a reaction; frames without a better score before deciding
@@ -98,10 +99,10 @@ class Waker:
         return self.surely(ear, room) or check + self.SLOPE * ear >= (
             self.TOGETHER_STILL if room < self.STILL_ROOM else self.TOGETHER_CALM if room < self.CALM_ROOM else self.TOGETHER)
 
-    def margin(self, ear: float, judge: float, words: float) -> float:
+    def margin(self, ear: float, judge: float, words: float, room: float) -> float:
         """With the judge: 0 or more is "Hey Bolt"."""
         a, b, c = self.JUDGED
-        return a * ear + b * judge + c * words - self.LEAST
+        return a * ear + b * judge + c * words - (self.LEAST_CALM if room < self.CALM_ROOM else self.LEAST)
 
     def surely(self, ear: float, room: float) -> bool:
         """Sure enough to wake without the strict check."""

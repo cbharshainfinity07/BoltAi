@@ -11,7 +11,7 @@ on:
         description: Other limits for waking, as "YES ASK TOGETHER NOTICE" (wake_check.py)
         default: ""
       judged:
-        description: Other limits with the judge, as "EAR JUDGE WORDS LEAST CERTAIN" (wake_check.py)
+        description: Other limits with the judge, as "EAR JUDGE WORDS LEAST CALM CERTAIN" (wake_check.py)
         default: ""
       parts:
         description: A JSON list of LibriSpeech "clean.360/0001" or AMI "sdm/train-00000-of-00019" or "voxconverse/resolve/main/data/dev-00000-of-00005"
