@@ -1,0 +1,200 @@
+# The severe test, before a release: one BoltSetup.exe is built and then used, broken, attacked, slowed down and left running for hours on many fresh
+# Windows PCs (tests/severe). Started by hand.
+name: Severe test
+
+on:
+  workflow_dispatch:
+    inputs:
+      judge:
+        description: A judge from the release "lab" to put in, or "" for what is in the repo
+        default: judge_b.onnx
+      minutes:
+        description: How long the run without a break takes
+        default: "300"
+      only:
+        description: Only these parts, e.g. "chaos hostile"; empty = all
+        default: ""
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build the installer
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Get Inno Setup
+        shell: pwsh
+        run: |
+          if (-not (Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe")) { choco install innosetup -y --no-progress }
+      - name: Get the speech model and the judge
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          JUDGE: ${{ inputs.judge }}
+        run: |
+          gh release download speech-2 -p bolt-speech-2.zip -D agent/models --skip-existing
+          if [ -n "$JUDGE" ]; then gh release download lab -p "$JUDGE" -O agent/models/hey_bolt_judge.onnx --clobber; fi
+      - shell: pwsh
+        run: ./installer/build.ps1
+      - uses: actions/upload-artifact@v7
+        with:
+          name: BoltSetup
+          path: installer/out/BoltSetup.exe
+          compression-level: 0
+          retention-days: 5
+
+  words:
+    name: Storm of odd sentences (${{ matrix.seed }})
+    if: ${{ !inputs.only || contains(inputs.only, 'words') }}
+    runs-on: windows-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        seed: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+      - shell: bash
+        run: |
+          set -o pipefail
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+          dotnet run --project tests/severe/words -c Release -- 250000 ${{ matrix.seed }}0000000 | tee -a "$GITHUB_STEP_SUMMARY" || { echo '```' >> "$GITHUB_STEP_SUMMARY"; exit 1; }
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+
+  use:
+    name: ${{ matrix.name }}
+    needs: build
+    if: ${{ !inputs.only || contains(inputs.only, matrix.part) }}
+    runs-on: ${{ matrix.pc || 'windows-latest' }}
+    timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { part: cases, name: "Use cases 1", run: "use_cases.ps1 -Cases siri,daily,weather" }
+          - { part: cases, name: "Use cases 2", run: "use_cases.ps1 -Cases hard,tough,glow" }
+          - { part: cases, name: "Use cases 3", run: "use_cases.ps1 -Cases handy,new,followup" }
+          - { part: cases, name: "Use cases 4", run: "use_cases.ps1 -Cases m2,m3,m4,m5" }
+          - { part: cases, name: "Use cases 5", run: "use_cases.ps1 -Cases watch" }
+          - { part: chaos, name: "Breaking things", run: "chaos.ps1" }
+          - { part: hostile, name: "Hostile requests", run: "hostile.ps1 -Many 150" }
+          - { part: speed, name: "Speed and load", run: "speed.ps1" }
+          - { part: soak, name: "Hours without a break", run: "soak.ps1 -Minutes $env:MINUTES" }
+          - { part: chaos, name: "Breaking things (Windows Server 2022)", run: "chaos.ps1", pc: windows-2022 }
+          - { part: arm, name: "Windows 11 on ARM: speed", run: "speed.ps1", pc: windows-11-arm }
+          - { part: arm, name: "Windows 11 on ARM: use cases", run: "use_cases.ps1 -Cases siri,handy", pc: windows-11-arm }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - uses: actions/download-artifact@v8
+        with:
+          name: BoltSetup
+      - shell: pwsh
+        env:
+          MINUTES: ${{ inputs.minutes }}
+        run: ./tests/severe/${{ matrix.run }} -Setup "$PWD\BoltSetup.exe" -Out out
+      - if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: ${{ matrix.part }} ${{ strategy.job-index }}
+          path: out
+          retention-days: 14
+
+  install:
+    name: Installer (${{ matrix.from && format('from {0}', matrix.from) || matrix.pc }})
+    needs: build
+    if: ${{ !inputs.only || contains(inputs.only, 'install') }}
+    runs-on: ${{ matrix.pc || 'windows-latest' }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { from: v0.1.0 }
+          - { from: v0.2.0 }
+          - { from: v0.2.2 }
+          - { from: v0.2.5 }
+          - { pc: windows-2022 }
+          - { pc: windows-11-arm }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: BoltSetup
+      - if: matrix.from
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release download ${{ matrix.from }} -R $env:GITHUB_REPOSITORY -p BoltSetup.exe -D before
+      - shell: pwsh
+        run: ./tests/installer/installer_test.ps1 -Setup "$PWD\BoltSetup.exe" -Out installer-test ${{ matrix.from && '-Before before\BoltSetup.exe' || '' }}
+      - if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: installer ${{ strategy.job-index }}
+          path: installer-test
+          retention-days: 14
+
+  safety:
+    name: Known holes in what Bolt uses, and secrets
+    if: ${{ !inputs.only || contains(inputs.only, 'safety') }}
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - shell: bash
+        run: |
+          bad=0; say() { echo "$1" | tee -a "$GITHUB_STEP_SUMMARY"; }
+          dotnet restore src/Bolt.Shell -v q; dotnet list src/Bolt.Shell package --vulnerable --include-transitive > net.txt; cat net.txt
+          if grep -qi "has the following vulnerable" net.txt; then say "❌ .NET packages with known holes"; sed 's/^/    /' net.txt >> "$GITHUB_STEP_SUMMARY"; bad=1; else say "✅ no known holes in the .NET packages"; fi
+          pip install -q pip-audit
+          if pip-audit -r agent/requirements.txt --no-deps --disable-pip > py.txt 2>&1 || pip-audit -r agent/requirements.txt > py.txt 2>&1; then say "✅ no known holes in the Python packages"; else cat py.txt; say "❌ Python packages with known holes"; sed 's/^/    /' py.txt >> "$GITHUB_STEP_SUMMARY"; bad=1; fi
+          # secrets, in every version of every file there ever was; only where, never what
+          git log --all -p --no-color -U0 | grep -aE "^\+" | grep -acE "gsk_[A-Za-z0-9]{30,}|hf_[A-Za-z0-9]{30,}|sk-[A-Za-z0-9]{30,}|ghp_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{30,}|AKIA[0-9A-Z]{16}|-----BEGIN [A-Z ]*PRIVATE KEY-----" > n.txt || true
+          if [ "$(cat n.txt)" = 0 ]; then say "✅ no keys anywhere in the history"; else say "❌ $(cat n.txt) lines in the history look like keys"; bad=1; fi
+          exit $bad
+
+  code:
+    name: Dangerous code (${{ matrix.language }})
+    if: ${{ !inputs.only || contains(inputs.only, 'safety') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      security-events: write
+      actions: read
+    strategy:
+      fail-fast: false
+      matrix:
+        language: [csharp, python, javascript-typescript, actions]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: github/codeql-action/init@v4
+        with:
+          languages: ${{ matrix.language }}
+          build-mode: none
+          queries: security-extended
+      - uses: github/codeql-action/analyze@v4
+        with:
+          category: ${{ matrix.language }}

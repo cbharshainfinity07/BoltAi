@@ -47,6 +47,7 @@ slow.Clear();
 Parallel.For(0, many, i => { var s = Make(new Random(unchecked(seed + i))); foreach (var (n, go) in readers) Try(n, go, s); });
 void Try(string n, Action<string> go, string s)
 {
+    if (s.Length > VoiceCommands.Longest) s = s[..VoiceCommands.Longest];      // as IslandWindow.OnHeard does
     Interlocked.Increment(ref asked); long t = Stopwatch.GetTimestamp();
     try { go(s); } catch (Exception e) { broke.TryAdd($"{n}: {e.GetType().Name} at {e.StackTrace?.Split('\n').FirstOrDefault(l => l.Contains("Bolt."))?.Trim().Split(" in ")[0]}", s.Length > 160 ? s[..160] + $"... ({s.Length})" : s); }
     double ms = Stopwatch.GetElapsedTime(t).TotalMilliseconds; if (ms > 250) slow.Add((ms, n, s));

@@ -192,6 +192,9 @@ public static partial class VoiceCommands
         return Rx($@"\b(in|after|for|every|next) for {unit}").Replace(raw, "$1 4 ");
     }
 
+    /// <summary>More letters than this is no request (four minutes of talk); a phone could send any length, and 17,000 took 2 seconds to read.</summary>
+    public const int Longest = 3000;
+
     public static VoiceIntent Parse(string raw)
     {
         raw = NumbersHeard(raw);

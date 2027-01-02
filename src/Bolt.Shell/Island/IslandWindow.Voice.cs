@@ -337,6 +337,7 @@ public sealed partial class IslandWindow
     void OnHeard(string text, int ms, IReadOnlyList<string>? maybe = null)
     {
         if (!_ai) return;
+        if (text.Length > VoiceCommands.Longest) text = text[..VoiceCommands.Longest];
         _maybe = maybe ?? [];
         Log.Information("Voice: heard {Text} (speech to text {Ms} ms)", _message is null || Messages.Show ? Messages.ForLog(text) : $"(a message, {text.Length} characters)", ms);
         bool locked = !_devSession && _phone is null && Strangers;       // whoever is asking may be anybody
