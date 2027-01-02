@@ -13,7 +13,7 @@
             <RadioButton x:Name="IslandMode" GroupName="Placement" Content="Dynamic Island — floating, 11 below the top edge" Checked="Placement_Checked" Margin="0,4,0,0"/>
 
             <TextBlock Text="Motion" FontSize="16" FontWeight="SemiBold" Margin="0,22,0,8"/>
-            <ComboBox x:Name="MotionBox" Width="260" HorizontalAlignment="Left" SelectionChanged="Motion_Changed">
+            <ComboBox x:Name="MotionBox" AutomationProperties.Name="Motion" Width="260" HorizontalAlignment="Left" SelectionChanged="Motion_Changed">
                 <ComboBoxItem Content="Apple — calm, a little bounce" Tag="Apple"/>
                 <ComboBoxItem Content="OnePlus — bouncier, stretches" Tag="OnePlus"/>
                 <ComboBoxItem Content="Xiaomi — quick and crisp" Tag="Xiaomi"/>
@@ -28,7 +28,7 @@
             </CheckBox>
             <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
                 <TextBlock Text="Close the clock card after the pointer leaves:" VerticalAlignment="Center"/>
-                <Slider x:Name="CollapseSlider" Width="140" Minimum="0.5" Maximum="5" TickFrequency="0.5" IsSnapToTickEnabled="True"
+                <Slider x:Name="CollapseSlider" AutomationProperties.Name="Seconds until the clock card closes" Width="140" Minimum="0.5" Maximum="5" TickFrequency="0.5" IsSnapToTickEnabled="True"
                         Margin="10,0,8,0" VerticalAlignment="Center" ValueChanged="Collapse_Changed"/>
                 <TextBlock x:Name="CollapseText" VerticalAlignment="Center" MinWidth="40"/>
             </StackPanel>
@@ -57,7 +57,7 @@
             </StackPanel>
             <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
                 <TextBlock Text="Message previews:" VerticalAlignment="Center"/>
-                <ComboBox x:Name="PreviewBox" Width="240" Margin="10,0,0,0" SelectionChanged="Preview_Changed">
+                <ComboBox x:Name="PreviewBox" AutomationProperties.Name="Message previews" Width="240" Margin="10,0,0,0" SelectionChanged="Preview_Changed">
                     <ComboBoxItem Content="Hide codes, passwords and bank alerts" Tag="HideSensitive"/>
                     <ComboBoxItem Content="Always hide" Tag="HideAll"/>
                     <ComboBoxItem Content="Always show" Tag="Show"/>
@@ -82,7 +82,7 @@
             <TextBlock x:Name="CalendarStatus" Opacity="0.6" TextWrapping="Wrap" Margin="24,2,0,0"/>
             <StackPanel Orientation="Horizontal" Margin="24,6,0,0">
                 <TextBlock Text="Calendar link" VerticalAlignment="Center" Margin="0,0,10,0"/>
-                <PasswordBox x:Name="CalendarLinkBox" Width="260"/>
+                <PasswordBox x:Name="CalendarLinkBox" AutomationProperties.Name="Calendar link" Width="260"/>
                 <Button x:Name="CalendarLinkButton" Content="Connect" Margin="8,0,0,0" Padding="10,2" Click="CalendarLink_Click"/>
             </StackPanel>
             <TextBlock x:Name="CalendarLinkText" Opacity="0.6" TextWrapping="Wrap" Margin="24,4,0,0"/>
@@ -91,14 +91,14 @@
                        Text="Open them from the clock (click the island) or the tray menu. Switching one off stops it and removes its button."/>
             <TextBlock Text="Launcher apps (up to 6):" Margin="0,12,0,4"/>
             <StackPanel x:Name="PinnedList"/>
-            <ComboBox x:Name="AddAppBox" Width="300" HorizontalAlignment="Left" Margin="0,6,0,0" IsEditable="True" IsTextSearchEnabled="True"
+            <ComboBox x:Name="AddAppBox" AutomationProperties.Name="Add an app to the launcher" Width="300" HorizontalAlignment="Left" Margin="0,6,0,0" IsEditable="True" IsTextSearchEnabled="True"
                       Text="Add an app…" DropDownClosed="AddApp_Closed" KeyDown="AddApp_Key"/>
 
             <TextBlock Text="Voice" FontSize="16" FontWeight="SemiBold" Margin="0,22,0,8"/>
             <CheckBox x:Name="VoiceOn" Content="Bolt Voice (listens only after the shortcut or &quot;Hey Bolt&quot;)" Click="Voice_Click"/>
             <StackPanel Orientation="Horizontal" Margin="24,6,0,0">
                 <TextBlock Text="Shortcut:" VerticalAlignment="Center" Margin="0,0,8,0"/>
-                <ComboBox x:Name="VoiceKeyBox" Width="160" SelectionChanged="VoiceKey_Changed">
+                <ComboBox x:Name="VoiceKeyBox" AutomationProperties.Name="Shortcut for Bolt Voice" Width="160" SelectionChanged="VoiceKey_Changed">
                     <ComboBoxItem Content="Ctrl+Alt+Space"/>
                     <ComboBoxItem Content="Ctrl+Alt+M"/>
                     <ComboBoxItem Content="Ctrl+Shift+Space"/>
@@ -108,7 +108,7 @@
             <CheckBox x:Name="VoiceReplies" Content="Spoken replies" Click="Voice_Click" Margin="24,6,0,0"/>
             <StackPanel Orientation="Horizontal" Margin="44,6,0,0">
                 <TextBlock Text="Reply voice" VerticalAlignment="Center" Margin="0,0,10,0"/>
-                <ComboBox x:Name="ReplyVoiceBox" Width="220" SelectionChanged="ReplyVoice_Changed"/>
+                <ComboBox x:Name="ReplyVoiceBox" AutomationProperties.Name="Reply voice" Width="220" SelectionChanged="ReplyVoice_Changed"/>
                 <Button Content="Play sample" Margin="8,0,0,0" Padding="10,2" Click="ReplyVoiceSample_Click"/>
             </StackPanel>
             <CheckBox x:Name="VoiceWake" Content="Listen for &quot;Hey Bolt&quot; (keeps the microphone open while on)" Click="Voice_Click" Margin="24,4,0,0"/>
@@ -122,7 +122,7 @@
             </CheckBox>
             <StackPanel Orientation="Horizontal" Margin="24,6,0,0">
                 <TextBlock Text="Model" VerticalAlignment="Center" Margin="0,0,10,0"/>
-                <ComboBox x:Name="AiModelBox" Width="260" SelectionChanged="AiModel_Changed">
+                <ComboBox x:Name="AiModelBox" AutomationProperties.Name="AI model" Width="260" SelectionChanged="AiModel_Changed">
                     <ComboBoxItem Content="GPT-OSS 120B on Groq (smarter)" Tag="openai/gpt-oss-120b"/>
                     <ComboBoxItem Content="GPT-OSS 20B on Groq (faster)" Tag="openai/gpt-oss-20b"/>
                 </ComboBox>
@@ -132,7 +132,7 @@
             </CheckBox>
             <StackPanel Orientation="Horizontal" Margin="24,8,0,0">
                 <TextBlock Text="Add a Groq key" VerticalAlignment="Center" Margin="0,0,10,0"/>
-                <PasswordBox x:Name="GroqKeyBox" Width="260"/>
+                <PasswordBox x:Name="GroqKeyBox" AutomationProperties.Name="Groq key" Width="260"/>
                 <Button Content="Add" Margin="8,0,0,0" Padding="10,2" Click="GroqSave_Click"/>
             </StackPanel>
             <StackPanel Orientation="Horizontal" Margin="24,6,0,0">
@@ -152,7 +152,7 @@
             <TextBlock Opacity="0.6" TextWrapping="Wrap" Margin="0,0,0,6"
                        Text="What Bolt remembers about you and your voice shortcuts. Say &quot;remember my city is …&quot; or &quot;when I say work mode, …&quot;, or add a fact here."/>
             <StackPanel Orientation="Horizontal">
-                <ListBox x:Name="MemoryList" Width="364" MinHeight="24" MaxHeight="160"/>
+                <ListBox x:Name="MemoryList" AutomationProperties.Name="What Bolt remembers" Width="364" MinHeight="24" MaxHeight="160"/>
                 <StackPanel Margin="8,0,0,0">
                     <Button Content="Remove" Padding="10,2" Click="MemoryRemove_Click"/>
                     <Button Content="Forget everything" Padding="10,2" Margin="0,6,0,0" Click="MemoryWipe_Click"/>
@@ -160,9 +160,9 @@
             </StackPanel>
             <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
                 <TextBlock Text="My" VerticalAlignment="Center" Margin="0,0,6,0"/>
-                <TextBox x:Name="MemoryKeyBox" Width="110" ToolTip="e.g. city, or names for people Bolt should know"/>
+                <TextBox x:Name="MemoryKeyBox" AutomationProperties.Name="What to remember, for example city" Width="110" ToolTip="e.g. city, or names for people Bolt should know"/>
                 <TextBlock Text="is" VerticalAlignment="Center" Margin="6,0,6,0"/>
-                <TextBox x:Name="MemoryValueBox" Width="200" ToolTip="e.g. Mysuru, or Sahaj, Priya"/>
+                <TextBox x:Name="MemoryValueBox" AutomationProperties.Name="Its value" Width="200" ToolTip="e.g. Mysuru, or Ravi, Priya"/>
                 <Button Content="Save" Margin="8,0,0,0" Padding="10,2" Click="MemoryAdd_Click"/>
             </StackPanel>
             <TextBlock x:Name="MemoryStatusText" Opacity="0.6" TextWrapping="Wrap" Margin="0,4,0,0"/>
@@ -173,7 +173,7 @@
             <TextBlock Opacity="0.6" TextWrapping="Wrap" Margin="0,0,0,6"
                        Text="What Bolt is waiting for. Say &quot;tell me when Priya messages on WhatsApp&quot;, &quot;when the download finishes, shut down&quot; or &quot;whenever a PDF lands in Downloads, move it to Documents&quot;."/>
             <StackPanel Orientation="Horizontal">
-                <ListBox x:Name="WatchList" Width="364" MinHeight="24" MaxHeight="160"/>
+                <ListBox x:Name="WatchList" AutomationProperties.Name="Watches" Width="364" MinHeight="24" MaxHeight="160"/>
                 <StackPanel Margin="8,0,0,0">
                     <Button Content="Stop" Padding="10,2" Click="WatchRemove_Click"/>
                     <Button Content="Stop all" Padding="10,2" Margin="0,6,0,0" Click="WatchRemoveAll_Click"/>
@@ -188,11 +188,11 @@
             <StackPanel x:Name="PhoneMore" Margin="0,10,0,0" Visibility="Collapsed">
                 <StackPanel Orientation="Horizontal">
                     <TextBlock Text="Own relay (optional)" VerticalAlignment="Center" Margin="0,0,8,0"/>
-                    <TextBox x:Name="PhoneRelayBox" Width="240" ToolTip="Leave it empty to use Bolt's own. Yours looks like https://bolt-phone.yourname.workers.dev"/>
+                    <TextBox x:Name="PhoneRelayBox" AutomationProperties.Name="Own relay" Width="240" ToolTip="Leave it empty to use Bolt's own. Yours looks like https://bolt-phone.yourname.workers.dev"/>
                     <Button Content="Save" Margin="8,0,0,0" Padding="10,2" Click="PhoneRelay_Click"/>
                 </StackPanel>
                 <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
-                    <ListBox x:Name="PhoneList" Width="364" MinHeight="24" MaxHeight="130"/>
+                    <ListBox x:Name="PhoneList" AutomationProperties.Name="Connected phones" Width="364" MinHeight="24" MaxHeight="130"/>
                     <StackPanel Margin="8,0,0,0">
                         <Button x:Name="PhoneConnect" Content="Connect a phone" Padding="10,2" Click="PhoneConnect_Click"/>
                         <Button Content="Remove" Padding="10,2" Margin="0,6,0,0" Click="PhoneRemove_Click"/>

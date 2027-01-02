@@ -91,6 +91,7 @@ jobs:
           - { part: cases, name: "Use cases 5", run: "use_cases.ps1 -Cases watch" }
           - { part: chaos, name: "Breaking things", run: "chaos.ps1" }
           - { part: hostile, name: "Hostile requests", run: "hostile.ps1 -Many 150" }
+          - { part: looks, name: "The Settings window", run: "looks.ps1" }
           - { part: speed, name: "Speed and load", run: "speed.ps1" }
           - { part: soak, name: "Hours without a break", run: "soak.ps1 -Minutes $env:MINUTES" }
           - { part: chaos, name: "Breaking things (Windows Server 2022)", run: "chaos.ps1", pc: windows-2022 }
