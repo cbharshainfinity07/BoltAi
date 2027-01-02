@@ -1,3 +1,4 @@
+using System.IO;
 using Bolt.Shell.Core;
 using V = Bolt.Shell.Core.VoiceCommands;
 Console.OutputEncoding = System.Text.Encoding.UTF8;
