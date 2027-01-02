@@ -129,6 +129,7 @@ jobs:
           - { part: speed, name: "Speed and load", run: "speed.ps1" }
           - { part: soak, name: "Hours without a break", run: "soak.ps1 -Minutes $env:MINUTES" }
           - { part: chaos, name: "Breaking things (Windows Server 2022)", run: "chaos.ps1", pc: windows-2022 }
+          - { part: watch, name: "Tell me when", run: "watch.ps1" }
           - { part: names, name: "People with other names", run: "names.ps1" }
           - { part: arm, name: "Windows 11 on ARM: speed", run: "speed.ps1", pc: windows-11-arm }
           - { part: arm, name: "Windows 11 on ARM: use cases", run: "use_cases.ps1 -Cases 'siri,handy'", pc: windows-11-arm }
