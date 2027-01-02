@@ -1,4 +1,5 @@
 using System.IO;
+using System.IO.Enumeration;
 using System.Data.OleDb;
 using System.Runtime.InteropServices;
 using System.Text.RegularExpressions;
@@ -15,7 +16,8 @@ public sealed record FileHit(string Path, string Name, DateTime Modified, bool I
 /// <summary>
 /// File and folder search through the Windows Search index (the same one Explorer's search box uses): instant, on
 /// this PC, nothing to install. The index also holds program and package folders (Python packages, AppData, build
-/// output), so those are dropped and the user's own folders are ranked first.
+/// output), so those are dropped and the user's own folders are ranked first. Where Windows Search is switched off (many do that on a slow
+/// laptop), Bolt looks through the user's folders itself.
 /// </summary>
 public static class FileIndex
 {
@@ -32,6 +34,15 @@ public static class FileIndex
         ["video"] = "System.Kind = 'video'",
         ["music"] = "System.Kind = 'music'",
         ["document"] = "System.Kind = 'document'",
+    };
+
+    /// <summary>The same kinds by the end of the name, for when there is no index.</summary>
+    static readonly Dictionary<string, string[]> Endings = new()
+    {
+        ["pdf"] = [".pdf"], ["word"] = [".doc", ".docx"], ["excel"] = [".xls", ".xlsx", ".csv"], ["powerpoint"] = [".ppt", ".pptx"], ["text"] = [".txt"], ["zip"] = [".zip", ".rar", ".7z"],
+        ["picture"] = [".jpg", ".jpeg", ".png", ".gif", ".bmp", ".webp", ".heic", ".tif", ".tiff", ".svg", ".jfif", ".avif"],
+        ["video"] = [".mp4", ".mkv", ".mov", ".avi", ".wmv", ".webm", ".m4v", ".3gp"], ["music"] = [".mp3", ".wav", ".m4a", ".flac", ".aac", ".ogg", ".opus", ".wma"],
+        ["document"] = [".pdf", ".doc", ".docx", ".xls", ".xlsx", ".csv", ".ppt", ".pptx", ".txt", ".rtf", ".odt", ".md"],
     };
 
     /// <summary>Spoken words for each kind ("photo" → picture, "sheet" → excel).</summary>
@@ -84,9 +95,51 @@ public static class FileIndex
                 r.Read();
                 Log.Information("File search: warmed up in {Ms} ms", clock.ElapsedMilliseconds);
             }
-            catch (Exception ex) { Log.Warning(ex, "File search: Windows Search isn't answering"); }
+            catch (Exception ex) { NoIndex(ex); }
         });
     }
+
+    static DateTime _noIndexUntil;
+    static void NoIndex(Exception ex)
+    {
+        _noIndexUntil = DateTime.UtcNow.AddMinutes(10);
+        Log.Warning("File search: Windows Search isn't answering ({Err}), so Bolt looks itself for the next ten minutes", ex.Message.Trim());
+    }
+
+    /// <summary>Without the index: looks through the folders one after the other, for as long as <paramref name="limit"/>.</summary>
+    public static List<FileHit> Walk(IEnumerable<string> roots, IReadOnlyList<string> terms, string? kind, bool folders, TimeSpan limit)
+    {
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        var hits = new List<FileHit>();
+        HashSet<string> done = new(StringComparer.OrdinalIgnoreCase), seen = new(StringComparer.OrdinalIgnoreCase);      // folders looked through, files found
+        var ends = kind is null ? null : Endings.GetValueOrDefault(kind);
+        bool Fits(ReadOnlySpan<char> name)
+        {
+            foreach (var t in terms) if (!name.Contains(t, StringComparison.OrdinalIgnoreCase)) return false;
+            if (ends is null) return true;
+            foreach (var x in ends) if (name.EndsWith(x, StringComparison.OrdinalIgnoreCase)) return true;
+            return false;
+        }
+        bool Skip(ReadOnlySpan<char> folder) => folder[0] == '.' || Junk.IsMatch($"\\{folder}\\");
+        // hidden and system folders are skipped: among them are Windows' old names ("My Music"), which lead back into the same folders
+        var how = new EnumerationOptions { IgnoreInaccessible = true, RecurseSubdirectories = true, MaxRecursionDepth = 8, AttributesToSkip = FileAttributes.Hidden | FileAttributes.System };
+        foreach (var root in roots.Select(r => r.TrimEnd('\\') is { Length: 2 } drive ? drive + "\\" : r.TrimEnd('\\')).Where(Directory.Exists))
+        {
+            if (!done.Add(root)) continue;
+            if (clock.Elapsed > limit || hits.Count >= 400) break;
+            var found = new FileSystemEnumerable<FileHit>(root, (ref FileSystemEntry e) => new FileHit(e.ToFullPath(), e.FileName.ToString(), e.LastWriteTimeUtc.LocalDateTime, e.IsDirectory), how)
+            {
+                ShouldIncludePredicate = (ref FileSystemEntry e) => e.IsDirectory == folders && Fits(e.FileName) && !(folders && Skip(e.FileName)),
+                ShouldRecursePredicate = (ref FileSystemEntry e) => clock.Elapsed < limit && !Skip(e.FileName) && !done.Contains(e.ToFullPath()),
+            };
+            foreach (var h in found) { if (seen.Add(h.Path)) hits.Add(h); if (hits.Count >= 400 || clock.Elapsed > limit) break; }
+        }
+        return hits;
+    }
+
+    /// <summary>The user's own folders first, then the rest of their home folder, then other drives.</summary>
+    static IEnumerable<string> Everywhere() => Preferred().Where(p => p.Length > 0).Append(Home)
+        .Concat(DriveInfo.GetDrives().Where(d => d.DriveType == DriveType.Fixed && d.Name[0] > 'C' && d.IsReady).Select(d => d.Name));
 
     /// <summary>
     /// Files (or folders) whose name contains every word of <paramref name="words"/>, best first. Runs off the UI thread.
@@ -106,7 +159,8 @@ public static class FileIndex
                      + string.Join(" AND ", where) + " ORDER BY System.DateModified DESC";
         var clock = System.Diagnostics.Stopwatch.StartNew();
         var hits = new List<FileHit>();
-        try
+        bool index = DateTime.UtcNow >= _noIndexUntil;
+        if (index) try
         {
             using var c = new OleDbConnection("Provider=Search.CollatorDSO;Extended Properties='Application=Windows';");
             c.Open();
@@ -119,7 +173,8 @@ public static class FileIndex
                 hits.Add(new FileHit(path, r[1] as string ?? System.IO.Path.GetFileName(path), r[2] is DateTime d ? d.ToLocalTime() : DateTime.MinValue, folders));
             }
         }
-        catch (Exception ex) { Log.Warning(ex, "File search failed: {Sql}", sql); throw new InvalidOperationException("Windows Search isn't answering"); }
+        catch (Exception ex) { NoIndex(ex); index = false; }
+        if (!index) hits = Walk(under is null ? Everywhere() : [under], terms, kind, folders, TimeSpan.FromSeconds(3));
         var preferred = Preferred();
         string phrase = string.Join(" ", terms);
         var ranked = hits.Select(h =>

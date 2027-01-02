@@ -397,6 +397,15 @@ void File1(string what, bool ok) { all++; if (!ok) { bad++; Console.WriteLine("F
 SafeFile.Write(file, [1, 2, 3]); SafeFile.Write(file, [4]); File1("the newest is there, nothing half done left", File.ReadAllBytes(file) is [4] && Directory.GetFiles(there).Length == 1);
 using (new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.Read)) { bool told = false; try { SafeFile.Write(file, [5]); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { told = true; } File1("a file somebody holds open stays as it was", told && new FileInfo(file).Length == 1); }
 File1("and it still holds the old one", File.ReadAllBytes(file) is [4]); SafeFile.PutAside(file); File1("put aside", File.Exists(file + ".unreadable")); SafeFile.Delete(file); File1("forgotten", Directory.GetFiles(there).Length == 0); SafeFile.PutAside(file); Directory.Delete(there, true);
+// files found without Windows Search, which many switch off on slow laptops
+var nest = Path.Combine(Path.GetTempPath(), "bolt-walk-" + Guid.NewGuid().ToString("N")); string In(params string[] p) => Path.Combine([nest, .. p]);
+foreach (var d in new[] { In("Papers", "2026"), In("Zebra trip"), In("node_modules", "zebra"), In(".git"), In("secret") }) Directory.CreateDirectory(d);
+foreach (var f in new[] { In("zebra plan.txt"), In("Papers", "Zebra Plan 2.docx"), In("Papers", "2026", "my zebra.png"), In("node_modules", "zebra", "zebra plan.js"), In(".git", "zebra plan"), In("secret", "zebra plan.txt"), In("lion plan.txt"), In("ಹುಲಿ plan.pdf") }) File.WriteAllText(f, "x");
+new DirectoryInfo(In("secret")).Attributes |= FileAttributes.Hidden;
+void Walked(string what, string[] terms, string? kind, bool folders, params string[] want) { var got = Bolt.Shell.Tools.FileIndex.Walk([nest, nest + "\\", In("Papers"), In("not there")], terms, kind, folders, TimeSpan.FromSeconds(20)).Select(h => h.Name).Order().ToArray(); File1($"{what}: {string.Join(", ", got)}", got.SequenceEqual(want.Order())); }
+Walked("two words", ["zebra", "plan"], null, false, "zebra plan.txt", "Zebra Plan 2.docx"); Walked("only Word files", ["zebra"], "word", false, "Zebra Plan 2.docx"); Walked("pictures", [], "picture", false, "my zebra.png");
+Walked("folders", ["zebra"], null, true, "Zebra trip"); Walked("other letters", ["ಹುಲಿ"], null, false, "ಹುಲಿ plan.pdf"); Walked("nothing", ["giraffe"], null, false);
+Directory.Delete(nest, true);
 var (dates, wrong) = CalendarCases.Run(); all += dates; bad += wrong;
 Console.WriteLine($"{all - bad} of {all} right");
 return bad == 0 ? 0 : 1;
