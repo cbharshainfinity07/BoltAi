@@ -87,6 +87,26 @@ jobs:
           dotnet run --project tests/severe/words -c Release -- 250000 ${{ matrix.seed }}0000000 | tee -a "$GITHUB_STEP_SUMMARY" || { echo '```' >> "$GITHUB_STEP_SUMMARY"; exit 1; }
           echo '```' >> "$GITHUB_STEP_SUMMARY"
 
+  languages:
+    name: Windows in other languages
+    if: ${{ !inputs.only || contains(inputs.only, 'languages') }}
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+      - run: dotnet build tests/rules -c Release
+      - shell: bash
+        run: |
+          exe=$(find tests/rules/bin/Release -name rules.exe | head -1); bad=0
+          for c in en-US en-GB en-IN hi-IN kn-IN ta-IN ur-PK tr-TR az-Latn-AZ de-DE fr-FR es-ES pt-BR pl-PL ru-RU sv-SE ar-SA ar-EG fa-IR he-IL th-TH zh-CN ja-JP ko-KR vi-VN; do
+            out=$(CULTURE=$c "$exe" 2>&1) || bad=1
+            echo "== $c: $(echo "$out" | tail -1)"; echo "$out" | head -n -1 | head -40
+          done | tee out.txt; { echo '```'; cat out.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          ! grep "^== " out.txt | grep -vE ": ([0-9]+) of \1 right"
+
   use:
     name: ${{ matrix.name }}
     needs: build
