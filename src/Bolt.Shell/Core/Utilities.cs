@@ -6,11 +6,12 @@ public enum TimerState { Off, Running, Paused, Done }
 /// <summary>What the island shows for a running utility (compact pill, expanded card or the second bubble).</summary>
 public sealed record UtilView(UtilKind Kind, TimeSpan Time, double Progress, bool Running, string Label, TimeSpan? Lap = null);
 
-/// <summary>A countdown. Time comes from the system clock, so sleep or a busy UI thread can't make it drift.</summary>
+/// <summary>A countdown. It counts the time since Windows started, sleep included: a clock that is set right meanwhile, or another time zone,
+/// doesn't end it early or late.</summary>
 public sealed class CountdownTimer
 {
-    DateTime _endsAt;
-    TimeSpan _left;
+    TimeSpan _endsAt, _left;
+    static TimeSpan Now => TimeSpan.FromMilliseconds(Environment.TickCount64);
     static readonly List<CountdownTimer> Set = [];
     public const int Max = 20;
 
@@ -35,7 +36,7 @@ public sealed class CountdownTimer
 
     public TimeSpan Remaining => State switch
     {
-        TimerState.Running => _endsAt - DateTime.UtcNow is var r && r > TimeSpan.Zero ? r : TimeSpan.Zero,
+        TimerState.Running => _endsAt - Now is var r && r > TimeSpan.Zero ? r : TimeSpan.Zero,
         TimerState.Paused => _left,
         _ => TimeSpan.Zero,
     };
@@ -43,9 +44,9 @@ public sealed class CountdownTimer
     public bool Active => State is TimerState.Running or TimerState.Paused;
     public double Progress => Duration <= TimeSpan.Zero ? 0 : Math.Clamp(Remaining / Duration, 0, 1);
 
-    void Start(TimeSpan d) { Duration = d; _endsAt = DateTime.UtcNow + d; State = TimerState.Running; }
+    void Start(TimeSpan d) { Duration = d; _endsAt = Now + d; State = TimerState.Running; }
     public void Pause() { if (State != TimerState.Running) return; _left = Remaining; State = TimerState.Paused; }
-    public void Resume() { if (State != TimerState.Paused) return; _endsAt = DateTime.UtcNow + _left; State = TimerState.Running; }
+    public void Resume() { if (State != TimerState.Paused) return; _endsAt = Now + _left; State = TimerState.Running; }
     public void Add(TimeSpan d)
     {
         if (State == TimerState.Running) _endsAt += d; else if (State == TimerState.Paused) _left += d; else return;

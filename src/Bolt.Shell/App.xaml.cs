@@ -56,6 +56,9 @@ public partial class App : Application
         WatchSwitches(_settings.Current);
         _settings.Changed += WatchSwitches;
         _island.StartWatches();
+        // another time zone, or a clock that is set right: .NET keeps the old zone until it's told, and reminders move along
+        Microsoft.Win32.SystemEvents.TimeChanged += (_, _) => NewClock();
+        Microsoft.Win32.SystemEvents.UserPreferenceChanged += (_, c) => { if (c.Category == Microsoft.Win32.UserPreferenceCategory.Locale) NewClock(); };
         // phone control: nothing runs or connects unless it's switched on in Settings
         _phones = new Remote.PhoneLink(_island);
         void PhoneSwitches(BoltSettings s) { _phones.KeepAwake = s.PhoneKeepAwake; if (!s.PhoneScreen) _phones.StopScreen(); _phones.Use(s.PhoneControl ? Remote.PhoneLink.Relay(s.PhoneRelay) : null); }
@@ -74,6 +77,13 @@ public partial class App : Application
         if (e.Args.Contains("--dev", StringComparer.OrdinalIgnoreCase)) OpenDevPanel();
         if (e.Args.Contains("--settings", StringComparer.OrdinalIgnoreCase)) OpenSettings();
         if (e.Args.Contains("--welcome", StringComparer.OrdinalIgnoreCase)) { OpenSettings(); _settingsWin?.ShowAi(); }   // right after installing
+    }
+
+    static void NewClock()
+    {
+        TimeZoneInfo.ClearCachedData();
+        Log.Information("Clock or time zone changed: {Zone}", TimeZoneInfo.Local.Id);
+        Watches.Rearm();
     }
 
     /// <summary>Phase 2: now playing. Switched off in Settings = no media session listeners at all.</summary>

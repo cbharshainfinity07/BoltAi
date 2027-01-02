@@ -50,16 +50,17 @@ try {
     foreach ($x in @(800, 600), @(1024, 768), @(1280, 720), @(1920, 1080), @(2560, 1440), @(1366, 768)) {
         $c = [W]::Size($x[0], $x[1]); Start-Sleep 4; if ($c -ne 0) { Write-Host "no $($x -join 'x') on this PC ($c)"; continue }
         $null = Say 'what time is it'; $w = [W]::Seen((Get-Process Bolt).Id); Picture "screen-$($x -join 'x')"
-        $out = @($w.Split(' ') | Where-Object { $_ } | Where-Object { $q = $_.Split(','); [int]$q[0] -ge $x[0] -or [int]$q[2] -le 0 -or [int]$q[1] -ge $x[1] -or [int]$q[3] -le 0 })
-        Check "A $($x -join ' by ') screen" ((Alive) -and $w -and -not $out) $w
+        $off = @($w.Split(' ') | Where-Object { $_ } | Where-Object { $q = $_.Split(','); [int]$q[0] -ge $x[0] -or [int]$q[2] -le 0 -or [int]$q[1] -ge $x[1] -or [int]$q[3] -le 0 })
+        Check "A $($x -join ' by ') screen" ((Alive) -and $w -and -not $off) $w
     }
     Get-Process explorer -ErrorAction SilentlyContinue | Stop-Process -Force; Start-Sleep 8; Fine 'After the Windows desktop (Explorer) crashed'
     tzutil /s 'India Standard Time'; Start-Sleep 2; $r = Say 'what time is it'; $now = [TimeZoneInfo]::ConvertTimeBySystemTimeZoneId([DateTime]::UtcNow, 'India Standard Time')
     Check 'In another time zone it tells the right time, without a restart' ($r.End -match ($now.ToString('h:mm')) -or $r.End -match ($now.AddMinutes(-1).ToString('h:mm'))) "$($r.End -replace '.*Voice: ', ''), it is $($now.ToString('h:mm tt'))"
-    $null = Say 'set a timer for 5 minutes'; $was = Get-Date; Set-Date $was.AddDays(1) | Out-Null; Start-Sleep 5; Fine 'The clock jumps a day ahead with a timer on'; Set-Date (Get-Date).AddDays(-1) | Out-Null; Start-Sleep 3; Fine 'and back again'; $null = Say 'cancel the timer'
+    $null = Say 'set a timer for 5 minutes'; $was = Get-Date; Set-Date $was.AddHours(3) | Out-Null; Start-Sleep 5; Fine 'The clock jumps three hours ahead with a timer on'      # not further: the switch for tests ends after 12 hours
+    $r = Say 'how much time is left'; Check 'and the timer goes on as if nothing had happened' ($r.Log -match '4:\d\d|4 min|four min') "$($r.End -replace '.*Voice: ', '')"; Set-Date (Get-Date).AddHours(-3) | Out-Null; Start-Sleep 3; Fine 'and back again'; $null = Say 'cancel the timer'
 
     # a full disk, and hardly any memory
-    $free = (Get-PSDrive C).Free; fsutil file createnew C:\full.bin ($free - 3MB) | Out-Null; $r = Say 'make a note on a full disk'; $left = [int]((Get-PSDrive C).Free / 1MB); Fine 'With a full disk' "$left MB free, the note: $($r.End -replace '.*Voice: ', '');"; Remove-Item C:\full.bin -Force
+    $free = (Get-PSDrive C).Free; $big = [IO.File]::Create('C:\full.bin'); try { $big.SetLength($free - 3MB) } catch { Write-Host "full disk: $_" }; $big.Dispose(); $r = Say 'make a note on a full disk'; $left = [int]((Get-PSDrive C).Free / 1MB); Fine 'With a full disk' "$left MB free, the note: $($r.End -replace '.*Voice: ', '');"; Remove-Item C:\full.bin -Force
     $eat = Start-Process pwsh '-NoProfile', '-c', '$a = [Collections.Generic.List[byte[]]]::new(); while ((Get-CimInstance Win32_OperatingSystem).FreePhysicalMemory -gt 400000) { $b = [byte[]]::new(200MB); [Random]::new().NextBytes($b); $a.Add($b) }; Start-Sleep 90' -PassThru
     Start-Sleep 45; $mb = [int]((Get-CimInstance Win32_OperatingSystem).FreePhysicalMemory / 1KB); Fine 'With hardly any memory left' "$mb MB free;"; Stop-Process $eat -Force; Start-Sleep 5; Fine 'and when there is some again'
 
