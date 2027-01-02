@@ -623,13 +623,21 @@ class Agent:
     natural_loaded = threading.Event()   # set when loading finished, worked or not
     natural_ok = False                   # its files are there
     natural_wanted = True                # False once Bolt sends replies made with a Windows voice
+    # An ARM laptop, which has to translate Bolt's code, was silent for 12 s and more before each answer (2027-01-02). Where the natural voice
+    # hasn't made a sound after PATIENCE, a Windows voice speaks; after two such answers it does so at once, and half an hour later it's tried again
+    PATIENCE, PER_WORD, VOICE_REST = 4.0, 0.25, 1800
+    voice_slow, voice_tried = 0, 0.0
+
+    def voice_too_slow(self) -> bool:
+        return self.voice_slow >= 2 and time.monotonic() - self.voice_tried < self.VOICE_REST
+
     natural_lock = threading.Lock()
     used = 0.0                           # when the parts below were last needed
 
     def warm_up(self):
         """Loads the natural voice in the background if it isn't loaded: when the user starts talking, so it's ready for the reply."""
         self.used = time.monotonic()
-        if self.natural_ok and self.natural_wanted and self.natural is None and self.natural_lock.acquire(blocking=False):
+        if self.natural_ok and self.natural_wanted and self.natural is None and not self.voice_too_slow() and self.natural_lock.acquire(blocking=False):
             self.natural_loaded.clear()
             threading.Thread(target=self.load_natural, daemon=True).start()
 
@@ -684,11 +692,11 @@ class Agent:
     def say(self, wav: bytes | None = None, text: str = "", voice: str = ""):
         threading.Thread(target=self._say, args=(wav, text, voice), daemon=True).start()
 
-    def _chunks(self, text: str, voice: str, q: "queue.Queue"):
+    def _chunks(self, text: str, voice: str, q: "queue.Queue", stop: threading.Event):
         """Makes the reply one sentence at a time (natural voice) while the one before plays."""
         try:
             for s in self.natural.sentences(text):
-                if self.cancel.is_set():
+                if self.cancel.is_set() or stop.is_set():
                     break
                 q.put(self.natural.speak(s, voice))
         except Exception as e:  # noqa: BLE001
@@ -716,13 +724,23 @@ class Agent:
                     a = a.reshape(-1, ch)[:, 0].copy()
                 q.put(a); q.put(None)
             else:
-                self.natural_loaded.wait(30)
-                if self.natural is None:
+                if self.voice_too_slow() or not self.natural_loaded.wait(12) or self.natural is None:
                     failed = True
                     return
                 from natural_voice import RATE as rate
-                threading.Thread(target=self._chunks, args=(text, voice, q), daemon=True).start()
-            first = q.get()
+                t0, stop = time.perf_counter(), threading.Event()
+                threading.Thread(target=self._chunks, args=(text, voice, q, stop), daemon=True).start()
+                try:
+                    first = q.get(timeout=self.PATIENCE + self.PER_WORD * len(self.natural.sentences(text)[0].split()) if text.strip() else 1)
+                except queue.Empty:
+                    stop.set()
+                    self.voice_slow, self.voice_tried, failed = self.voice_slow + 1, time.monotonic(), True
+                    log("the natural voice is too slow here: a Windows voice speaks instead")
+                    return
+                self.voice_slow = 0
+                log(f"speaks after {(time.perf_counter() - t0) * 1000:.0f} ms")
+            if wav is not None:
+                first = q.get()
             if isinstance(first, Exception) or first is None:
                 failed = True
                 if isinstance(first, Exception):
