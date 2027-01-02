@@ -52,7 +52,15 @@ try {
     # what a person types: nothing, a lot, strange things
     function Put($id, $text) { $e = $w.FindFirst('Descendants', [System.Windows.Automation.PropertyCondition]::new($A::AutomationIdProperty, $id)); Show $e; $e.SetFocus(); (Pat $e ([System.Windows.Automation.ValuePattern])).SetValue($text) }
     function Press($name, $i = 0) { $e = @(All $w $CT::Button | Where-Object { $_.Current.Name -eq $name })[$i]; if (-not $e) { throw "no button $name" }; Show $e; (Pat $e ([System.Windows.Automation.InvokePattern])).Invoke(); Start-Sleep -Milliseconds 700
-        foreach ($d in $A::RootElement.FindAll('Children', [System.Windows.Automation.PropertyCondition]::new($A::ProcessIdProperty, (Get-Process Bolt).Id)) + @($w.FindAll('Children', [System.Windows.Automation.PropertyCondition]::new($A::ControlTypeProperty, $CT::Window)))) { if ($d.Current.ClassName -eq '#32770') { Picture "dialog-$($name -replace '\W')"; $d.SetFocus(); [Windows.Forms.SendKeys]::SendWait('{ESC}'); Start-Sleep -Milliseconds 500 } } }
+        $mine = [System.Windows.Automation.PropertyCondition]::new($A::ProcessIdProperty, (Get-Process Bolt).Id); $dialog = [System.Windows.Automation.PropertyCondition]::new($A::ClassNameProperty, '#32770')
+        foreach ($try in 1..8) {       # Windows' own windows ("choose a file", "are you sure"): a picture, then No or Cancel
+            $d = @($A::RootElement.FindAll('Children', $mine) | Where-Object { $_.Current.ClassName -eq '#32770' }) + @($w.FindAll('Children', $dialog)) | Select-Object -First 1
+            if (-not $d) { break }
+            if ($try -eq 1) { Picture "dialog-$($name -replace '\W')" }
+            $no = @(All $d $CT::Button | Where-Object { $_.Current.Name -in 'No', 'Cancel', 'OK' }) | Select-Object -Last 1
+            try { if ($no) { (Pat $no ([System.Windows.Automation.InvokePattern])).Invoke() } else { $d.SetFocus(); [Windows.Forms.SendKeys]::SendWait('{ESC}') } } catch { Write-Host "closing: $_" }
+            Start-Sleep -Milliseconds 700
+        } }
     $odd = '', ' ', ('x' * 20000), "a`tb", '{"t":"quit"}', "'; DROP TABLE facts; --", '../../../Windows', '😀🎉', 'مدينتي', 'ಬೆಂಗಳೂರು', '%s%n', '<script>alert(1)</script>'
     foreach ($t in $odd) { Put 'MemoryKeyBox' 'city'; Put 'MemoryValueBox' $t; Press 'Save'; Put 'MemoryKeyBox' $t; Put 'MemoryValueBox' 'Mysuru'; Press 'Save' }
     Check 'Strange things typed into Memory' (Alive) "$($odd.Count * 2)"
