@@ -14,9 +14,13 @@ on:
       only:
         description: Only these parts, e.g. "chaos hostile"; empty = all
         default: ""
+      setup:
+        description: The number of an earlier run whose BoltSetup.exe to use again, instead of building one
+        default: ""
 
 permissions:
   contents: read
+  actions: read
 
 jobs:
   build:
@@ -25,17 +29,26 @@ jobs:
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-dotnet@v6
+      - if: ${{ inputs.setup }}
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh run download ${{ inputs.setup }} -n BoltSetup -D installer/out
+      - if: ${{ !inputs.setup }}
+        uses: actions/setup-dotnet@v6
         with:
           dotnet-version: 10.0.x
-      - uses: actions/setup-python@v7
+      - if: ${{ !inputs.setup }}
+        uses: actions/setup-python@v7
         with:
           python-version: "3.12"
       - name: Get Inno Setup
+        if: ${{ !inputs.setup }}
         shell: pwsh
         run: |
           if (-not (Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe")) { choco install innosetup -y --no-progress }
       - name: Get the speech model and the judge
+        if: ${{ !inputs.setup }}
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
@@ -43,7 +56,8 @@ jobs:
         run: |
           gh release download speech-2 -p bolt-speech-2.zip -D agent/models --skip-existing
           if [ -n "$JUDGE" ]; then gh release download lab -p "$JUDGE" -O agent/models/hey_bolt_judge.onnx --clobber; fi
-      - shell: pwsh
+      - if: ${{ !inputs.setup }}
+        shell: pwsh
         run: ./installer/build.ps1
       - uses: actions/upload-artifact@v7
         with:
@@ -84,11 +98,11 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { part: cases, name: "Use cases 1", run: "use_cases.ps1 -Cases siri,daily,weather" }
-          - { part: cases, name: "Use cases 2", run: "use_cases.ps1 -Cases hard,tough,glow" }
-          - { part: cases, name: "Use cases 3", run: "use_cases.ps1 -Cases handy,new,followup" }
-          - { part: cases, name: "Use cases 4", run: "use_cases.ps1 -Cases m2,m3,m4,m5" }
-          - { part: cases, name: "Use cases 5", run: "use_cases.ps1 -Cases watch" }
+          - { part: cases, name: "Use cases 1", run: "use_cases.ps1 -Cases 'siri,daily,weather'" }
+          - { part: cases, name: "Use cases 2", run: "use_cases.ps1 -Cases 'hard,tough,glow'" }
+          - { part: cases, name: "Use cases 3", run: "use_cases.ps1 -Cases 'handy,new,followup'" }
+          - { part: cases, name: "Use cases 4", run: "use_cases.ps1 -Cases 'm2,m3,m4,m5'" }
+          - { part: cases, name: "Use cases 5", run: "use_cases.ps1 -Cases 'watch'" }
           - { part: chaos, name: "Breaking things", run: "chaos.ps1" }
           - { part: hostile, name: "Hostile requests", run: "hostile.ps1 -Many 150" }
           - { part: looks, name: "The Settings window", run: "looks.ps1" }
@@ -96,7 +110,7 @@ jobs:
           - { part: soak, name: "Hours without a break", run: "soak.ps1 -Minutes $env:MINUTES" }
           - { part: chaos, name: "Breaking things (Windows Server 2022)", run: "chaos.ps1", pc: windows-2022 }
           - { part: arm, name: "Windows 11 on ARM: speed", run: "speed.ps1", pc: windows-11-arm }
-          - { part: arm, name: "Windows 11 on ARM: use cases", run: "use_cases.ps1 -Cases siri,handy", pc: windows-11-arm }
+          - { part: arm, name: "Windows 11 on ARM: use cases", run: "use_cases.ps1 -Cases 'siri,handy'", pc: windows-11-arm }
     steps:
       - if: env.WANTED == 'true'
         uses: actions/checkout@v7

@@ -7,7 +7,7 @@ try {
     $first = (Get-Process Bolt).Id; $all = @(); $extra = @()
     foreach ($c in $Cases.Split(',')) {
         $w = "$repo\tests\voice\results"; Remove-Item $w -Recurse -Force -ErrorAction SilentlyContinue
-        & python -I "$repo\tests\voice\run_voice_tests.py" "$repo\tests\voice\${c}_cases.json" | Out-Host
+        & python -I -X utf8 "$repo\tests\voice\run_voice_tests.py" "$repo\tests\voice\${c}_cases.json" | Out-Host
         $r = Get-ChildItem "$w\*.json" | Select-Object -First 1; if (-not $r) { Check "$c ran" $false; continue }
         $got = Get-Content $r.FullName -Raw | ConvertFrom-Json; Copy-Item $r.FullName "$Out\$c.json"; $all += $got
         $ai = @($got | Where-Object { -not $_.pass -and "$($_.answer) $($_.status)" -match "Groq key|can.t do that yet" }); $pass = @($got | Where-Object pass); $bad = @($got | Where-Object { -not $_.pass -and $_ -notin $ai })
