@@ -75,13 +75,13 @@ try {
     $far = $dlls | Where-Object FileName -notlike "$app*"
     Check 'Uses its own C++ files, so a new PC needs nothing else' ($dlls -and -not $far) (($dlls.FileName | Sort-Object -Unique | ForEach-Object { $_.Replace($app, '') }) -join ', ')
     Check 'Phone control needs no address' ((Log) -match 'Phone: No phone is connected yet')
-    $load = 'try { $null = [Runtime.InteropServices.NativeLibrary]::Load("' + $app + '\datachannel.dll"); "loaded" } catch { "$_" }'
-    $loaded = "$(pwsh -NoProfile -Command $load)"
+    # by Bolt's own Python, which is made for the same kind of processor as Bolt (on an ARM PC this shell isn't)
+    $loaded = "$(& $py -I -c "import ctypes, sys; ctypes.WinDLL(sys.argv[1], winmode=0x1100); print('loaded')" "$app\datachannel.dll" 2>&1 | Select-Object -Last 1)"
     $own = @('msvcp140', 'vcruntime140', 'vcruntime140_1' | Where-Object { Test-Path "$app\$_.dll" }).Count
     Check 'The direct connection to a phone can run, with its own C++ files' ($loaded -eq 'loaded' -and $own -eq 3) "$loaded, $own of 3"
     $at = (Log).Length
     Set-Content "$data\voice-test.tmp" 'what time is it' -NoNewline; Move-Item "$data\voice-test.tmp" "$data\voice-test.txt" -Force
-    Start-Sleep 12
+    $null = WaitLog 'Voice: done .*' 45 $at                   # an ARM PC has to translate the voice for its own processor: 13 s the first time
     Write-Host '--- what Bolt did with "what time is it"'; Write-Host (Log).Substring($at)
     Check 'Answers a request' ((Log).Substring($at) -match '(?i)\b\d{1,2}:\d{2}\s?(am|pm)\b|It''s \d')
     Picture 'bolt'
