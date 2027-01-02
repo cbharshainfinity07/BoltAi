@@ -36,7 +36,7 @@ class Waker:
     # With the judge (load_judge) every wake is decided on three scores added up: the ear, the judge, and how likely Bolt's own speech model
     # finds the words "Hey Bolt". The strict check is no longer asked. Numbers and where they come from: docs/DEVLOG.md, 2027-01-02
     JUDGED, PLAIN = (0.5, 1.9, 0.7), (0.7, 0.6)                            # ear, judge, words; then "Hey, Bolt." and the best other words (plain)
-    LEAST, LEAST_CALM = -15.5, -14.0                                       # what they must add up to; below CALM_ROOM more: nobody minds a false wake more
+    LEAST, LEAST_CALM = -16.0, -14.0                                       # what they must add up to; below CALM_ROOM more: nobody minds a false wake more
     LOST, CLEAR = 2.0, 14.0                                                # the first three alone, so far from LEAST: "no" and "yes" without asking plain
     CERTAIN, ASK_JUDGED = 8.0, -1.5                                        # an ear sure enough alone; below this nobody is asked
     UNSURE = 2.0                                                           # so little above LEAST is a doubtful wake (bolt_agent.py, DOUBT)
