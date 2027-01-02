@@ -376,6 +376,22 @@ var talkSoFar = new System.Text.Json.Nodes.JsonArray(new System.Text.Json.Nodes.
 all++; if (!Bolt.Shell.Tools.Planner.Shorten(talkSoFar, 700) || talkSoFar[0]!["content"]!.GetValue<string>().Length != 900 || talkSoFar[1]!["content"]!.GetValue<string>().Length > 720 || Bolt.Shell.Tools.Planner.Shorten(talkSoFar, 720)) { bad++; Console.WriteLine("SHORTEN"); }
 var pretended = Bolt.Shell.Tools.ChangeTools.Pretended("Shutting down");
 all++; if (!pretended.Title.Contains("only as a test")) { bad++; Console.WriteLine("PRETEND doesn't say so: " + pretended.Title); }
+// a damaged settings file costs only what is damaged (until 2027-01-02 one null kept Bolt from starting)
+void Kept(string what, string json, Func<BoltSettings, bool> ok) { all++; try { if (ok(SettingsStore.Read(json))) return; Console.WriteLine($"SETTINGS {what}"); } catch (Exception ex) { Console.WriteLine($"SETTINGS {what}: {ex.Message}"); } bad++; }
+var plain = new BoltSettings();
+Kept("empty", "{}", s => s.VoiceHotkey == plain.VoiceHotkey && s.MutedApps.Length == 0 && s.Voice);
+Kept("nulls", """{"VoiceHotkey":null,"MutedApps":null,"PinnedApps":null,"AiModel":null,"Voice":null,"TimerMinutes":null,"PhoneRelay":null,"SenseMedia":false}""", s => s.VoiceHotkey == plain.VoiceHotkey && s.MutedApps is not null && s.PinnedApps is not null && s.AiModel == plain.AiModel && s.Voice && s.TimerMinutes == plain.TimerMinutes && s.PhoneRelay == "" && !s.SenseMedia);
+Kept("wrong kinds", """{"Voice":"maybe","TimerMinutes":"ten","MutedApps":7,"Placement":99,"Motion":{},"CollapseDelaySeconds":[],"SenseUsb":false,"ReplyVoice":"x"}""", s => s.Voice && s.TimerMinutes == plain.TimerMinutes && s.Placement == plain.Placement && s.Motion == plain.Motion && s.CollapseDelaySeconds == plain.CollapseDelaySeconds && !s.SenseUsb && s.ReplyVoice == "x");
+Kept("nulls in lists", """{"MutedApps":["a",null],"PinnedApps":[{"Id":null,"Name":"x"}],"UtilNotes":false}""", s => !s.MutedApps.Contains(null) && s.PinnedApps.Length == 0 && !s.UtilNotes);
+Kept("numbers without sense", """{"TimerMinutes":-5,"CollapseDelaySeconds":1e9}""", s => s.TimerMinutes >= 1 && s.CollapseDelaySeconds <= 60);
+Kept("settings from a later Bolt", """{"SomethingNew":{"a":1},"TimerMinutes":12}""", s => s.TimerMinutes == 12);
+Kept("saved and read again", System.Text.Json.JsonSerializer.Serialize(new BoltSettings { TimerMinutes = 9, MutedApps = ["Mail"], DoNotDisturb = true }), s => s.TimerMinutes == 9 && s.MutedApps is ["Mail"] && s.DoNotDisturb);
+// files are whole or as before, and what is forgotten is gone with its copies
+var there = Path.Combine(Path.GetTempPath(), "bolt-rules-" + Guid.NewGuid().ToString("N")); Directory.CreateDirectory(there); var file = Path.Combine(there, "a.dat");
+void File1(string what, bool ok) { all++; if (!ok) { bad++; Console.WriteLine("FILE " + what); } }
+SafeFile.Write(file, [1, 2, 3]); SafeFile.Write(file, [4]); File1("the newest is there, nothing half done left", File.ReadAllBytes(file) is [4] && Directory.GetFiles(there).Length == 1);
+using (new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.Read)) { bool told = false; try { SafeFile.Write(file, [5]); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { told = true; } File1("a file somebody holds open stays as it was", told && new FileInfo(file).Length == 1); }
+File1("and it still holds the old one", File.ReadAllBytes(file) is [4]); SafeFile.PutAside(file); File1("put aside", File.Exists(file + ".unreadable")); SafeFile.Delete(file); File1("forgotten", Directory.GetFiles(there).Length == 0); SafeFile.PutAside(file); Directory.Delete(there, true);
 var (dates, wrong) = CalendarCases.Run(); all += dates; bad += wrong;
 Console.WriteLine($"{all - bad} of {all} right");
 return bad == 0 ? 0 : 1;

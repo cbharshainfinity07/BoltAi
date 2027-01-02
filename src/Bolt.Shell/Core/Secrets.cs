@@ -35,8 +35,8 @@ public static class Secrets
     public static void Save(string name, string? value)
     {
         var f = FileFor(name);
-        if (string.IsNullOrWhiteSpace(value)) { if (File.Exists(f)) File.Delete(f); Log.Information("Secrets: {Name} removed", name); return; }
-        File.WriteAllBytes(f, ProtectedData.Protect(Encoding.UTF8.GetBytes(value.Trim()), Salt, DataProtectionScope.CurrentUser));
+        if (string.IsNullOrWhiteSpace(value)) { SafeFile.Delete(f); Log.Information("Secrets: {Name} removed", name); return; }
+        SafeFile.Write(f, ProtectedData.Protect(Encoding.UTF8.GetBytes(value.Trim()), Salt, DataProtectionScope.CurrentUser));
         Log.Information("Secrets: {Name} saved (encrypted for this Windows user)", name);
     }
 }

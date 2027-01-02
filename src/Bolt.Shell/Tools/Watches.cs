@@ -75,16 +75,16 @@ public static class Watches
         try
         {
             if (File.Exists(FilePath))
-                _list = JsonSerializer.Deserialize<List<Watch>>(Encoding.UTF8.GetString(
-                    ProtectedData.Unprotect(File.ReadAllBytes(FilePath), Salt, DataProtectionScope.CurrentUser)));
+                _list = [.. (JsonSerializer.Deserialize<List<Watch?>>(Encoding.UTF8.GetString(
+                    ProtectedData.Unprotect(File.ReadAllBytes(FilePath), Salt, DataProtectionScope.CurrentUser))) ?? []).OfType<Watch>().Where(w => w.Id is not null && w.When is not null)];
         }
-        catch (Exception ex) { Log.Warning("Watch: can't read watches.dat ({Err}) — starting empty", ex.GetType().Name); }
+        catch (Exception ex) { Log.Warning("Watch: can't read watches.dat ({Err}) — starting empty", ex.GetType().Name); SafeFile.PutAside(FilePath); }
         return _list ??= [];
     }
 
     static void Save()
     {
-        try { File.WriteAllBytes(FilePath, ProtectedData.Protect(Encoding.UTF8.GetBytes(JsonSerializer.Serialize(_list)), Salt, DataProtectionScope.CurrentUser)); }
+        try { SafeFile.Write(FilePath, ProtectedData.Protect(Encoding.UTF8.GetBytes(JsonSerializer.Serialize(_list)), Salt, DataProtectionScope.CurrentUser)); }
         catch (Exception ex) { Log.Warning(ex, "Watch: couldn't save"); }
     }
 

@@ -23,9 +23,9 @@ public sealed class NotesStore
         try
         {
             if (File.Exists(FilePath))
-                _notes.AddRange(JsonSerializer.Deserialize<List<NoteItem>>(File.ReadAllText(FilePath)) ?? []);
+                _notes.AddRange((JsonSerializer.Deserialize<List<NoteItem?>>(File.ReadAllText(FilePath)) ?? []).OfType<NoteItem>().Where(n => n.Text is not null));
         }
-        catch (Exception ex) { Log.Warning(ex, "Notes: couldn't read {Path}", FilePath); }
+        catch (Exception ex) { Log.Warning(ex, "Notes: couldn't read {Path}", FilePath); SafeFile.PutAside(FilePath); }
     }
 
     /// <summary>New note (id null) or an edit. Empty text deletes.</summary>
@@ -49,9 +49,7 @@ public sealed class NotesStore
         try
         {
             Directory.CreateDirectory(SettingsStore.DataDir);
-            var tmp = FilePath + ".tmp";
-            File.WriteAllText(tmp, JsonSerializer.Serialize(_notes, new JsonSerializerOptions { WriteIndented = true }));
-            File.Move(tmp, FilePath, overwrite: true);
+            SafeFile.Write(FilePath, JsonSerializer.SerializeToUtf8Bytes(_notes, new JsonSerializerOptions { WriteIndented = true }));
             Log.Information("Notes: {N} saved", _notes.Count);
         }
         catch (Exception ex) { Log.Warning(ex, "Notes: couldn't save"); }

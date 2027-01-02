@@ -37,10 +37,11 @@ public static class Memory
             if (File.Exists(FilePath))
             {
                 var json = Encoding.UTF8.GetString(ProtectedData.Unprotect(File.ReadAllBytes(FilePath), Salt, DataProtectionScope.CurrentUser));
-                _data = JsonSerializer.Deserialize<Data>(json);
+                var d = JsonSerializer.Deserialize<Data>(json);
+                _data = new Data([.. (d?.Facts ?? []).Where(f => f is { Key: not null, Value: not null })], [.. (d?.Shortcuts ?? []).Where(s => s is { Phrase: not null, Does: not null })]);
             }
         }
-        catch (Exception ex) { Log.Warning("Memory: can't read memory.dat ({Err}) — starting empty", ex.GetType().Name); }
+        catch (Exception ex) { Log.Warning("Memory: can't read memory.dat ({Err}) — starting empty", ex.GetType().Name); SafeFile.PutAside(FilePath); }
         return _data ??= new Data([], []);
     }
 
@@ -49,7 +50,7 @@ public static class Memory
         try
         {
             var bytes = Encoding.UTF8.GetBytes(JsonSerializer.Serialize(_data));
-            File.WriteAllBytes(FilePath, ProtectedData.Protect(bytes, Salt, DataProtectionScope.CurrentUser));
+            SafeFile.Write(FilePath, ProtectedData.Protect(bytes, Salt, DataProtectionScope.CurrentUser));
         }
         catch (Exception ex) { Log.Warning(ex, "Memory: couldn't save"); }
     }
@@ -163,7 +164,7 @@ public static class Memory
         {
             _data = new Data([], []);
             Places.Clear();
-            try { if (File.Exists(FilePath)) File.Delete(FilePath); } catch (Exception ex) { Log.Warning(ex, "Memory: couldn't delete memory.dat"); Save(); }
+            try { SafeFile.Delete(FilePath); } catch (Exception ex) { Log.Warning(ex, "Memory: couldn't delete memory.dat"); Save(); }
             Log.Information("Memory: wiped (Settings)");
         }
     }

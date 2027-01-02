@@ -11,6 +11,7 @@
   <ItemGroup>
     <Compile Include="..\..\..\src\Bolt.Shell\Remote\*.cs" LinkBase="Remote" />
     <Compile Include="..\..\..\src\Bolt.Shell\Core\Secrets.cs" />
+    <Compile Include="..\..\..\src\Bolt.Shell\Core\SafeFile.cs" />
     <Compile Include="..\..\..\src\Bolt.Shell\Sense\LockedPc.cs" />
     <None Include="..\..\..\src\Bolt.Shell\Native\datachannel.dll" Link="datachannel.dll" CopyToOutputDirectory="PreserveNewest" />
     <PackageReference Include="Serilog" Version="4.*" />

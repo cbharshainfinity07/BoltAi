@@ -24,7 +24,7 @@ public static class Phones
         lock (Gate)
         {
             if (_all is not null) return [.. _all];
-            try { _all = JsonSerializer.Deserialize<List<Phone>>(Secrets.Load(SecretName) ?? "[]") ?? []; }
+            try { _all = [.. (JsonSerializer.Deserialize<List<Phone?>>(Secrets.Load(SecretName) ?? "[]") ?? []).OfType<Phone>()]; }
             catch (JsonException) { _all = []; }
             return [.. _all];
         }

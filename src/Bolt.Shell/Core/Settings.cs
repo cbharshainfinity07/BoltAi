@@ -138,7 +138,7 @@ public sealed class SettingsStore
         {
             Log.Warning(ex, "Settings file unreadable; using defaults");
             Current = new();
-            try { File.Copy(FilePath, FilePath + ".unreadable", overwrite: true); } catch { /* the next change writes a new one */ }
+            SafeFile.PutAside(FilePath);
         }
     }
 
@@ -151,7 +151,7 @@ public sealed class SettingsStore
         foreach (var p in typeof(BoltSettings).GetProperties())
         {
             if (!p.CanWrite || !doc.RootElement.TryGetProperty(p.Name, out var v)) continue;
-            try { if (v.Deserialize(p.PropertyType, Json) is { } x && !(x is Array a && a.Cast<object?>().Contains(null))) p.SetValue(s, x); }
+            try { if (v.Deserialize(p.PropertyType, Json) is { } x && !(x is Array a && a.Cast<object?>().Contains(null)) && !(x is Enum && !Enum.IsDefined(p.PropertyType, x))) p.SetValue(s, x); }
             catch (JsonException) { Log.Warning("Settings: {Name} can't be read, so it's as new", p.Name); }
         }
         s.PinnedApps = [.. s.PinnedApps.Where(a => a.Id is not null && a.Name is not null)];
@@ -168,9 +168,7 @@ public sealed class SettingsStore
         try
         {
             Directory.CreateDirectory(DataDir);
-            var tmp = FilePath + ".tmp";
-            File.WriteAllText(tmp, JsonSerializer.Serialize(Current, Json));
-            File.Move(tmp, FilePath, overwrite: true);
+            SafeFile.Write(FilePath, JsonSerializer.SerializeToUtf8Bytes(Current, Json));
         }
         catch (Exception ex) { Log.Error(ex, "Could not save settings"); }
         Changed?.Invoke(Current);
