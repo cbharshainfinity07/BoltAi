@@ -222,6 +222,7 @@ x = new WebSocket(`${relay}/ws?room=${me.room}&side=pc`); let in_ = null; x.onop
 await until(() => in_ !== null);
 check("a phone can't pretend to be the PC", in_ === false);
 
+const passed = async () => local ? (await (await fetch(web + "/test/seen")).json()) : [], junkFrom = (await passed()).length;
 // hundreds of broken messages, first without a key, then from a phone that is let in but went mad; somebody else's line must not notice
 const other = phone(me); await other.is("open"); await other.link.send({ t: "in" }); await other.next("in");
 const calm = () => other.states.join() === "connecting,open", dice = (n) => Math.floor(Math.random() * n);
@@ -242,6 +243,7 @@ for (const t of ["ask", "answer", "talk", "end", "stop", "hush", "do", "pc", "vi
 console.log(`       ${lines} of its lines were ended`); mad.link.close();
 await nap(500); check(`${sent} mad messages from a phone that is let in: nobody else's line is cut`, calm(), other.states);
 await other.link.send({ t: "pc" }); check("and the other line still gets its answers", (await other.next("pc"))?.battery === 64); other.link.close();
+const junkTo = (await passed()).length;
 const wrong = readFileSync(join(data, readdirSync(data).find((f) => f.startsWith("host") && f.endsWith(".log"))), "utf8").split("\n").filter((l) => l.includes("[ERR]"));
 check("none of it was an error Bolt didn't expect", wrong.length === 0, wrong.slice(0, 4));
 p = phone(me); await p.is("open"); await p.link.send({ t: "in" });
@@ -264,7 +266,7 @@ check("“Remove” on the PC tells the phone and cuts it off", (await p.next("r
 
 if (local) {
   // short words turn up in scrambled text by chance, so: every message is only a greeting or a locked box, and long secrets are nowhere
-  const seen = (await (await fetch(web + "/test/seen")).json()).map((m) => m.replace(/^[0-9a-f]{12}\|/, "")).filter((m) => m && m !== "{not json");
+  const seen = (await passed()).filter((_, i) => i < junkFrom || i >= junkTo).map((m) => m.replace(/^[0-9a-f]{12}\|/, "")).filter((m) => m && m !== "{not json");
   const shapes = new Set(seen.map((m) => Object.keys(JSON.parse(m)).sort().join()));
   check(`the relay saw only greetings and locked messages (${seen.length})`, seen.length > 100 && [...shapes].every((k) => ["c,x", "d,e,n,t", "e,n,t"].includes(k)) && !/secret-word|Test phone|You said/.test(seen) && !seen.join().includes(me.raw), [...shapes]);
 }
