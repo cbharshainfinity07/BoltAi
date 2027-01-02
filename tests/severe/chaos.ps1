@@ -32,7 +32,7 @@ try {
     StopBolt; Settings; $s = StartBolt; $null = Say 'make a note buy a charger'; $null = Say 'remember my city is Hyderabad'; Start-Sleep 2; StopBolt
     $files = Get-ChildItem $data -File | Where-Object Name -notmatch '^(settings\.json|voice-tests\.on)$'; Write-Host "its files: $($files.Name -join ', ')"
     foreach ($kind in 'empty', 'garbage', 'cut in half') {
-        foreach ($f in $files) { $b = [IO.File]::ReadAllBytes($f.FullName); [IO.File]::WriteAllBytes($f.FullName, [byte[]]$(switch ($kind) { 'empty' { @() } 'garbage' { 1..500 | ForEach-Object { Get-Random -Maximum 256 } } default { $b[0..[int]($b.Length / 2)] } })) }
+        foreach ($f in $files) { $b = [IO.File]::ReadAllBytes($f.FullName); [IO.File]::WriteAllBytes($f.FullName, $(switch ($kind) { 'empty' { , [byte[]]::new(0) } 'garbage' { , [byte[]](1..500 | ForEach-Object { Get-Random -Maximum 256 }) } default { , [byte[]]$b[0..[int]($b.Length / 2)] } })) }
         Again "Every data file $kind"; $r = Say 'make a note still works'; Check "and it can write a note again ($kind)" ($r.End -match 'done') "$($r.End -replace '.*Voice: ', '')"; StopBolt
     }
     # killed again and again while it writes: no note may be lost

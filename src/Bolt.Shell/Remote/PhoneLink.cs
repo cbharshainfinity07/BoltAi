@@ -683,7 +683,7 @@ public sealed class PhoneLink : IDisposable
                 if (Used) continue;
                 var talk = _talks.GetOrAdd(cid, c => new Talk(this, c));
                 try { talk.Got(text[13..]); }
-                catch (Exception ex) when (ex is CryptographicException or JsonException or FormatException or KeyNotFoundException or InvalidOperationException)
+                catch (Exception ex)      // whatever it is: what one phone sends may end its own line, never the others'
                 {
                     Log.Warning("Phone: a message that isn't right ({Why}), closing that connection", ex.GetType().Name);
                     talk.Close();

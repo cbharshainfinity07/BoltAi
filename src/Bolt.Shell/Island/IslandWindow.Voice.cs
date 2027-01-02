@@ -78,7 +78,9 @@ public sealed partial class IslandWindow
                 if (!File.Exists(Path.Combine(SettingsStore.DataDir, "voice-test.txt"))) return;
                 if (!_ai) StartListening();
                 else if ((_ask is not null || _followUp) && DevTranscript() is { } answer) { Log.Warning("Voice: DEV TEST answer: {Text}", answer); OnHeard(answer, 0); }
+                else After(300, Kick);      // the last answer is still being shown: a moment later
             });
+            void After(int ms, Action then) { var t = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(ms) }; t.Tick += (_, _) => { t.Stop(); then(); }; t.Start(); }
             _devWatch.Created += (_, _) => Kick();
             _devWatch.Renamed += (_, _) => Kick();
             Log.Warning("Voice: DEV voice tests are on (voice-test.txt)");

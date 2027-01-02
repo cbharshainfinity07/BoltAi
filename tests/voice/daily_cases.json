@@ -1,5 +1,5 @@
 [
- {"id":"d-weekday","group":"Time","say":"what day is Christmas this year","expect":{"status":"done","answer_rx":"Friday"}},
+ {"id":"d-weekday","group":"Time","say":"what day is Christmas this year","expect":{"status":"done","answer_rx":"[A-Z][a-z]+day, 25 December 20"}},
  {"id":"d-tz","group":"Time","say":"what time is it in New York right now","expect":{"status":"done","tools_any":["time_in"],"answer_rx":"\\d{1,2} ?[:.] ?\\d\\d|midnight|\\d (AM|PM)"}},
  {"id":"d-date","group":"Time","say":"what's the date tomorrow","expect":{"status":"done","answer_rx":"{+1d day}"}},
  {"id":"d-tz2","group":"Time","say":"what's the time in London","expect":{"status":"done","tools_any":["time_in"],"answer_rx":"London|\\d"}},

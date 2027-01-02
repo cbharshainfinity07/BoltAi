@@ -136,7 +136,7 @@
                 <Button Content="Add" Margin="8,0,0,0" Padding="10,2" Click="GroqSave_Click"/>
             </StackPanel>
             <StackPanel Orientation="Horizontal" Margin="24,6,0,0">
-                <ListBox x:Name="GroqKeyList" Width="260" MinHeight="24" MaxHeight="110" Margin="104,0,0,0"/>
+                <ListBox x:Name="GroqKeyList" AutomationProperties.Name="Groq keys" Width="260" MinHeight="24" MaxHeight="110" Margin="104,0,0,0"/>
                 <Button Content="Remove" Margin="8,0,0,0" Padding="10,2" VerticalAlignment="Top" Click="GroqRemove_Click"/>
             </StackPanel>
             <TextBlock x:Name="AiStatusText" Opacity="0.6" TextWrapping="Wrap" Margin="24,4,0,0"/>

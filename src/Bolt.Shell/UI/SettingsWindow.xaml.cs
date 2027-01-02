@@ -82,6 +82,25 @@ public partial class SettingsWindow : Window
         Sense.NotifySense.HistoryChanged += OnHistory;
         Closed += (_, _) => Sense.NotifySense.HistoryChanged -= OnHistory;
         _loading = false;
+        CountEveryToggle();
+    }
+
+    /// <summary>
+    /// A screen reader, voice access or another program turns a switch without a click: it changes on the screen, but WPF raises no Click, and the
+    /// handlers here wait for that one. So a switch that changed and wasn't clicked is taken as clicked. (Found 2027-01-02: nothing was saved.)
+    /// </summary>
+    void CountEveryToggle()
+    {
+        System.Windows.Controls.Primitives.ToggleButton? turned = null;
+        void Turned(object sender, RoutedEventArgs e)
+        {
+            if (_loading || e.OriginalSource is not CheckBox box) return;
+            turned = box;
+            Dispatcher.BeginInvoke(() => { if (turned != box) return; turned = null; box.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent, box)); });
+        }
+        AddHandler(System.Windows.Controls.Primitives.ToggleButton.CheckedEvent, new RoutedEventHandler(Turned));
+        AddHandler(System.Windows.Controls.Primitives.ToggleButton.UncheckedEvent, new RoutedEventHandler(Turned));
+        AddHandler(System.Windows.Controls.Primitives.ButtonBase.ClickEvent, new RoutedEventHandler((_, e) => { if (e.OriginalSource == turned) turned = null; }), handledEventsToo: true);
     }
 
     void OnHistory() => Dispatcher.BeginInvoke(FillApps);

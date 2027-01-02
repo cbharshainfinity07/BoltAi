@@ -3,7 +3,7 @@
 param([Parameter(Mandatory)][string]$Setup, [string]$Out)
 . "$PSScriptRoot\common.ps1" -Setup $Setup -Out $Out -Title 'The Settings window'
 Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes, System.Windows.Forms
-$A = [System.Windows.Automation.AutomationElement]; $T = [System.Windows.Automation.ControlType]
+$A = [System.Windows.Automation.AutomationElement]; $CT = [System.Windows.Automation.ControlType]
 function Win($name, $secs = 30) {
     $end = (Get-Date).AddSeconds($secs); $pid1 = (Get-Process Bolt).Id
     while ((Get-Date) -lt $end) { $w = $A::RootElement.FindAll('Children', [System.Windows.Automation.PropertyCondition]::new($A::ProcessIdProperty, $pid1)) | Where-Object { $_.Current.Name -eq $name } | Select-Object -First 1; if ($w) { return $w }; Start-Sleep -Milliseconds 300 }
@@ -22,7 +22,7 @@ try {
     $w = Win 'Bolt Settings'; Check 'Settings opens' ($null -ne $w)
     Theme 1; Shots 'light'; Theme 0; Shots 'dark'; Check 'Changing between light and dark' (Alive)
 
-    $nameless = @(foreach ($t in $T::Button, $T::CheckBox, $T::RadioButton, $T::ComboBox, $T::Edit, $T::Slider, $T::List) { All $w $t | Where-Object { -not $_.Current.Name -and $_.Current.AutomationId -notmatch '^(PART_|Page|Line)' -and $_.Current.ClassName -ne 'RepeatButton' } | ForEach-Object { "$($t.ProgrammaticName -replace '.*\.') $($_.Current.AutomationId)" } })
+    $nameless = @(foreach ($t in $CT::Button, $CT::CheckBox, $CT::RadioButton, $CT::ComboBox, $CT::Edit, $CT::Slider, $CT::List) { All $w $t | Where-Object { -not $_.Current.Name -and $_.Current.AutomationId -notmatch '^(PART_|Page|Line)' -and $_.Current.ClassName -ne 'RepeatButton' } | ForEach-Object { "$($t.ProgrammaticName -replace '.*\.') $($_.Current.AutomationId)" } })
     Check 'A screen reader can name everything' ($nameless.Count -eq 0) ($nameless -join ', ')
     $keys = 0; $w.SetFocus(); $seen = [Collections.Generic.HashSet[string]]::new()
     1..130 | ForEach-Object { [Windows.Forms.SendKeys]::SendWait('{TAB}'); Start-Sleep -Milliseconds 40; $f = $A::FocusedElement; if ($f.Current.ProcessId -eq (Get-Process Bolt).Id) { $null = $seen.Add("$($f.Current.AutomationId)/$($f.Current.Name)") } }
@@ -30,7 +30,7 @@ try {
 
     # every switch: there and back, and it is written down each time
     $bad = @(); $n = 0
-    foreach ($id in @(All $w $T::CheckBox | ForEach-Object { $_.Current.AutomationId } | Where-Object { $_ })) {
+    foreach ($id in @(All $w $CT::CheckBox | ForEach-Object { $_.Current.AutomationId } | Where-Object { $_ })) {
         $e = $w.FindFirst('Descendants', [System.Windows.Automation.PropertyCondition]::new($A::AutomationIdProperty, $id)); if (-not $e -or -not $e.Current.IsEnabled) { Write-Host "off now: $id"; continue }
         Show $e; $n++; $before = Kept; $p = Pat $e ([System.Windows.Automation.TogglePattern]); $s0 = $p.Current.ToggleState
         $p.Toggle(); $mid = Kept; $s1 = $p.Current.ToggleState; $p.Toggle(); $after = Kept; $s2 = $p.Current.ToggleState
@@ -41,7 +41,7 @@ try {
     foreach ($id in 'MotionBox', 'PreviewBox', 'VoiceKeyBox', 'ReplyVoiceBox', 'AiModelBox') {
         $e = $w.FindFirst('Descendants', [System.Windows.Automation.PropertyCondition]::new($A::AutomationIdProperty, $id)); if (-not $e) { $bad += "$id isn't there"; continue }
         if (-not $e.Current.IsEnabled) { Write-Host "off now: $id"; continue }
-        Show $e; $x = Pat $e ([System.Windows.Automation.ExpandCollapsePattern]); $x.Expand(); Start-Sleep -Milliseconds 400; $items = All $e $T::ListItem; $last = ''
+        Show $e; $x = Pat $e ([System.Windows.Automation.ExpandCollapsePattern]); $x.Expand(); Start-Sleep -Milliseconds 400; $items = All $e $CT::ListItem; $last = ''
         foreach ($i in $items + $items[0]) { $x.Expand(); Start-Sleep -Milliseconds 200; (Pat $i ([System.Windows.Automation.SelectionItemPattern])).Select(); $n++; $k = Kept; if ($items.Count -gt 1 -and $k -eq $last) { $bad += "$id '$($i.Current.Name)' isn't written" }; $last = $k }
         try { $x.Collapse() } catch { }
     }
@@ -51,8 +51,8 @@ try {
 
     # what a person types: nothing, a lot, strange things
     function Put($id, $text) { $e = $w.FindFirst('Descendants', [System.Windows.Automation.PropertyCondition]::new($A::AutomationIdProperty, $id)); Show $e; $e.SetFocus(); (Pat $e ([System.Windows.Automation.ValuePattern])).SetValue($text) }
-    function Press($name, $i = 0) { $e = @(All $w $T::Button | Where-Object { $_.Current.Name -eq $name })[$i]; if (-not $e) { throw "no button $name" }; Show $e; (Pat $e ([System.Windows.Automation.InvokePattern])).Invoke(); Start-Sleep -Milliseconds 700
-        foreach ($d in $A::RootElement.FindAll('Children', [System.Windows.Automation.PropertyCondition]::new($A::ProcessIdProperty, (Get-Process Bolt).Id)) + @($w.FindAll('Children', [System.Windows.Automation.PropertyCondition]::new($A::ControlTypeProperty, $T::Window)))) { if ($d.Current.ClassName -eq '#32770') { Picture "dialog-$($name -replace '\W')"; $d.SetFocus(); [Windows.Forms.SendKeys]::SendWait('{ESC}'); Start-Sleep -Milliseconds 500 } } }
+    function Press($name, $i = 0) { $e = @(All $w $CT::Button | Where-Object { $_.Current.Name -eq $name })[$i]; if (-not $e) { throw "no button $name" }; Show $e; (Pat $e ([System.Windows.Automation.InvokePattern])).Invoke(); Start-Sleep -Milliseconds 700
+        foreach ($d in $A::RootElement.FindAll('Children', [System.Windows.Automation.PropertyCondition]::new($A::ProcessIdProperty, (Get-Process Bolt).Id)) + @($w.FindAll('Children', [System.Windows.Automation.PropertyCondition]::new($A::ControlTypeProperty, $CT::Window)))) { if ($d.Current.ClassName -eq '#32770') { Picture "dialog-$($name -replace '\W')"; $d.SetFocus(); [Windows.Forms.SendKeys]::SendWait('{ESC}'); Start-Sleep -Milliseconds 500 } } }
     $odd = '', ' ', ('x' * 20000), "a`tb", '{"t":"quit"}', "'; DROP TABLE facts; --", '../../../Windows', '😀🎉', 'مدينتي', 'ಬೆಂಗಳೂರು', '%s%n', '<script>alert(1)</script>'
     foreach ($t in $odd) { Put 'MemoryKeyBox' 'city'; Put 'MemoryValueBox' $t; Press 'Save'; Put 'MemoryKeyBox' $t; Put 'MemoryValueBox' 'Mysuru'; Press 'Save' }
     Check 'Strange things typed into Memory' (Alive) "$($odd.Count * 2)"

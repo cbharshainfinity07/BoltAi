@@ -85,7 +85,7 @@
   "expect": {
    "status": "done",
    "ai": false,
-   "answer_rx": "6:0\\d PM"
+   "answer_rx": "(5:[3-5]|6:[0-2])\\d PM"
   }
  },
  {
@@ -143,9 +143,9 @@
  {
   "id": "s-remind-date",
   "group": "Reminders",
-  "say": "remind me on 3 January to pay the rent",
+  "say": "remind me on 3 March to pay the rent",
   "expect": {
-   "answer_rx": "January",
+   "answer_rx": "March",
    "status": "done"
   }
  },

@@ -1,7 +1,7 @@
 // A pretend phone against Bolt's real phone code: the page's own link.js, a relay, and tests/phone/host. It also tries to break in.
 //   node tests/phone/phone_test.mjs [relay]      without a relay: starts tests/phone/local_relay.py (needs Python with aiohttp)
 import { spawn } from "node:child_process";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { createInterface } from "node:readline";
@@ -221,6 +221,29 @@ check("rubbish is sent away", await until(x.closed));
 x = new WebSocket(`${relay}/ws?room=${me.room}&side=pc`); let in_ = null; x.onopen = () => { in_ = true; }; x.onerror = () => { in_ = false; };
 await until(() => in_ !== null);
 check("a phone can't pretend to be the PC", in_ === false);
+
+// hundreds of broken messages, first without a key, then from a phone that is let in but went mad; somebody else's line must not notice
+const other = phone(me); await other.is("open"); await other.link.send({ t: "in" }); await other.next("in");
+const calm = () => other.states.join() === "connecting,open", dice = (n) => Math.floor(Math.random() * n);
+const odd = [null, 5, -1, 1e308, 0.5, true, "", "x", "x".repeat(20000), "AAAA", "%%%", "\u0000", "\ud800", [], [null], {}, [[["down", 1, 1]]], "2580\n"];
+const hi = { t: "hi", d: me.device, e: b64(new Uint8Array(65).fill(4)), n: b64(new Uint8Array(16)) };
+const first = ["null", "5", "[]", "\"hi\"", "{}", "|", " ", "\u0000", "[".repeat(5000), "{\"t\":".repeat(300), "{\"c\":1,\"x\":\"AAAA\"}", "{\"t\":null}", "{\"t\":{}}"];
+for (const k of ["t", "d", "e", "n"]) for (const v of odd) first.push(JSON.stringify({ ...hi, [k]: v }));
+for (const k of ["d", "e", "n"]) { const m = { ...hi }; delete m[k]; first.push(JSON.stringify(m)); }
+for (let i = 0; i < 40; i++) { const m = [...JSON.stringify(hi)]; for (let k = 0; k <= dice(6); k++) m[dice(m.length)] = String.fromCharCode(32 + dice(95)); first.push(m.join("")); }
+for (const f of first) { const y = await raw(me.room, f); if (y.ws.readyState === 1) { y.ws.send("{\"c\":0,\"x\":null}"); y.ws.close(); } }
+await nap(300); check(`${first.length} broken greetings: nobody else's line is cut`, calm(), other.states);
+let sent = 0, lines = 1, mad = phone(me); await mad.is("open"); await mad.link.send({ t: "in" });
+for (const t of ["ask", "answer", "talk", "end", "stop", "hush", "do", "pc", "view", "hand", "got", "rtc", "black", "away", "in", "nonsense"])
+  for (const k of ["id", "text", "q", "yes", "b", "what", "v", "e", "n", "on", "offer", "cand", "mid", "sharp", "t"]) for (const v of [odd[dice(odd.length)], null]) {
+    if (mad.states.at(-1) !== "open") { mad.link.close(); mad = phone(me); lines++; await mad.is("open"); await mad.link.send({ t: "in" }); }
+    await mad.link.send(k === "t" ? v : { t, id: 1, [k]: v }); sent++; if (sent % 8 === 0) await nap(70);
+  }
+console.log(`       ${lines} of its lines were ended`); mad.link.close();
+await nap(500); check(`${sent} mad messages from a phone that is let in: nobody else's line is cut`, calm(), other.states);
+await other.link.send({ t: "pc" }); check("and the other line still gets its answers", (await other.next("pc"))?.battery === 64); other.link.close();
+const wrong = readFileSync(join(data, readdirSync(data).find((f) => f.startsWith("host") && f.endsWith(".log"))), "utf8").split("\n").filter((l) => l.includes("[ERR]"));
+check("none of it was an error Bolt didn't expect", wrong.length === 0, wrong.slice(0, 4));
 p = phone(me); await p.is("open"); await p.link.send({ t: "in" });
 check("after all that the real phone still works", await p.next("in"));
 

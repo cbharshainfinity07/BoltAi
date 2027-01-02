@@ -122,6 +122,16 @@ jobs:
         uses: actions/download-artifact@v8
         with:
           name: BoltSetup
+      # a virtual sound card (VB-CABLE, only on this throwaway PC; nothing of it is in Bolt): Bolt speaks, listens for replies, and hears itself
+      - if: env.WANTED == 'true' && matrix.part != 'arm'
+        uses: actions/checkout@v7
+        with:
+          repository: LABSN/sound-ci-helpers
+          ref: 19599c3a177e6420c061a473b5aa63d1bc73c925
+          path: sound
+      - if: env.WANTED == 'true' && matrix.part != 'arm'
+        shell: pwsh
+        run: ./sound/windows/setup_sound.ps1
       - if: env.WANTED == 'true'
         shell: pwsh
         env:

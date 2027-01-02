@@ -132,14 +132,32 @@ public sealed class SettingsStore
     {
         try
         {
-            if (File.Exists(FilePath))
-                Current = JsonSerializer.Deserialize<BoltSettings>(File.ReadAllText(FilePath), Json) ?? new();
+            if (File.Exists(FilePath)) Current = Read(File.ReadAllText(FilePath));
         }
         catch (Exception ex)
         {
             Log.Warning(ex, "Settings file unreadable; using defaults");
             Current = new();
+            try { File.Copy(FilePath, FilePath + ".unreadable", overwrite: true); } catch { /* the next change writes a new one */ }
         }
+    }
+
+    /// <summary>One setting at a time: one that is missing, null or of the wrong kind is its default and costs none of the others.
+    /// (Until 2027-01-02 a null kept Bolt from starting, and one wrong value threw all settings away.)</summary>
+    public static BoltSettings Read(string json)
+    {
+        var s = new BoltSettings();
+        using var doc = JsonDocument.Parse(json);
+        foreach (var p in typeof(BoltSettings).GetProperties())
+        {
+            if (!p.CanWrite || !doc.RootElement.TryGetProperty(p.Name, out var v)) continue;
+            try { if (v.Deserialize(p.PropertyType, Json) is { } x && !(x is Array a && a.Cast<object?>().Contains(null))) p.SetValue(s, x); }
+            catch (JsonException) { Log.Warning("Settings: {Name} can't be read, so it's as new", p.Name); }
+        }
+        s.PinnedApps = [.. s.PinnedApps.Where(a => a.Id is not null && a.Name is not null)];
+        s.CollapseDelaySeconds = Math.Clamp(s.CollapseDelaySeconds, 0.2, 60);
+        s.TimerMinutes = Math.Clamp(s.TimerMinutes, 1, 24 * 60);
+        return s;
     }
 
     public void Update(Action<BoltSettings> change)

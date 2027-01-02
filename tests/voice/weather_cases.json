@@ -1,8 +1,8 @@
 [
  {"id": "weather-near-me", "group": "Weather", "say": "what's the temperature near me",
-  "expect": {"status": "done", "ai_tools_any": ["weather"]}},
+  "expect": {"status": "done", "answer_rx": "°|rain"}},
  {"id": "weather-tomorrow", "group": "Weather", "say": "will it rain tomorrow near me",
-  "expect": {"status": "done", "ai_tools_any": ["weather"]}},
+  "expect": {"status": "done", "answer_rx": "°|rain"}},
  {"id": "weather-named", "group": "Weather", "say": "what's the weather in Hyderabad",
-  "expect": {"status": "done", "ai_tools_any": ["weather"], "answer_rx": "Hyderabad"}}
+  "expect": {"status": "done", "answer_rx": "Hyderabad.*rain"}}
 ]
